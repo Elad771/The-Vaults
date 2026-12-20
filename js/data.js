@@ -1,15 +1,15 @@
 /* ============================================================================
-   4. GAME DATA: CLASSES, RACES, BARE SLOTS, GEAR-DRIVEN ITEMS, COMPANIONS
+   4. GAME DATA: 4 CLASSES, RACES, BARE SLOTS, LIGHT/2H GEAR, CUNNING ENEMIES
    ============================================================================ */
 const DECK_SLOTS = ['mainHand', 'offHand', 'head', 'body', 'pants', 'boots'];
 const JEWELRY_SLOTS = ['ring1', 'ring2', 'amulet'];
 const SLOT_LABELS = {
   mainHand: 'Main Hand', offHand: 'Off-Hand', head: 'Head', body: 'Body',
-  pants: 'Pants', boots: 'Boots', ring1: 'Ring 1', ring2: 'Ring 2',
+  pants: 'Pants', boots: 'Boots', ring: 'Ring', ring1: 'Ring 1', ring2: 'Ring 2',
   amulet: 'Amulet', belt: 'Belt', compGear: 'Companion', consumable: 'Consumable'
 };
 
-// Identical weak baseline cards for empty weapon/armor slots (replaced 1-for-1 when gear is equipped)
+// Baseline cards for empty weapon/armor slots (replaced 1-for-1 when gear is equipped)
 const BARE_SLOT_CARDS = {
   mainHand: [
     { id: 'bare_knuckles', name: 'Bare Knuckles', ap: 1, scope: 'FRONT', bar: 'melee', icon: 'sword', anim: 'slash', dmg: 3, scale: 'str', pills: ['⚔ 3+STR'], desc: 'Deal 3+STR dmg.' },
@@ -38,7 +38,7 @@ const CLASSES = {
     id: 'knight', name: 'Knight',
     perks: ['+2 STR, -1 WIS', 'Signature: Challenge', 'Passive: Code of Honor'],
     abilityList: [
-      { name: '⚔ Challenge', desc: 'Mark an enemy for the whole fight so your hits deal bonus Strength damage.' },
+      { name: '⚔ Challenge', desc: 'Mark an enemy all fight so your hits deal +floor(STR/2) bonus damage.' },
       { name: '🛡 Code of Honor', desc: 'Strangers trust you faster (+1 initial Bond) and you loot fallen foes normally.' }
     ],
     mods: { str: 2, wis: -1 }, hpPerLvl: 9, mnPerLvl: 6,
@@ -72,6 +72,32 @@ const CLASSES = {
     starterWeapon: 'iron_censer', starterOffhand: 'tattered_hymnal',
     trialLine: `"You want MORE royal gold for your creepy church? You smell like incense and bad decisions. Go preach to the mold."`,
     monologue: `You rise from the blue moss, incense still clinging to your sleeves. The Monarch thinks this pit is a punishment—foolish man. Everything down here clearly needs auditing, repentance, and a brisk application of sacred fire.`
+  },
+  rogue: {
+    id: 'rogue', name: 'Rogue',
+    perks: ['+2 DEX, -1 STR • Dual Light Blades', 'Signature: Slice of Pie', 'Passive: Slippery Fingers (+10% Dodge, +25% Scraps)'],
+    abilityList: [
+      { name: '🥧 Slice of Pie', desc: 'Strike ANY enemy for DEX × 1d3 dmg, inflict Bleed (2T), and pickpocket 5 Scraps.' },
+      { name: '💨 Slippery Fingers', desc: '+10% permanent Dodge, +25% Scraps looted, and stealth/pickpocket event shortcuts.' }
+    ],
+    mods: { dex: 2, str: -1 }, hpPerLvl: 7, mnPerLvl: 7,
+    anchor: { id: 'slice_of_pie', name: 'Slice of Pie', ap: 1, mn: 6, cd: 2, desc: 'Deals DEX × 1d3 dmg (ANY target), Bleed (2T) & steals 5 Scraps!' },
+    starterWeapon: 'pie_shiv', starterOffhand: 'stolen_fork',
+    trialLine: `"You climbed three stories of slick royal gutter just to steal ONE slice of my warm gooseberry pie?! Hang on—was it the flaky corner piece? VAULTS!"`,
+    monologue: `You roll smoothly off a cushion of glowing blue moss, checking your pockets by habit. Still have the pastry shiv, the silver fork, and zero regrets—that gooseberry crust was worth every bruise. Now to see what isn't bolted down.`
+  },
+  bard: {
+    id: 'bard', name: 'Bard',
+    perks: ['+2 CHA, -1 STR • Frog-Acoustic Mastery', 'Signature: Sound of Frogs', 'Passive: Face Reader (+2 CHA Intent Read, +10% Discount)'],
+    abilityList: [
+      { name: '🐸 Sound of Frogs', desc: 'Unleash an echoing croak draining 4+CHA/2 MN from ALL foes and Rattling them (-20% dmg, 2T).' },
+      { name: '🎭 Face Reader', desc: '+2 effective CHA when reading Enemy Intents in combat & +10% merchant discount.' }
+    ],
+    mods: { cha: 2, str: -1 }, hpPerLvl: 7, mnPerLvl: 8,
+    anchor: { id: 'sound_of_frogs', name: 'Sound of Frogs', ap: 1, mn: 7, cd: 2, desc: 'Hits ALL foes: drains 4+floor(CHA/2) Manergy & inflicts RATTLED (-20% dmg, 2T)!' },
+    starterWeapon: 'cracked_lute', starterOffhand: 'pipe_kazoo',
+    trialLine: `"The entire tavern was humming 'His Belt Went Pop' by Tuesday! Three verses AND a chorus?! Guards, drop this theatrical menace into the echoiest pipe!"`,
+    monologue: `You sit up, pluck a damp string on your cracked lute, and listen to the cavern carry the chord for six full seconds. Terrible accommodations, magnificent acoustics. If these pipes have guards, they're about to become an audience.`
   }
 };
 
@@ -90,14 +116,15 @@ const MOSSES = {
 };
 
 /* Strict Slot-to-Role Gear Rules:
-   - Main Hand (1H): 2 cards + secondary stats (Crit/Dodge/Def/etc.)
+   - Main Hand (1H): 2 cards + secondary stats (Crit/Dodge/Def/Guard)
    - Off-Hand:       2 cards + secondary stats
-   - Two-Handed:     3 stronger cards (replaces BOTH Main Hand + Off-Hand!)
+   - Light Weapons (light: true): Fit in EITHER Main Hand or Off-Hand & can swap hands!
+   - Two-Handed:     3 stronger cards (occupies Main + Off-Hand)
    - Head/Body/Pants/Boots: 1 card each + secondary stats
-   - Ring1/Ring2/Amulet: 0 cards — ONLY slots granting Main Stat bonuses (+STR/DEX/WIS/CHA/LUCK)
+   - Rings (slot: 'ring') & Amulet: 0 cards — ONLY slots granting Main Stat bonuses (+STR/DEX/WIS/CHA/LUCK)
 */
 const ITEMS = {
-  // === MAIN HAND (1-HANDED: 2 CARDS EACH) ===
+  // === MAIN HAND (1-HANDED HEAVY/RELIC/INSTRUMENT: 2 CARDS EACH) ===
   chipped_sword: {
     id: 'chipped_sword', name: 'Chipped Guard Sword', slot: 'mainHand', icon: 'sword', rarity: 'common', price: 15,
     req: { level: 1, str: 3 }, scaleStat: 'str', bonuses: { crit: 5 },
@@ -105,7 +132,7 @@ const ITEMS = {
       { id: 'heavy_slash', name: 'Heavy Slash', ap: 2, scope: 'FRONT', bar: 'melee', icon: 'sword', anim: 'slash', dmg: 7, scale: 'str', challengedBonus: 3, pills: ['⚔ 7+STR'], desc: 'Deal 7+STR dmg (+3 vs Challenged).' },
       { id: 'pommel_jab', name: 'Pommel Jab', ap: 1, scope: 'FRONT', bar: 'melee', icon: 'sword', anim: 'slam', dmg: 4, scale: 'str', drain: 3, pills: ['⚔ 4+STR', '💧 -3'], desc: 'Deal 4+STR dmg & drain 3 Manergy.' }
     ],
-    desc: '+5% Crit. Dented blade from Lady Margaret\'s Guard.'
+    desc: 'Dented blade from Lady Margaret\'s Guard.'
   },
   iron_censer: {
     id: 'iron_censer', name: 'Iron Incense Censer', slot: 'mainHand', icon: 'censer', rarity: 'common', price: 15,
@@ -114,16 +141,16 @@ const ITEMS = {
       { id: 'censer_wave', name: 'Censer Wave', ap: 1, scope: 'ANY', bar: 'aoe', icon: 'censer', anim: 'shockwave', dmg: 4, scale: 'wis', drain: 4, pills: ['⚔ 4+WIS', '💧 -4'], desc: 'Deal 4+WIS dmg & drain 4 Manergy.' },
       { id: 'incense_swirl', name: 'Incense Swirl', ap: 1, scope: 'SELF', bar: 'defense', icon: 'mana', gainMn: 5, mnScale: 'wis', block: 3, pills: ['💧 +5+WIS', '🛡 +3'], desc: 'Restore +5+WIS Manergy & gain 3 Block.' }
     ],
-    desc: '+5% Crit. Swings sacred smoke across the room.'
+    desc: 'Swings sacred smoke across the room.'
   },
-  pastry_knife: {
-    id: 'pastry_knife', name: 'Serrated Pastry Knife', slot: 'mainHand', icon: 'knife', rarity: 'uncommon', price: 32,
-    req: { level: 2, dex: 3, luck: 2 }, scaleStat: 'dex', bonuses: { crit: 10, dodge: 4 },
+  cracked_lute: {
+    id: 'cracked_lute', name: 'Cracked Royal Lute', slot: 'mainHand', icon: 'lute', rarity: 'common', price: 16,
+    req: { level: 1, cha: 3 }, scaleStat: 'cha', bonuses: { crit: 6 },
     cards: [
-      { id: 'crust_cutter', name: 'Crust-Cutter', ap: 1, scope: 'FRONT', bar: 'melee', icon: 'knife', anim: 'slash', dmg: 6, scale: 'dex', bleed: 2, pills: ['⚔ 6+DEX', '🩸 Bleed'], desc: 'Deal 6+DEX dmg & inflict Bleed (2T).' },
-      { id: 'quick_slice', name: 'Quick Slice', ap: 1, scope: 'FRONT', bar: 'melee', icon: 'knife', anim: 'slash', dmg: 4, scale: 'dex', draw: 1, pills: ['⚔ 4+DEX', '🃏 +1'], desc: 'Deal 4+DEX dmg & draw 1 card.' }
+      { id: 'mocking_chord', name: 'Mocking Chord', ap: 1, scope: 'ANY', bar: 'ranged', icon: 'lute', anim: 'shockwave', dmg: 4, scale: 'cha', drain: 4, pills: ['⚔ 4+CHA', '💧 -4'], desc: 'Deal 4+CHA dmg & drain 4 Manergy.' },
+      { id: 'crowd_pleaser', name: 'Crowd Pleaser', ap: 1, scope: 'SELF', bar: 'defense', icon: 'lute', block: 4, gainMn: 4, mnScale: 'cha', pills: ['🛡 +4 Blk', '💧 +4+CHA'], desc: 'Gain 4 Block & restore +4+CHA Manergy.' }
     ],
-    desc: '+10% Crit, +4% Dodge. Cuts strudel crust and Vault guards equally well.'
+    desc: 'Slightly waterlogged, still devastatingly sarcastic.'
   },
   relic_censer: {
     id: 'relic_censer', name: 'Soot-Stained Relic Censer', slot: 'mainHand', icon: 'censer', rarity: 'rare', price: 65,
@@ -132,7 +159,63 @@ const ITEMS = {
       { id: 'smoldering_toll', name: 'Smoldering Toll', ap: 2, scope: 'ALL', bar: 'aoe', icon: 'wave', anim: 'shockwave', dmg: 7, scale: 'wis', drain: 6, pills: ['⚔ 7+WIS', '💧 -6'], desc: 'Deal 7+WIS dmg & drain 6 Manergy!' },
       { id: 'ashen_benediction', name: 'Ashen Benediction', ap: 1, scope: 'SELF', bar: 'defense', icon: 'heal', healHp: 5, healScale: 'wis', gainMn: 5, pills: ['♥ +5+WIS', '💧 +5'], desc: 'Restore 5+WIS HP & +5 Manergy.' }
     ],
-    desc: 'RARE: +10% Crit. Sacred soot clings to every swing.'
+    desc: 'Sacred soot clings to every swing.'
+  },
+  echo_mandolin: {
+    id: 'echo_mandolin', name: 'Sewer-Echo Mandolin', slot: 'mainHand', icon: 'lute', rarity: 'uncommon', price: 34,
+    req: { level: 2, cha: 4 }, scaleStat: 'cha', bonuses: { crit: 8, dodge: 4 },
+    cards: [
+      { id: 'frog_chorus', name: 'Amphibian Riff', ap: 2, scope: 'ALL', bar: 'aoe', icon: 'frog', anim: 'shockwave', dmg: 5, scale: 'cha', drain: 4, rattle: 2, pills: ['⚔ 5+CHA', '🐸 Rattle'], desc: 'Deal 5+CHA dmg, drain 4 MN & Rattle (2T).' },
+      { id: 'encore_bow', name: 'Encore Bow', ap: 1, scope: 'SELF', bar: 'defense', icon: 'lute', dodgeBuff: 14, draw: 1, gainMn: 4, pills: ['💨 +14% Ddg', '🃏 +1'], desc: '+14% Dodge (1T), +4 MN & draw 1 card.' }
+    ],
+    desc: 'Tuned specifically for damp vaulted brickwork.'
+  },
+
+  // === LIGHT WEAPONS (fit in EITHER Main Hand or Off-Hand & can swap hands!) ===
+  pie_shiv: {
+    id: 'pie_shiv', name: 'Crust-Stained Shiv', slot: 'mainHand', light: true, icon: 'knife', rarity: 'common', price: 15,
+    req: { level: 1, dex: 3 }, scaleStat: 'dex', bonuses: { crit: 6, dodge: 3 },
+    cards: [
+      { id: 'back_nick', name: 'Quick Nick', ap: 1, scope: 'FRONT', bar: 'melee', icon: 'knife', anim: 'slash', dmg: 5, scale: 'dex', bleed: 2, pills: ['⚔ 5+DEX', '🩸 Bleed'], desc: 'Deal 5+DEX dmg & inflict Bleed (2T).' },
+      { id: 'sidestep_cut', name: 'Sidestep Cut', ap: 1, scope: 'FRONT', bar: 'melee', icon: 'knife', anim: 'slash', dmg: 4, scale: 'dex', dodgeBuff: 10, pills: ['⚔ 4+DEX', '💨 +10% Ddg'], desc: 'Deal 4+DEX dmg & +10% Dodge (1T).' }
+    ],
+    desc: 'Light blade (Main or Off-Hand). Still smells faintly of gooseberry.'
+  },
+  stolen_fork: {
+    id: 'stolen_fork', name: 'Bent Silver Fork', slot: 'offHand', light: true, icon: 'knife', rarity: 'common', price: 14,
+    bonuses: { dodge: 5, crit: 4 },
+    cards: [
+      { id: 'fork_feint', name: 'Silver Feint', ap: 1, scope: 'ANY', bar: 'ranged', icon: 'knife', anim: 'projectile', dmg: 3, scale: 'dex', drain: 3, pills: ['⚔ 3+DEX', '💧 -3'], desc: 'Deal 3+DEX dmg & drain 3 Manergy.' },
+      { id: 'pocket_flick', name: 'Pocket Flick', ap: 1, scope: 'SELF', bar: 'defense', icon: 'boots', block: 3, draw: 1, nextDmg: 2, pills: ['🛡 +3 Blk', '🃏 +1', '⚔ +2'], desc: 'Gain 3 Block, +2 next dmg & draw 1 card.' }
+    ],
+    desc: 'Light blade (Main or Off-Hand). Monogrammed with the royal crest.'
+  },
+  pipe_kazoo: {
+    id: 'pipe_kazoo', name: 'Brass Pipe-Kazoo', slot: 'offHand', light: true, icon: 'frog', rarity: 'common', price: 15,
+    bonuses: { dodge: 4, crit: 5 },
+    cards: [
+      { id: 'offkey_honk', name: 'Off-Key Honk', ap: 1, scope: 'ANY', bar: 'aoe', icon: 'frog', anim: 'shockwave', dmg: 3, scale: 'cha', rattle: 2, pills: ['⚔ 3+CHA', '🐸 Rattle'], desc: 'Deal 3+CHA dmg & Rattle target (-20% dmg, 2T).' },
+      { id: 'cheeky_hum', name: 'Cheeky Hum', ap: 1, scope: 'SELF', bar: 'defense', icon: 'mana', gainMn: 5, draw: 1, pills: ['💧 +5 MN', '🃏 +1'], desc: 'Restore +5 Manergy & draw 1 card.' }
+    ],
+    desc: 'Light instrument (Main or Off-Hand). Unbearably loud in sewers.'
+  },
+  pastry_knife: {
+    id: 'pastry_knife', name: 'Serrated Pastry Knife', slot: 'mainHand', light: true, icon: 'knife', rarity: 'uncommon', price: 32,
+    req: { level: 2, dex: 3, luck: 2 }, scaleStat: 'dex', bonuses: { crit: 10, dodge: 4 },
+    cards: [
+      { id: 'crust_cutter', name: 'Crust-Cutter', ap: 1, scope: 'FRONT', bar: 'melee', icon: 'knife', anim: 'slash', dmg: 6, scale: 'dex', bleed: 2, pills: ['⚔ 6+DEX', '🩸 Bleed'], desc: 'Deal 6+DEX dmg & inflict Bleed (2T).' },
+      { id: 'quick_slice', name: 'Quick Slice', ap: 1, scope: 'FRONT', bar: 'melee', icon: 'knife', anim: 'slash', dmg: 4, scale: 'dex', draw: 1, pills: ['⚔ 4+DEX', '🃏 +1'], desc: 'Deal 4+DEX dmg & draw 1 card.' }
+    ],
+    desc: 'Light blade (Main or Off-Hand). Cuts strudel crust and Vault guards equally well.'
+  },
+  parrying_cleaver: {
+    id: 'parrying_cleaver', name: 'Parrying Butter-Cleaver', slot: 'offHand', light: true, icon: 'knife', rarity: 'uncommon', price: 28,
+    req: { dex: 3 }, bonuses: { dodge: 6, crit: 6 },
+    cards: [
+      { id: 'offhand_riposte', name: 'Off-Hand Riposte', ap: 1, scope: 'FRONT', bar: 'melee', icon: 'knife', anim: 'slash', dmg: 5, scale: 'dex', block: 4, pills: ['⚔ 5+DEX', '🛡 +4'], desc: 'Deal 5+DEX dmg & gain 4 Block.' },
+      { id: 'feint_slash', name: 'Feint Slash', ap: 1, scope: 'ANY', bar: 'ranged', icon: 'knife', anim: 'projectile', dmg: 4, scale: 'dex', draw: 1, pills: ['⚔ 4+DEX', '🃏 +1'], desc: 'Deal 4+DEX dmg & draw 1 card.' }
+    ],
+    desc: 'Light blade (Main or Off-Hand). Balanced for quick counter-cuts.'
   },
 
   // === TWO-HANDED WEAPONS (3 STRONGER CARDS — OCCUPIES MAIN + OFF-HAND) ===
@@ -144,7 +227,7 @@ const ITEMS = {
       { id: 'soup_scoop', name: 'Soup Scoop', ap: 1, scope: 'FRONT', bar: 'melee', icon: 'ladle', anim: 'slam', dmg: 6, scale: 'str', block: 5, pills: ['⚔ 6+STR', '🛡 +5'], desc: 'Deal 6+STR dmg & gain 5 Block.' },
       { id: 'heavy_stir', name: 'Heavy Stir', ap: 1, scope: 'SELF', bar: 'defense', icon: 'shield', block: 6, nextDmg: 4, pills: ['🛡 +6 Blk', '⚔ +4 Next'], desc: 'Gain 6 Block & +4 dmg on next attack.' }
     ],
-    desc: '2-HANDED (3 Cards): +2 Def, +6% Crit. Pried from a Soup-Spoon Ogre.'
+    desc: 'Giant two-handed soup ladle pried from an ogre.'
   },
   drain_halberd: {
     id: 'drain_halberd', name: 'Valve-Wrench Halberd', slot: 'mainHand', twoHanded: true, icon: 'sword', rarity: 'rare', price: 58,
@@ -154,10 +237,10 @@ const ITEMS = {
       { id: 'steam_vent', name: 'Steam Vent', ap: 1, scope: 'ALL', bar: 'aoe', icon: 'wave', anim: 'shockwave', dmg: 4, scale: 'wis', blind: 2, pills: ['⚔ 4+WIS', '💨 Blind'], desc: 'Deal 4+WIS dmg & Blind (2T).' },
       { id: 'brace_shaft', name: 'Brace Shaft', ap: 1, scope: 'SELF', bar: 'defense', icon: 'shield', block: 8, gainMn: 5, pills: ['🛡 +8 Blk', '💧 +5 MN'], desc: 'Gain 8 Block & restore +5 Manergy.' }
     ],
-    desc: '2-HANDED RARE (3 Cards): +2 Def, +12% Crit. Forged from a pressurized main valve.'
+    desc: 'Forged from a pressurized main drainage valve.'
   },
 
-  // === OFF-HAND (2 CARDS EACH) ===
+  // === DEDICATED OFF-HAND (SHIELDS & TOMES: 2 CARDS EACH) ===
   tin_lid: {
     id: 'tin_lid', name: 'Tin Pot Lid', slot: 'offHand', icon: 'shield', rarity: 'common', price: 14,
     bonuses: { def: 2, guardBonus: 2 },
@@ -165,7 +248,7 @@ const ITEMS = {
       { id: 'lid_bash', name: 'Lid Bash', ap: 1, scope: 'FRONT', bar: 'melee', icon: 'shield', anim: 'slam', dmg: 4, scale: 'str', block: 4, pills: ['⚔ 4+STR', '🛡 +4'], desc: 'Deal 4+STR dmg & gain 4 Block.' },
       { id: 'deflect_clang', name: 'Deflecting Clang', ap: 1, scope: 'SELF', bar: 'defense', icon: 'shield', block: 7, blockScale: 'str', pills: ['🛡 +7+STR/2'], desc: 'Gain 7+floor(STR/2) Block.' }
     ],
-    desc: '+2 Def, +2 extra Block on Guard Anchor.'
+    desc: 'Battered royal kitchen lid serving as a buckler.'
   },
   tattered_hymnal: {
     id: 'tattered_hymnal', name: 'Tattered Vault Hymnal', slot: 'offHand', icon: 'heal', rarity: 'common', price: 14,
@@ -174,16 +257,7 @@ const ITEMS = {
       { id: 'chanted_rebuke', name: 'Chanted Rebuke', ap: 1, scope: 'ANY', bar: 'aoe', icon: 'censer', anim: 'shockwave', dmg: 3, scale: 'wis', drain: 4, pills: ['⚔ 3+WIS', '💧 -4'], desc: 'Deal 3+WIS dmg & drain 4 Manergy.' },
       { id: 'soothing_verse', name: 'Soothing Verse', ap: 1, scope: 'SELF', bar: 'defense', icon: 'heal', healHp: 4, healScale: 'wis', gainMn: 4, pills: ['♥ +4+WIS', '💧 +4 MN'], desc: 'Heal 4+WIS HP & restore +4 Manergy.' }
     ],
-    desc: '+1 Def, +5% Crit. Damp pages humming with solemn verses.'
-  },
-  parrying_cleaver: {
-    id: 'parrying_cleaver', name: 'Parrying Butter-Cleaver', slot: 'offHand', icon: 'knife', rarity: 'uncommon', price: 28,
-    req: { dex: 3 }, bonuses: { dodge: 6, crit: 6 },
-    cards: [
-      { id: 'offhand_riposte', name: 'Off-Hand Riposte', ap: 1, scope: 'FRONT', bar: 'melee', icon: 'knife', anim: 'slash', dmg: 5, scale: 'dex', block: 4, pills: ['⚔ 5+DEX', '🛡 +4'], desc: 'Deal 5+DEX dmg & gain 4 Block.' },
-      { id: 'feint_slash', name: 'Feint Slash', ap: 1, scope: 'ANY', bar: 'ranged', icon: 'knife', anim: 'projectile', dmg: 4, scale: 'dex', draw: 1, pills: ['⚔ 4+DEX', '🃏 +1'], desc: 'Deal 4+DEX dmg & draw 1 card.' }
-    ],
-    desc: '+6% Dodge, +6% Crit. Balanced for quick counter-cuts.'
+    desc: 'Damp pages humming with solemn verses.'
   },
 
   // === HEAD (1 CARD EACH — SECONDARY STATS ONLY) ===
@@ -193,7 +267,7 @@ const ITEMS = {
     cards: [
       { id: 'headbutt_clang', name: 'Headbutt Clang', ap: 1, scope: 'FRONT', bar: 'melee', icon: 'helm', anim: 'slam', dmg: 5, scale: 'str', drain: 3, pills: ['⚔ 5+STR', '💧 -3'], desc: 'Deal 5+STR dmg & drain 3 Manergy.' }
     ],
-    desc: '+2 Def, +4% Crit. Rings like a church bell on impact.'
+    desc: 'Rings like a church bell on impact.'
   },
   fungal_hood: {
     id: 'fungal_hood', name: 'Moss-Weave Hood', slot: 'head', icon: 'helm', rarity: 'uncommon', price: 26,
@@ -201,7 +275,7 @@ const ITEMS = {
     cards: [
       { id: 'spore_focus', name: 'Spore Focus', ap: 1, scope: 'SELF', bar: 'defense', icon: 'mana', gainMn: 7, mnScale: 'wis', draw: 1, pills: ['💧 +7+WIS', '🃏 +1'], desc: 'Restore +7+WIS Manergy & draw 1 card.' }
     ],
-    desc: '+1 Def, +5% Dodge. Woven from dry bioluminescent stalks.'
+    desc: 'Woven from dry bioluminescent stalks.'
   },
 
   // === BODY (1 CARD EACH — SECONDARY STATS ONLY) ===
@@ -211,7 +285,7 @@ const ITEMS = {
     cards: [
       { id: 'flour_cloud', name: 'Flour Cloud', ap: 1, scope: 'ANY', bar: 'ranged', icon: 'sand', anim: 'projectile', dmg: 3, scale: 'dex', blind: 2, pills: ['⚔ 3+DEX', '💨 Blind'], desc: 'Deal 3+DEX dmg & Blind (2T).' }
     ],
-    desc: '+1 Def, +7% Dodge. Still dusted with royal pastry flour.'
+    desc: 'Still dusted with royal pastry flour.'
   },
   patchwork_mail: {
     id: 'patchwork_mail', name: 'Patchwork Mail', slot: 'body', icon: 'armor', rarity: 'uncommon', price: 32,
@@ -219,7 +293,7 @@ const ITEMS = {
     cards: [
       { id: 'iron_shrug', name: 'Iron Shrug', ap: 1, scope: 'SELF', bar: 'defense', icon: 'armor', block: 9, blockScale: 'str', pills: ['🛡 +9+STR/2'], desc: 'Gain 9+floor(STR/2) Block.' }
     ],
-    desc: '+4 Def. Riveted together from busted drainage grates.'
+    desc: 'Riveted together from busted drainage grates.'
   },
 
   // === PANTS (1 CARD EACH — SECONDARY STATS ONLY) ===
@@ -229,7 +303,7 @@ const ITEMS = {
     cards: [
       { id: 'plant_heels', name: 'Plant Heels', ap: 1, scope: 'SELF', bar: 'defense', icon: 'pants', block: 6, nextDmg: 3, pills: ['🛡 +6 Blk', '⚔ +3 Next'], desc: 'Gain 6 Block & +3 dmg on next attack.' }
     ],
-    desc: '+2 Def, +1 Guard Block. Heavy iron shinguards.'
+    desc: 'Heavy iron shinguards salvaged from a guardroom.'
   },
   rat_leggings: {
     id: 'rat_leggings', name: 'Tunnel-Runner Breeches', slot: 'pants', icon: 'pants', rarity: 'uncommon', price: 24,
@@ -237,7 +311,7 @@ const ITEMS = {
     cards: [
       { id: 'low_lunge', name: 'Low Lunge', ap: 1, scope: 'FRONT', bar: 'melee', icon: 'pants', anim: 'slash', dmg: 5, scale: 'dex', dodgeBuff: 12, pills: ['⚔ 5+DEX', '💨 +12% Ddg'], desc: 'Deal 5+DEX dmg & +12% Dodge (1T).' }
     ],
-    desc: '+1 Def, +6% Dodge. Stitched for sliding under low sluice gates.'
+    desc: 'Stitched for sliding under low sluice gates.'
   },
 
   // === BOOTS (1 CARD EACH — SECONDARY STATS ONLY) ===
@@ -247,7 +321,7 @@ const ITEMS = {
     cards: [
       { id: 'quick_step', name: 'Quick-Step', ap: 1, scope: 'SELF', bar: 'defense', icon: 'boots', dodgeBuff: 18, draw: 1, pills: ['💨 +18% Ddg', '🃏 +1'], desc: '+18% Dodge (1T) & draw 1 card.' }
     ],
-    desc: '+1 Def, +6% Dodge. Loud, yet surprisingly nimble.'
+    desc: 'Loud, yet surprisingly nimble.'
   },
   iron_clogs: {
     id: 'iron_clogs', name: 'Plumber\'s Iron Clogs', slot: 'boots', icon: 'boots', rarity: 'uncommon', price: 26,
@@ -255,26 +329,26 @@ const ITEMS = {
     cards: [
       { id: 'stomp_quake', name: 'Stomp Quake', ap: 1, scope: 'ALL', bar: 'aoe', icon: 'boots', anim: 'slam', dmg: 4, scale: 'str', drain: 2, pills: ['⚔ 4+STR', '💧 -2'], desc: 'Deal 4+STR dmg & drain 2 Manergy.' }
     ],
-    desc: '+3 Def. Shakes loose rust from ceiling pipes.'
+    desc: 'Shakes loose rust from ceiling pipes.'
   },
 
-  // === JEWELRY (0 CARDS — ONLY SLOTS GRANTING MAIN STAT BONUSES!) ===
-  brawn_band: { id: 'brawn_band', name: 'Pipefitter\'s Iron Band', slot: 'ring1', icon: 'ring', rarity: 'common', price: 20, bonuses: { str: 1 }, desc: 'JEWELRY: +1 STR. Unlocks heavier weapons & higher STR scaling.' },
-  nimble_loop: { id: 'nimble_loop', name: 'Greased Copper Loop', slot: 'ring1', icon: 'ring', rarity: 'common', price: 20, bonuses: { dex: 1 }, desc: 'JEWELRY: +1 DEX. Boosts Dodge & Finesse weapon scaling.' },
-  swallowed_ring: { id: 'swallowed_ring', name: 'Swallowed Brass Ring', slot: 'ring1', icon: 'ring', rarity: 'uncommon', price: 30, bonuses: { luck: 1, cha: 1 }, desc: 'JEWELRY: +1 LUCK, +1 CHA. Improves Crits & Enemy Intent reading.' },
-  martyr_ring: { id: 'martyr_ring', name: 'Ring of the Bureaucratic Martyr', slot: 'ring2', icon: 'ring', rarity: 'rare', price: 60, bonuses: { wis: 1 }, synergy: 'martyr_ring', desc: 'RARE JEWELRY: +1 WIS. Demoralizing an enemy grants +1 AP & draws 1 card!' },
-  clerk_amulet: { id: 'clerk_amulet', name: 'Amulet of Form 42-B', slot: 'amulet', icon: 'amulet', rarity: 'uncommon', price: 34, bonuses: { wis: 1, cha: 1 }, desc: 'JEWELRY: +1 WIS, +1 CHA. Sharpens Pathway Foresight & Intent reading.' },
-  larder_charm: { id: 'larder_charm', name: 'Royal Larder Seal-Charm', slot: 'amulet', icon: 'amulet', rarity: 'uncommon', price: 34, bonuses: { str: 1, luck: 1 }, desc: 'JEWELRY: +1 STR, +1 LUCK. Heavy pantry charm stamped with a goose.' },
+  // === JEWELRY (0 CARDS — MAIN STATS + UNIQUE ABILITIES ONLY, CLEAN NON-DUPLICATED TEXT) ===
+  brawn_band: { id: 'brawn_band', name: 'Pipefitter\'s Iron Band', slot: 'ring', icon: 'ring', rarity: 'common', price: 20, bonuses: { str: 1 }, desc: 'Heavy forged ring worn by royal pipefitters.' },
+  nimble_loop: { id: 'nimble_loop', name: 'Greased Copper Loop', slot: 'ring', icon: 'ring', rarity: 'common', price: 20, bonuses: { dex: 1 }, desc: 'Slick copper ring prized by palace pickpockets.' },
+  swallowed_ring: { id: 'swallowed_ring', name: 'Swallowed Brass Ring', slot: 'ring', icon: 'ring', rarity: 'uncommon', price: 30, bonuses: { luck: 1, cha: 1 }, desc: 'Tarnished signet pulled from a pipe-crawler\'s gullet.' },
+  martyr_ring: { id: 'martyr_ring', name: 'Ring of the Bureaucratic Martyr', slot: 'ring', icon: 'ring', rarity: 'rare', price: 60, bonuses: { wis: 1 }, synergy: 'martyr_ring', desc: 'Demoralizing an enemy (0 Manergy) grants +1 AP and draws 1 card!' },
+  clerk_amulet: { id: 'clerk_amulet', name: 'Amulet of Form 42-B', slot: 'amulet', icon: 'amulet', rarity: 'uncommon', price: 34, bonuses: { wis: 1, cha: 1 }, desc: 'Official municipal seal etched with fine-print clauses.' },
+  larder_charm: { id: 'larder_charm', name: 'Royal Larder Seal-Charm', slot: 'amulet', icon: 'amulet', rarity: 'uncommon', price: 34, bonuses: { str: 1, luck: 1 }, desc: 'Heavy pantry medallion stamped with a golden goose.' },
 
   // === BELT, CONSUMABLES & COMPANION GEAR (OUTSIDE DECK) ===
   holy_grease: { id: 'holy_grease', name: 'Vial of Holy Grease', slot: 'belt', icon: 'vial', rarity: 'uncommon', price: 26, refillable: true, ap: 1, desc: 'Refillable Vial (1 AP): +8 HP & +6 Manergy. Breaks Exhaustion! Recharge at Shrine.' },
   stale_hardtack: { id: 'stale_hardtack', name: 'Stale Hardtack', slot: 'consumable', icon: 'food', rarity: 'common', price: 10, ap: 1, desc: 'One-shot (1 AP): +8 HP & +2 Satiety.' },
   pocket_sand: { id: 'pocket_sand', name: 'Vault Pocket Sand', slot: 'consumable', icon: 'sand', rarity: 'common', price: 12, ap: 1, desc: 'One-shot (1 AP, ANY): 4 dmg, -5 Enemy Manergy & BLIND (2T).' },
   rusted_shiv: { id: 'rusted_shiv', name: 'Thrown Rusted Shiv', slot: 'consumable', icon: 'knife', rarity: 'common', price: 12, ap: 1, desc: 'One-shot RANGED (1 AP, ANY): 8 dmg & BLEED (2T).' },
-  ted_barrel: { id: 'ted_barrel', name: 'Ted\'s Sawed-Off Brass Barrel', slot: 'compGear', forComp: 'ted', icon: 'gun', rarity: 'rare', price: 55, desc: 'COMPANION RARE: Upgrades Ted\'s Gunshot to AOE Brass Scattershot!' }
+  ted_barrel: { id: 'ted_barrel', name: 'Ted\'s Sawed-Off Brass Barrel', slot: 'compGear', forComp: 'ted', icon: 'gun', rarity: 'rare', price: 55, desc: 'Upgrades Ted\'s Gunshot into AOE Brass Scattershot!' }
 };
 
-const CH1_LOOT_POOL = ['soup_pot', 'fungal_hood', 'bakers_apron', 'damp_greaves', 'rat_leggings', 'squeaky_boots', 'iron_clogs', 'parrying_cleaver', 'brawn_band', 'nimble_loop', 'larder_charm'];
+const CH1_LOOT_POOL = ['soup_pot', 'fungal_hood', 'bakers_apron', 'damp_greaves', 'rat_leggings', 'squeaky_boots', 'iron_clogs', 'parrying_cleaver', 'echo_mandolin', 'brawn_band', 'nimble_loop', 'larder_charm'];
 
 const COMPANIONS = {
   ted: {
@@ -292,23 +366,23 @@ const COMPANIONS = {
   }
 };
 
-// Enemy Templates with Named Moves for CHA-Tiered "Read the Room" Intents
+// Enemy Templates with Relative Cunning Ratings for CHA-Scaled "Read the Room" Intents
 const ENEMY_TEMPLATES = {
-  ogre: { name: 'Soup-Spoon Ogre', sprite: 'ogre', maxHp: 30, maxMn: 12, dmg: 8, specDmg: 13, role: 'front', basicMove: 'Ladle Swipe', specMove: 'Ladle Slam' },
-  brute: { name: 'Pipe-Sentry', sprite: 'brute', maxHp: 26, maxMn: 10, dmg: 7, specDmg: 11, role: 'front', basicMove: 'Pipe Bash', specMove: 'Shield Ram' },
-  crawler: { name: 'Armored Crawler', sprite: 'crawler', maxHp: 24, maxMn: 10, dmg: 7, specDmg: 11, role: 'front', basicMove: 'Chitin Bite', specMove: 'Shell Rush' },
-  spitter: { name: 'Spore-Spitter', sprite: 'spitter', maxHp: 18, maxMn: 12, dmg: 6, specDmg: 9, drainAtk: 4, role: 'back', basicMove: 'Spore Glob', specMove: 'Mind Haze' },
-  sniper: { name: 'Sewer Sniper Rat', sprite: 'sniper', maxHp: 16, maxMn: 10, dmg: 7, specDmg: 12, role: 'back', basicMove: 'Snap Shot', specMove: 'Kneecapper' },
-  clerk: { name: 'Bureaucratic Scribe', sprite: 'clerk', maxHp: 20, maxMn: 14, dmg: 5, specDmg: 9, drainAtk: 5, role: 'back', basicMove: 'Quill Jab', specMove: 'Late Fee' },
-  zealot: { name: 'Reliquary Zealot', sprite: 'zealot', maxHp: 34, maxMn: 14, dmg: 8, specDmg: 13, drainAtk: 4, role: 'front', basicMove: 'Censer Strike', specMove: 'Ashen Rebuke' },
-  auditor: { name: 'The Drainage Auditor', sprite: 'auditor', isBoss: true, maxHp: 60, maxMn: 22, dmg: 9, specDmg: 15, drainAtk: 6, role: 'back', basicMove: 'Citation Stamp', specMove: 'Soul Tariff' }
+  ogre: { name: 'Soup-Spoon Ogre', sprite: 'ogre', cunning: 2, maxHp: 30, maxMn: 12, dmg: 8, specDmg: 13, role: 'front', basicMove: 'Ladle Swipe', specMove: 'Ladle Slam' },
+  crawler: { name: 'Armored Crawler', sprite: 'crawler', cunning: 2, maxHp: 24, maxMn: 10, dmg: 7, specDmg: 11, role: 'front', basicMove: 'Chitin Bite', specMove: 'Shell Rush' },
+  brute: { name: 'Pipe-Sentry', sprite: 'brute', cunning: 3, maxHp: 26, maxMn: 10, dmg: 7, specDmg: 11, role: 'front', basicMove: 'Pipe Bash', specMove: 'Shield Ram' },
+  spitter: { name: 'Spore-Spitter', sprite: 'spitter', cunning: 3, maxHp: 18, maxMn: 12, dmg: 6, specDmg: 9, drainAtk: 4, role: 'back', basicMove: 'Spore Glob', specMove: 'Mind Haze' },
+  sniper: { name: 'Sewer Sniper Rat', sprite: 'sniper', cunning: 3, maxHp: 16, maxMn: 10, dmg: 7, specDmg: 12, role: 'back', basicMove: 'Snap Shot', specMove: 'Kneecapper' },
+  clerk: { name: 'Bureaucratic Scribe', sprite: 'clerk', cunning: 4, maxHp: 20, maxMn: 14, dmg: 5, specDmg: 9, drainAtk: 5, role: 'back', basicMove: 'Quill Jab', specMove: 'Late Fee' },
+  zealot: { name: 'Reliquary Zealot', sprite: 'zealot', cunning: 4, maxHp: 34, maxMn: 14, dmg: 8, specDmg: 13, drainAtk: 4, role: 'front', basicMove: 'Censer Strike', specMove: 'Ashen Rebuke' },
+  auditor: { name: 'The Drainage Auditor', sprite: 'auditor', cunning: 6, isBoss: true, maxHp: 60, maxMn: 22, dmg: 9, specDmg: 15, drainAtk: 6, role: 'back', basicMove: 'Citation Stamp', specMove: 'Soul Tariff' }
 };
 
 const ENCOUNTERS = {
   ogre_toll: { title: 'The Soup-Spoon Toll', xp: 58, scraps: 18, drop: 'bent_ladle', altDrops: ['iron_clogs', 'larder_charm'], units: ['ogre', 'sniper'] },
   crawler_ambush: { title: 'Lumpy Pipe-Crawler Nest', xp: 54, scraps: 15, drop: 'swallowed_ring', altDrops: ['rat_leggings', 'fungal_hood'], units: ['crawler', 'spitter'] },
   clerk_blockade: { title: 'Bureaucratic Enforcement', xp: 62, scraps: 20, drop: 'clerk_amulet', altDrops: ['damp_greaves', 'brawn_band'], units: ['brute', 'clerk'] },
-  heist_guards: { title: 'Contraband Pipe Heist', xp: 75, scraps: 25, drop: 'ted_barrel', altDrops: ['parrying_cleaver'], units: ['brute', 'sniper'] },
+  heist_guards: { title: 'Contraband Pipe Heist', xp: 75, scraps: 25, drop: 'ted_barrel', altDrops: ['parrying_cleaver', 'echo_mandolin'], units: ['brute', 'sniper'] },
   reliquary_boss: { title: 'The Soot-Stained Reliquary', xp: 85, scraps: 28, drop: 'relic_censer', altDrops: ['drain_halberd'], units: ['zealot', 'spitter'] },
   auditor_boss: { title: 'The Drainage Auditor', isBoss: true, xp: 150, scraps: 60, drop: 'drain_halberd', altDrops: ['relic_censer'], units: ['brute', 'auditor'] }
 };

@@ -19,17 +19,47 @@ function statIcon(k, size = 15) {
 
 const STAT_META = {
   str: { name: 'Strength', desc: 'Scales Heavy weapons • +1 Block on Guard per 2 STR • +2 HP moss/rest healing per 2 STR • Physical checks.' },
-  dex: { name: 'Dexterity', desc: 'Scales Finesse/Ranged weapons • +3% Dodge per point • Stealth, lockpicking & trap checks.' },
-  wis: { name: 'Wisdom', desc: 'Scales Priest Relics • +1 passive Manergy/turn per 3 WIS (off at 0 MN) • Pathway Foresight (3-4 Category, 5+ Exact) • Moss ID.' },
-  cha: { name: 'Charisma', desc: 'Reads Enemy Intents in combat (3-4 Type, 5+ Exact) • +2% Merchant Discount • Persuasion & Companion Bonds.' },
+  dex: { name: 'Dexterity', desc: 'Scales Light/Finesse weapons • +3% Dodge per point • Stealth, lockpicking & trap checks.' },
+  wis: { name: 'Wisdom', desc: 'Scales Relics • +1 passive MN/turn per 3 WIS (off at 0 MN) • Scales against Room Secrecy (0-1: Aura, +2: Exact, +4: Insight Bonus).' },
+  cha: { name: 'Charisma', desc: 'Scales Bard gear • Scales against Enemy Cunning (0-1: Type, +2: Exact Move, +4: Next-Turn Read & +10% Dodge) • Merchant Discount.' },
   luck: { name: 'Luck', desc: '+4% Crit Chance per point • Better loot drops & hallucinatory Lead visions.' }
 };
 
 function svgHero(classId, raceId, equip = {}) {
   const skin = raceId === 'orc' ? '#7b9c64' : (raceId === 'elf' ? '#eed2bd' : '#e0b494');
-  const isK = classId === 'knight', isA = classId === 'anti_priest';
-  const bodyFill = isK ? '#6c8096' : (isA ? '#3d1f30' : '#cfc7b8');
-  const accent = isK ? '#e0a84b' : (isA ? '#dc4c4c' : '#38bdf8');
+  const isK = classId === 'knight', isA = classId === 'anti_priest', isR = classId === 'rogue', isB = classId === 'bard';
+  const bodyFill = isK ? '#6c8096' : (isA ? '#3d1f30' : (isR ? '#23313d' : (isB ? '#5c2a4a' : '#cfc7b8')));
+  const accent = isK ? '#e0a84b' : (isA ? '#dc4c4c' : (isR ? '#45b572' : (isB ? '#e0a84b' : '#38bdf8')));
+  const mh = equip.mainHand ? (typeof ITEMS !== 'undefined' ? ITEMS[equip.mainHand] : null) : null;
+  const oh = equip.offHand ? (typeof ITEMS !== 'undefined' ? ITEMS[equip.offHand] : null) : null;
+
+  let headArt = `<path d="M-15,-14 Q-15,-29 0,-29 Q15,-29 15,-14" fill="none" stroke="${bodyFill}" stroke-width="5"/>`;
+  if (isK || equip.head) {
+    headArt = `<path d="M-15,-14 Q-15,-30 0,-30 Q15,-30 15,-14 L13,-9 L-13,-9 Z" fill="#8094ab"/><rect x="-9" y="-17" width="18" height="4" fill="#141c27"/>`;
+  } else if (isR) {
+    headArt = `<path d="M-16,-12 Q-16,-31 0,-32 Q16,-31 16,-12 L12,-18 L-12,-18 Z" fill="#1c2733"/><rect x="-11" y="-12" width="22" height="5" rx="2" fill="#2d4052"/>`;
+  } else if (isB) {
+    headArt = `<path d="M-17,-20 Q0,-34 18,-20 L14,-14 L-14,-14 Z" fill="#6b2d56"/><path d="M10,-24 Q22,-38 25,-28" fill="none" stroke="#45b572" stroke-width="3.2" stroke-linecap="round"/>`;
+  }
+
+  let mhArt = `<polygon points="19,-18 23,-18 24,18 18,18" fill="#cbd5e1"/><rect x="14" y="16" width="14" height="3.5" fill="#e0a84b"/>`;
+  if (mh?.icon === 'censer') {
+    mhArt = `<line x1="20" y1="6" x2="20" y2="24" stroke="#e0a84b" stroke-width="2"/><polygon points="14,24 26,24 23,34 17,34" fill="#8094ab"/><circle cx="20" cy="29" r="3" fill="#38bdf8" stroke="none"/>`;
+  } else if (mh?.icon === 'knife') {
+    mhArt = `<polygon points="19,-4 24,4 22,18 18,18" fill="#e2e8f0"/><rect x="15" y="16" width="10" height="3" fill="#45b572"/>`;
+  } else if (mh?.icon === 'lute') {
+    mhArt = `<line x1="22" y1="-16" x2="22" y2="12" stroke="#87502c" stroke-width="3.5"/><ellipse cx="22" cy="18" rx="9" ry="11" fill="#c98a4b"/><circle cx="22" cy="18" r="3" fill="#2b1a10" stroke="none"/>`;
+  } else if (mh?.icon === 'ladle') {
+    mhArt = `<line x1="21" y1="-18" x2="21" y2="22" stroke="#64748b" stroke-width="4"/><ellipse cx="21" cy="-20" rx="8" ry="5" fill="#94a3b8"/>`;
+  }
+
+  let ohArt = '';
+  if (oh) {
+    if (oh.icon === 'knife') ohArt = `<polygon points="-22,-2 -18,5 -19,18 -23,18" fill="#e2e8f0"/><rect x="-25" y="16" width="9" height="3" fill="#e0a84b"/>`;
+    else if (oh.icon === 'frog' || oh.icon === 'lute') ohArt = `<ellipse cx="-21" cy="16" rx="7" ry="5" fill="#e0a84b"/><rect x="-16" y="14" width="7" height="4" fill="#c98a4b"/>`;
+    else ohArt = `<path d="M-26,6 L-12,6 L-12,22 Q-19,31 -26,22 Z" fill="#7c8ea3"/>`;
+  }
+
   return `<svg viewBox="-55 -55 110 115" xmlns="http://www.w3.org/2000/svg">
     <ellipse cx="0" cy="50" rx="24" ry="6" fill="rgba(0,0,0,0.45)"/>
     <g stroke="#0b1017" stroke-width="2.2" stroke-linejoin="round">
@@ -40,11 +70,9 @@ function svgHero(classId, raceId, equip = {}) {
       <circle cx="0" cy="-14" r="14" fill="${skin}"/>
       ${raceId === 'dwarf' ? `<path d="M-12,-8 Q0,10 12,-8 Q6,4 0,6 Q-6,4 -12,-8 Z" fill="#87502c"/>` : ''}
       ${raceId === 'orc' ? `<polygon points="-7,-7 -5,-12 -3,-7" fill="#f5f0e1"/><polygon points="7,-7 5,-12 3,-7" fill="#f5f0e1"/>` : ''}
-      ${isK || equip.head ? `<path d="M-15,-14 Q-15,-30 0,-30 Q15,-30 15,-14 L13,-9 L-13,-9 Z" fill="#8094ab"/><rect x="-9" y="-17" width="18" height="4" fill="#141c27"/>` : `<path d="M-15,-14 Q-15,-29 0,-29 Q15,-29 15,-14" fill="none" stroke="${bodyFill}" stroke-width="5"/>`}
-      ${equip.mainHand === 'iron_censer' || equip.mainHand === 'relic_censer'
-        ? `<line x1="20" y1="6" x2="20" y2="24" stroke="#e0a84b" stroke-width="2"/><polygon points="14,24 26,24 23,34 17,34" fill="#8094ab"/><circle cx="20" cy="29" r="3" fill="#38bdf8" stroke="none"/>`
-        : `<polygon points="19,-18 23,-18 24,18 18,18" fill="#cbd5e1"/><rect x="14" y="16" width="14" height="3.5" fill="#e0a84b"/>`}
-      ${equip.offHand ? `<path d="M-26,6 L-12,6 L-12,22 Q-19,31 -26,22 Z" fill="#7c8ea3"/>` : ''}
+      ${headArt}
+      ${mhArt}
+      ${ohArt}
     </g>
   </svg>`;
 }
@@ -105,7 +133,9 @@ function svgIcon(k) {
     wave: `<svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="14" fill="none" stroke="#a774e8" stroke-width="4"/><circle cx="24" cy="24" r="7" fill="#38bdf8"/></svg>`,
     moss: `<svg viewBox="0 0 48 48"><path d="M10 34 Q14 14 24 18 Q32 10 38 34 Z" fill="#38bdf8" stroke="#0b1017" stroke-width="2.5"/></svg>`,
     mana: `<svg viewBox="0 0 48 48"><path d="M24 8 Q36 24 34 32 Q24 42 14 32 Q12 24 24 8 Z" fill="#38bdf8" stroke="#0b1017" stroke-width="2.5"/></svg>`,
-    heal: `<svg viewBox="0 0 48 48"><path d="M20 10 L28 10 L28 20 L38 20 L38 28 L28 28 L28 38 L20 38 L20 28 L10 28 L10 20 L20 20 Z" fill="#45b572" stroke="#0b1017" stroke-width="2.5"/></svg>`
+    heal: `<svg viewBox="0 0 48 48"><path d="M20 10 L28 10 L28 20 L38 20 L38 28 L28 28 L28 38 L20 38 L20 28 L10 28 L10 20 L20 20 Z" fill="#45b572" stroke="#0b1017" stroke-width="2.5"/></svg>`,
+    lute: `<svg viewBox="0 0 48 48"><line x1="34" y1="8" x2="24" y2="20" stroke="#87502c" stroke-width="4" stroke-linecap="round"/><ellipse cx="19" cy="29" rx="10" ry="12" transform="rotate(35 19 29)" fill="#d49450" stroke="#0b1017" stroke-width="2.5"/><circle cx="19" cy="29" r="3.5" fill="#1e120a"/></svg>`,
+    frog: `<svg viewBox="0 0 48 48"><ellipse cx="24" cy="29" rx="14" ry="10" fill="#45b572" stroke="#0b1017" stroke-width="2.5"/><circle cx="17" cy="18" r="5" fill="#45b572" stroke="#0b1017" stroke-width="2"/><circle cx="31" cy="18" r="5" fill="#45b572" stroke="#0b1017" stroke-width="2"/><circle cx="17" cy="18" r="2" fill="#fde047"/><circle cx="31" cy="18" r="2" fill="#fde047"/><path d="M15 31 Q24 36 33 31" fill="none" stroke="#0b1017" stroke-width="2.2" stroke-linecap="round"/></svg>`
   };
   return m[k] || m.sword;
 }
@@ -209,7 +239,6 @@ function renderVisualIntersection(picked) {
   if (!picked || !picked.length) { layer.classList.remove('active'); layer.innerHTML = ''; return; }
   layer.classList.add('active');
 
-  const wis = getStat('wis') + (state.trueSight > 0 ? 5 : 0);
   const catColors = { combat: '#dc4c4c', salvage: '#38bdf8', safe: '#e0a84b', mystery: '#a774e8' };
   const catNames = { combat: 'DANGER', salvage: 'SALVAGE', safe: 'SANCTUARY', mystery: 'MYSTERY' };
 
@@ -228,18 +257,27 @@ function renderVisualIntersection(picked) {
     : [{ x: 185, w: 200, arr: '◄' }, { x: 480, w: 210, arr: '▲' }, { x: 775, w: 200, arr: '►' }]);
 
   const arches = picked.map((ev, i) => {
-    const s = slots[i], visits = state.eventVisits[ev.id] || 0;
-    const showExact = wis >= 5 || visits >= 3;
-    const showCat = wis >= 3 || showExact;
+    const s = slots[i];
+    const intel = getRoomIntel(ev);
+    const showInsight = intel.tier >= 3;
+    const showExact = intel.tier >= 2;
+    const showCat = intel.tier >= 1;
     const strokeCol = showCat ? catColors[ev.cat] : '#3a4f69';
-    const labelTop = showExact ? ev.title : (showCat ? catNames[ev.cat] : `PATH ${s.arr}`);
+    const labelTop = showExact ? (showInsight ? `★ ${ev.title}` : ev.title) : (showCat ? catNames[ev.cat] : `PATH ${s.arr}`);
     const ttTitle = showExact ? ev.title : (showCat ? `${catNames[ev.cat]} Corridor` : 'Unknown Corridor');
-    const ttSub = showExact ? (visits >= 3 ? `Visited ${visits}x` : 'WIS 5+ Foresight') : (showCat ? 'WIS 3+ Aura' : 'WIS 1-2 (Unidentified)');
+    const ttSub = showInsight
+      ? `★ WIS Insight (WIS ${intel.effWis} vs Secrecy ${intel.secrecy} • +15% XP)`
+      : (showExact
+        ? `Exact Read (WIS ${intel.effWis} vs Secrecy ${intel.secrecy})`
+        : (showCat
+          ? `Category Aura (WIS ${intel.effWis} vs Secrecy ${intel.secrecy})`
+          : `Unidentified (WIS ${intel.effWis} vs Secrecy ${intel.secrecy})`));
+    const ttBody = showInsight && ev.insightNote ? `${ev.clue} — ★ ${ev.insightNote}` : ev.clue;
 
-    return `<g class="arch-hotspot" onclick="pickPathway(${i})" data-tt-title="${ttTitle}" data-tt-sub="${ttSub}" data-tt-body="${ev.clue}">
+    return `<g class="arch-hotspot" onclick="pickPathway(${i})" data-tt-title="${ttTitle}" data-tt-sub="${ttSub}" data-tt-body="${ttBody}">
       <path d="M${s.x - s.w/2} 290 L${s.x - s.w/2} 130 Q${s.x} 48 ${s.x + s.w/2} 130 L${s.x + s.w/2} 290 Z"
-        fill="#090e15" stroke="${strokeCol}" stroke-width="${showCat ? 5 : 3.5}"/>
-      ${showCat ? `<path d="M${s.x - s.w/2 + 8} 286 L${s.x - s.w/2 + 8} 134 Q${s.x} 60 ${s.x + s.w/2 - 8} 134 L${s.x + s.w/2 - 8} 286 Z" fill="${strokeCol}" opacity="0.11"/>` : ''}
+        fill="#090e15" stroke="${strokeCol}" stroke-width="${showInsight ? 5.5 : (showCat ? 4.5 : 3.5)}"/>
+      ${showCat ? `<path d="M${s.x - s.w/2 + 8} 286 L${s.x - s.w/2 + 8} 134 Q${s.x} 60 ${s.x + s.w/2 - 8} 134 L${s.x + s.w/2 - 8} 286 Z" fill="${strokeCol}" opacity="${showInsight ? 0.17 : 0.11}"/>` : ''}
       ${picked.length === 1 ? `<line x1="${s.x-80}" y1="240" x2="${s.x+80}" y2="240" stroke="#2c3e54" stroke-width="5"/><line x1="${s.x-65}" y1="262" x2="${s.x+65}" y2="262" stroke="#2c3e54" stroke-width="5"/>` : ''}
       ${cueArt(ev.cue, s.x, 215)}
       <rect x="${s.x - 86}" y="300" width="172" height="24" rx="4" fill="#141c27" stroke="${strokeCol}" stroke-width="1.5"/>
@@ -265,6 +303,7 @@ function slotBadgeIcon(slot, size = 14) {
     body: `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none"><path d="M8 4H16L20 8L17.5 10.5L16.5 9.5V20H7.5V9.5L6.5 10.5L4 8L8 4Z" fill="currentColor" opacity="0.25" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg>`,
     pants: `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none"><path d="M6.5 4H17.5L19 20H13.5L12 11.5L10.5 20H5L6.5 4Z" fill="currentColor" opacity="0.25" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg>`,
     boots: `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none"><path d="M7 4H13.5V13.5L19 15.5V20H6.5V4H7Z" fill="currentColor" opacity="0.25" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg>`,
+    ring: `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="14" r="6" stroke="#e0a84b" stroke-width="2.2"/><polygon points="12,4 15,8 12,10.5 9,8" fill="#38bdf8"/></svg>`,
     ring1: `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="14" r="6" stroke="#e0a84b" stroke-width="2.2"/><polygon points="12,4 15,8 12,10.5 9,8" fill="#38bdf8"/></svg>`,
     ring2: `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="14" r="6" stroke="#e0a84b" stroke-width="2.2"/><polygon points="12,4 15,8 12,10.5 9,8" fill="#38bdf8"/></svg>`,
     amulet: `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none"><path d="M6 5Q12 12 18 5" stroke="#e0a84b" stroke-width="2" fill="none"/><circle cx="12" cy="15.5" r="4.8" fill="#a774e8" stroke="currentColor" stroke-width="1.6"/></svg>`,

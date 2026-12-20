@@ -107,13 +107,53 @@ function getDef() { return getEquipBonus('def'); }
 function getGuardBonus() { return getEquipBonus('guardBonus'); }
 function getDodge() {
   const temp = state?.combat?.tempDodge || 0;
-  return Math.max(0, Math.min(70, getStat('dex') * 3 + getEquipBonus('dodge') + temp - (state.hero.raceId === 'dwarf' ? 10 : 0)));
+  const rogueBonus = state?.hero?.classId === 'rogue' ? 10 : 0;
+  return Math.max(0, Math.min(75, getStat('dex') * 3 + getEquipBonus('dodge') + temp + rogueBonus - (state.hero.raceId === 'dwarf' ? 10 : 0)));
 }
 function getCrit() {
   return Math.min(80, getStat('luck') * 4 + getEquipBonus('crit') + (state.hero.raceId === 'elf' ? 15 : 0));
 }
-function wisTierLabel(w) { return w >= 5 ? 'Exact Event' : (w >= 3 ? 'Category Aura' : 'Clues Only'); }
-function chaTierLabel(c) { return c >= 5 ? 'Exact Intent' : (c >= 3 ? 'Move Type' : 'Cryptic (?)'); }
+function isRingItem(it) {
+  return !!it && (it.slot === 'ring' || it.slot === 'ring1' || it.slot === 'ring2');
+}
+function isHandItem(it) {
+  return !!it && (it.slot === 'mainHand' || it.slot === 'offHand');
+}
+function canFitInSlot(itemId, tgtSlot) {
+  const it = ITEMS[itemId];
+  if (!it) return false;
+  if (isRingItem(it)) return tgtSlot === 'ring1' || tgtSlot === 'ring2';
+  if (it.light) return tgtSlot === 'mainHand' || tgtSlot === 'offHand';
+  return it.slot === tgtSlot;
+}
+function getMerchantDiscount() {
+  const bardBonus = state?.hero?.classId === 'bard' ? 10 : 0;
+  return Math.min(40, getStat('cha') * 2 + bardBonus);
+}
+function getRoomIntel(ev) {
+  const secrecy = ev.secrecy || 3;
+  const visits = state.eventVisits[ev.id] || 0;
+  const familiarity = Math.min(3, Math.floor(visits / 2));
+  const effWis = getStat('wis') + (state.trueSight > 0 ? 4 : 0) + familiarity;
+  const margin = effWis - secrecy;
+  const tier = margin >= 4 ? 3 : (margin >= 2 ? 2 : (margin >= 0 ? 1 : 0));
+  return { secrecy, effWis, margin, tier, visits };
+}
+function getEnemyIntentIntel(e) {
+  const cunning = e.cunning || 3;
+  const seen = state.enemyEncounters[e.tKey] || 1;
+  const familiarity = Math.min(2, Math.floor(Math.max(0, seen - 1) / 2));
+  const bardBonus = state.hero.classId === 'bard' ? 2 : 0;
+  const effCha = getStat('cha') + bardBonus + familiarity;
+  const margin = effCha - cunning;
+  const tier = margin >= 4 ? 3 : (margin >= 2 ? 2 : (margin >= 0 ? 1 : 0));
+  return { cunning, effCha, margin, tier, seen };
+}
+function wisTierLabel(w) { return `Aura ≤ Secrecy ${w} • Exact ≤ ${Math.max(0, w - 2)}`; }
+function chaTierLabel(c) {
+  const eff = c + (state?.hero?.classId === 'bard' ? 2 : 0);
+  return `Type ≤ Cunning ${eff} • Exact ≤ ${Math.max(0, eff - 2)}`;
+}
 
 function canEquip(id) {
   const it = ITEMS[id]; if (!it?.req) return { ok: true };
@@ -195,7 +235,7 @@ function annotateCards(cards, slot, name, isBare = false, itemId = null) {
 function getEquipCardDiff(itemId, forcedSlot = null) {
   const it = ITEMS[itemId];
   if (!it) return null;
-  if (JEWELRY_SLOTS.includes(it.slot) || it.slot === 'belt' || it.slot === 'consumable') return null;
+  if (isRingItem(it) || it.slot === 'amulet' || it.slot === 'belt' || it.slot === 'consumable') return null;
 
   if (it.slot === 'compGear') {
     const cd = COMPANIONS[it.forComp];

@@ -114,7 +114,15 @@ const AudioEngine = (() => {
     drain: () => { tone(68, 0.22, 'sawtooth', 0.06, 50); tone(62, 0.2, 'triangle', 0.05, 45, 0.06); },
     whoosh: () => { noise(0.5, 0.09); tone(60, 0.55, 'sine', 0.08, 30); },
     lead: () => [64, 69, 73, 76].forEach((m, i) => tone(m, 0.28, 'sine', 0.08, null, i * 0.08)),
-    victory: () => [69, 73, 76, 81].forEach((m, i) => tone(m, 0.22, 'triangle', 0.08, null, i * 0.09))
+    victory: () => [69, 73, 76, 81].forEach((m, i) => tone(m, 0.22, 'triangle', 0.08, null, i * 0.09)),
+    frog: () => {
+      tone(42, 0.14, 'sawtooth', 0.09, 54, 0);
+      tone(46, 0.18, 'square', 0.06, 38, 0.12);
+      tone(44, 0.16, 'sawtooth', 0.08, 56, 0.28);
+      noise(0.06, 0.03, 0.04);
+      noise(0.06, 0.03, 0.30);
+    },
+    coin: () => { tone(84, 0.07, 'sine', 0.07, 88); tone(91, 0.12, 'triangle', 0.07, null, 0.06); }
   };
 
   return {

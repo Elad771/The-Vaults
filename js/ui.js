@@ -1,8 +1,8 @@
 /* ============================================================================
-   8. CHARACTER CREATION (2-STEP PORTRAIT WIZARD), TRIAL CUTSCENE & MONOLOGUE
+   8. CHARACTER CREATION (4 CLASSES + 2-STEP PORTRAIT WIZARD), TRIAL & MONOLOGUE
    ============================================================================ */
 function previewStats() {
-  const cls = CLASSES[draft.classId === 'priest' ? 'true_priest' : 'knight'];
+  const cls = CLASSES[draft.classId === 'priest' ? 'true_priest' : draft.classId] || CLASSES.knight;
   const r = RACES[draft.raceId];
   const st = { str: 2, dex: 2, wis: 2, cha: 2, luck: 2 };
   Object.entries(cls.mods).forEach(([k, v]) => st[k] += v);
@@ -14,8 +14,9 @@ function previewStats() {
 function showCreate() {
   switchScreen('create');
   const st = previewStats();
-  const pClsId = draft.classId === 'priest' ? 'true_priest' : 'knight';
-  const pCls = CLASSES[pClsId];
+  const pClsId = draft.classId === 'priest' ? 'true_priest' : draft.classId;
+  const pCls = CLASSES[pClsId] || CLASSES.knight;
+  const clsDisplayName = draft.classId === 'priest' ? 'Priest' : pCls.name;
   const eq = { mainHand: pCls.starterWeapon, offHand: pCls.starterOffhand };
   const step = draft.step || 'class';
 
@@ -34,7 +35,7 @@ function showCreate() {
       <div class="preview-card">
         <div class="preview-svg">${svgHero(pClsId, draft.raceId, eq)}</div>
         <div class="preview-stats-col">
-          <div class="display" style="color:var(--gold); font-size:13px; margin-bottom:2px;">${RACES[draft.raceId].name} ${draft.classId === 'priest' ? 'Priest' : 'Knight'}</div>
+          <div class="display" style="color:var(--gold); font-size:13px; margin-bottom:2px;">${RACES[draft.raceId].name} ${clsDisplayName}</div>
           ${['str','dex','wis','cha','luck'].map(k => `
             <div class="stat-row" data-tt-title="${STAT_META[k].name}" data-tt-body="${STAT_META[k].desc}">
               <span style="width:62px; font-weight:700; display:inline-flex; align-items:center; gap:5px;">${statIcon(k, 14)} ${k.toUpperCase()}</span>
@@ -54,7 +55,7 @@ function showCreate() {
 
       <div style="display:flex; flex-direction:column; gap:11px;">
         <div class="create-panel-step ${step === 'class' ? 'step-active' : ''}">
-          <div class="create-section-lbl">Step 1 • Class</div>
+          <div class="create-section-lbl">Step 1 • Class (4 Archetypes)</div>
           <div class="opt-grid-2">
             <div class="opt-card ${draft.classId === 'knight' ? 'selected' : ''}" onclick="setDraft('classId','knight')">
               <h4>⚔ Knight</h4>
@@ -67,6 +68,14 @@ function showCreate() {
                 <li>• True Priest: Heal & Bury the Fallen</li>
                 <li>• Anti-Priest: Torture & Sacred Pyre</li>
               </ul>
+            </div>
+            <div class="opt-card ${draft.classId === 'rogue' ? 'selected' : ''}" onclick="setDraft('classId','rogue')">
+              <h4>🥧 Rogue</h4>
+              <ul class="perk-list">${CLASSES.rogue.perks.map(p => `<li>• ${p}</li>`).join('')}</ul>
+            </div>
+            <div class="opt-card ${draft.classId === 'bard' ? 'selected' : ''}" onclick="setDraft('classId','bard')">
+              <h4>🐸 Bard</h4>
+              <ul class="perk-list">${CLASSES.bard.perks.map(p => `<li>• ${p}</li>`).join('')}</ul>
             </div>
           </div>
         </div>
@@ -93,7 +102,7 @@ function showCreate() {
     </div>
 
     <div class="create-footer">
-      <div class="create-summary-pill">Build: <strong>${RACES[draft.raceId].name} ${draft.classId === 'priest' ? 'Priest' : 'Knight'}</strong></div>
+      <div class="create-summary-pill">Build: <strong>${RACES[draft.raceId].name} ${clsDisplayName}</strong></div>
       <div style="display:flex; gap:8px;">
         ${step === 'class' && window.innerWidth <= 780 && window.innerHeight > 540
           ? `<button class="btn btn-gold" onclick="setDraftStep('race')">Next: Choose Race &rarr;</button>`
@@ -104,7 +113,7 @@ function showCreate() {
 }
 window.setDraft = (k, v) => { AudioEngine.sfx.click(); draft[k] = v; showCreate(); };
 window.setDraftStep = (s) => { AudioEngine.sfx.click(); draft.step = s; showCreate(); };
-window.nextCreate = () => { AudioEngine.sfx.click(); if (draft.classId === 'priest') showPriestFork(); else showTrial('knight'); };
+window.nextCreate = () => { AudioEngine.sfx.click(); if (draft.classId === 'priest') showPriestFork(); else showTrial(draft.classId); };
 
 function showPriestFork() {
   document.getElementById('create-content').innerHTML = `
@@ -227,19 +236,27 @@ function showOpeningMonologue() {
 }
 
 /* ============================================================================
-   12. UNIFIED LOADOUT & DECK DRAWER (BELOW-POUCH CARD PREVIEW + LIVE DECK DIFF)
+   12. UNIFIED LOADOUT & DECK DRAWER (LIGHT DUAL-WIELD + RING SWAPS + CLEAN JEWELRY)
    ============================================================================ */
 let dragData = null;
-let selectedGear = null; // { src: 'bag'|'slot'|'bare'|'compGear', idx?, slot?, id? }
+let selectedGear = null; // { src: 'bag'|'slot'|'bare'|'compGear', idx?, slot?, id?, previewSlot? }
 let deckExpanded = false;
 let bagSlotFilter = null;
+
+function itemSlotLabel(it) {
+  if (!it) return '';
+  if (isRingItem(it)) return 'Ring';
+  if (it.twoHanded) return '2-Handed';
+  if (it.light) return 'Light Weapon (Main / Off)';
+  return SLOT_LABELS[it.slot] || it.slot;
+}
 
 function itemTT(id) {
   const it = ITEMS[id]; if (!it) return '';
   const req = it.req ? Object.entries(it.req).map(([k, v]) => `${k.toUpperCase()} ${v}`).join(', ') : 'None';
   const statStr = formatBonusesShort(it.bonuses);
   const cardStr = it.cards?.length ? ` | Cards (${it.cards.length}): ${it.cards.map(c => c.name).join(', ')}` : '';
-  return `data-tt-title="${it.name}${it.twoHanded ? ' (2H)' : ''}" data-tt-sub="${it.rarity.toUpperCase()} • ${SLOT_LABELS[it.slot] || it.slot} • Req: ${req}" data-tt-body="${statStr ? statStr + ' — ' : ''}${it.desc}${cardStr}"`;
+  return `data-tt-title="${it.name}${it.twoHanded ? ' (2H)' : (it.light ? ' (Light)' : '')}" data-tt-sub="${it.rarity.toUpperCase()} • ${itemSlotLabel(it)} • Req: ${req}" data-tt-body="${statStr ? statStr + ' — ' : ''}${it.desc}${cardStr}"`;
 }
 
 function renderCardPips(it) {
@@ -247,7 +264,7 @@ function renderCardPips(it) {
   if (it.cards?.length) {
     return `<div class="tile-pips">${it.cards.map(c => `<span class="pip-dot pip-${c.bar}" title="${c.name}"></span>`).join('')}</div>`;
   }
-  if (JEWELRY_SLOTS.includes(it.slot) && it.bonuses) {
+  if ((isRingItem(it) || it.slot === 'amulet') && it.bonuses) {
     const first = Object.entries(it.bonuses)[0];
     if (first) return `<span class="tile-stat-badge">+${first[1]} ${first[0].toUpperCase()}</span>`;
   }
@@ -291,10 +308,11 @@ function getSelectionDiffContext() {
   let diff = null;
 
   if (selectedGear.src === 'bag' && selectedGear.id) {
-    diff = getEquipCardDiff(selectedGear.id);
+    const it = ITEMS[selectedGear.id];
+    const forced = (it?.light && selectedGear.previewSlot) ? selectedGear.previewSlot : null;
+    diff = getEquipCardDiff(selectedGear.id, forced);
     if (diff) {
-      diff.replaces.forEach(c => selectedUids.add(c.uid) && removedUids.add(c.uid));
-      diff.replaces.forEach(c => removedUids.add(c.uid));
+      diff.replaces.forEach(c => { selectedUids.add(c.uid); removedUids.add(c.uid); });
       addedCards = diff.adds;
     }
   } else if ((selectedGear.src === 'slot' || selectedGear.src === 'bare') && selectedGear.slot) {
@@ -371,17 +389,25 @@ function renderExpandedDeckPanel(deck, selCtx) {
   `;
 }
 
+function canSwapHandsForSlot(slot) {
+  const other = slot === 'mainHand' ? 'offHand' : 'mainHand';
+  const curId = state.hero.equip[slot];
+  const othId = state.hero.equip[other];
+  if (!curId || !canFitInSlot(curId, other)) return false;
+  if (othId && !canFitInSlot(othId, slot)) return false;
+  return true;
+}
+
 function renderBelowPouchPreview(selCtx) {
   if (!selectedGear) {
     return `
       <div class="pouch-preview-panel empty">
         <div class="display" style="font-size:11px; color:var(--muted); margin-bottom:3px;">ITEM CARDS & DECK SWAP PREVIEW</div>
-        <div style="font-size:12px; color:var(--muted);">Click any item in your <strong>Bag</strong> or any <strong>Equipped / Bare Slot</strong> to view its cards here and highlight what gets added or removed in your Deck.</div>
+        <div style="font-size:12px; color:var(--muted);">Click any item in your <strong>Bag</strong> or any <strong>Equipped / Bare Slot</strong> to view its cards or abilities here. Drag between Ring 1/2 or Light weapon hands to swap slots.</div>
       </div>
     `;
   }
 
-  // Case A: Clicked an empty Bare slot on Paper-Doll
   if (selectedGear.src === 'bare') {
     const sl = selectedGear.slot;
     const bareCards = getSlotCards(sl);
@@ -407,21 +433,50 @@ function renderBelowPouchPreview(selCtx) {
   const chk = canEquip(selectedGear.id);
   const bonusesTxt = formatBonusesShort(it.bonuses);
 
-  let actionBtn = '';
+  let actionBtns = '';
   if (selectedGear.src === 'bag') {
-    if (it.slot === 'consumable') actionBtn = `<span class="pill" style="border-color:var(--amber); color:var(--amber);">Combat Belt</span>`;
-    else if (!chk.ok) actionBtn = `<button class="btn btn-sm" disabled>Requires ${chk.reason}</button>`;
-    else actionBtn = `<button class="btn btn-sm btn-moss" onclick="tryEquip(${selectedGear.idx})">✓ Equip${it.twoHanded ? ' (2H)' : ''}</button>`;
+    if (it.slot === 'consumable') {
+      actionBtns = `<span class="pill" style="border-color:var(--amber); color:var(--amber);">Combat Belt</span>`;
+    } else if (!chk.ok) {
+      actionBtns = `<button class="btn btn-sm" disabled>Requires ${chk.reason}</button>`;
+    } else if (it.light) {
+      const pSlot = selectedGear.previewSlot || it.slot;
+      actionBtns = `
+        <button class="btn btn-sm ${pSlot === 'mainHand' ? 'btn-moss' : ''}" onclick="tryEquip(${selectedGear.idx},'mainHand')">✓ Main</button>
+        <button class="btn btn-sm ${pSlot === 'offHand' ? 'btn-moss' : ''}" onclick="tryEquip(${selectedGear.idx},'offHand')">✓ Off-Hand</button>
+      `;
+    } else if (isRingItem(it) && state.hero.equip.ring1 && state.hero.equip.ring2) {
+      actionBtns = `
+        <button class="btn btn-sm btn-moss" onclick="tryEquip(${selectedGear.idx},'ring1')">✓ Ring 1</button>
+        <button class="btn btn-sm btn-moss" onclick="tryEquip(${selectedGear.idx},'ring2')">✓ Ring 2</button>
+      `;
+    } else {
+      actionBtns = `<button class="btn btn-sm btn-moss" onclick="tryEquip(${selectedGear.idx})">✓ Equip${it.twoHanded ? ' (2H)' : ''}</button>`;
+    }
   } else if (selectedGear.src === 'slot') {
-    actionBtn = `<button class="btn btn-sm btn-gold" onclick="unequipSlot('${selectedGear.slot}')">↩ Unequip</button>`;
+    let swapBtn = '';
+    if (selectedGear.slot === 'ring1' || selectedGear.slot === 'ring2') {
+      swapBtn = `<button class="btn btn-sm btn-moss" onclick="swapEquippedSlots('ring1','ring2')">⇄ Swap Finger</button>`;
+    } else if ((selectedGear.slot === 'mainHand' || selectedGear.slot === 'offHand') && canSwapHandsForSlot(selectedGear.slot)) {
+      swapBtn = `<button class="btn btn-sm btn-moss" onclick="swapEquippedSlots('mainHand','offHand')">⇄ Swap Hand</button>`;
+    }
+    actionBtns = `${swapBtn}<button class="btn btn-sm btn-gold" onclick="unequipSlot('${selectedGear.slot}')">↩ Unequip</button>`;
   } else if (selectedGear.src === 'compGear') {
-    actionBtn = `<button class="btn btn-sm btn-gold" onclick="unequipCompGear()">↩ Unequip</button>`;
+    actionBtns = `<button class="btn btn-sm btn-gold" onclick="unequipCompGear()">↩ Unequip</button>`;
   }
 
   let bodyHtml = '';
   if (selectedGear.src === 'bag' && selCtx.diff) {
     const d = selCtx.diff;
+    const handToggle = it.light ? `
+      <div style="display:flex; align-items:center; gap:6px; margin-bottom:6px; font-size:11px; color:var(--muted);">
+        <span>Preview swap for:</span>
+        <button class="btn btn-sm ${(selectedGear.previewSlot || it.slot) === 'mainHand' ? 'btn-gold' : ''}" onclick="setPreviewHand('mainHand')">Main Hand</button>
+        <button class="btn btn-sm ${(selectedGear.previewSlot || it.slot) === 'offHand' ? 'btn-gold' : ''}" onclick="setPreviewHand('offHand')">Off-Hand</button>
+      </div>
+    ` : '';
     bodyHtml = `
+      ${handToggle}
       ${d.note ? `<div class="diff-note" style="margin-bottom:6px;">⚠ ${d.note}</div>` : ''}
       <div class="ppp-diff-section">
         <div class="ppp-subhead add">+ ADDS TO DECK (${d.adds.length})</div>
@@ -448,8 +503,13 @@ function renderBelowPouchPreview(selCtx) {
         ${cards.map(c => renderMiniDeckCard(c, { stateClass: 'diff-selected', clickable: false })).join('')}
       </div>
     `;
-  } else if (JEWELRY_SLOTS.includes(it.slot)) {
-    bodyHtml = `<div style="font-size:12px; color:var(--text); padding:4px 0;"><strong style="color:var(--gold);">${bonusesTxt}</strong> — Jewelry grants Main Stat bonuses (0 deck cards) to unlock heavier weapons and scale WIS/CHA tiers.</div>`;
+  } else if (isRingItem(it) || it.slot === 'amulet') {
+    bodyHtml = `
+      <div class="jewelry-detail-box">
+        ${bonusesTxt ? `<div style="color:var(--gold); font-weight:700; font-size:12.5px;">${bonusesTxt}</div>` : ''}
+        ${it.synergy ? `<div class="jewelry-ability-callout">★ ABILITY: ${it.desc}</div>` : `<div style="font-size:12px; color:var(--text);">${it.desc}</div>`}
+      </div>
+    `;
   } else {
     bodyHtml = `<div style="font-size:12px; color:var(--muted); padding:4px 0;">${it.desc}</div>`;
   }
@@ -463,14 +523,15 @@ function renderBelowPouchPreview(selCtx) {
             <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
               <strong class="display" style="color:var(--gold); font-size:12.5px;">${it.name}</strong>
               ${it.twoHanded ? '<span class="pill" style="border-color:var(--amber); color:var(--amber);">2-HANDED</span>' : ''}
+              ${it.light ? '<span class="pill" style="border-color:var(--emerald); color:#bff2d2;">LIGHT</span>' : ''}
             </div>
             <div style="font-size:11px; color:var(--moss); display:flex; align-items:center; gap:4px; flex-wrap:wrap;">
-              ${slotBadgeIcon(it.slot, 12)} <span>${SLOT_LABELS[it.slot] || it.slot}</span> • <span>${it.rarity.toUpperCase()}</span> • <span>Req: ${req}</span>${bonusesTxt ? ` • <strong style="color:var(--gold);">${bonusesTxt}</strong>` : ''}
+              ${slotBadgeIcon(selectedGear.src === 'slot' ? selectedGear.slot : it.slot, 12)} <span>${itemSlotLabel(it)}</span> • <span>${it.rarity.toUpperCase()}</span> • <span>Req: ${req}</span>${bonusesTxt ? ` • <strong style="color:var(--gold);">${bonusesTxt}</strong>` : ''}
             </div>
           </div>
         </div>
-        <div style="display:flex; gap:6px; align-items:center;">
-          ${actionBtn}
+        <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+          ${actionBtns}
           <button class="btn btn-sm" onclick="clearGearSel()">✕</button>
         </div>
       </div>
@@ -483,7 +544,8 @@ function itemMatchesFilter(itemId, filterSlot) {
   if (!filterSlot) return true;
   const it = ITEMS[itemId];
   if (!it) return false;
-  if (filterSlot.startsWith('ring')) return it.slot.startsWith('ring');
+  if (filterSlot.startsWith('ring')) return isRingItem(it);
+  if (it.light && (filterSlot === 'mainHand' || filterSlot === 'offHand')) return true;
   return it.slot === filterSlot;
 }
 
@@ -519,7 +581,7 @@ function openGearDrawer() {
         : `onclick="selectBareSlot('${k}')" data-tt-title="${lbl} Slot (${isDeckSlot ? 'Bare Card Active' : 'Empty'})" data-tt-body="${isDeckSlot ? 'Currently supplying Bare card(s): ' + (BARE_SLOT_CARDS[k] || []).map(c => c.name).join(', ') + '. Tap to inspect & filter Bag.' : 'Drag or tap jewelry/belt item to equip.'}"`}
       ondragover="event.preventDefault()" ondrop="onDropSlot(event,'${k}')">
       ${it ? renderCardPips(it) : (isDeckSlot ? '<span class="tile-bare-badge">BARE</span>' : '')}
-      ${it?.twoHanded ? '<span class="tile-2h-badge">2H</span>' : ''}
+      ${it?.twoHanded ? '<span class="tile-2h-badge">2H</span>' : (it?.light ? '<span class="tile-light-badge">LT</span>' : '')}
       ${it ? svgIcon(it.icon) : `<div style="opacity:0.22;">${svgIcon(def)}</div>`}
       <span class="slot-lbl">${lbl}</span>
     </div>`;
@@ -535,7 +597,7 @@ function openGearDrawer() {
       <div class="panel-2" style="padding:10px; display:flex; flex-direction:column; gap:8px;">
         <div style="display:flex; justify-content:space-between; font-size:11.5px; color:var(--muted); flex-wrap:wrap; gap:4px;">
           <span>DEF <strong>${getDef()}</strong> • DODGE <strong style="color:var(--moss);">${getDodge()}%</strong> • CRIT <strong style="color:var(--gold);">${getCrit()}%</strong></span>
-          <span>Jewelry = Main Stats</span>
+          <span>Drag Rings / Light Gear to Swap</span>
         </div>
         <div class="doll-grid">
           <div class="doll-col">${L.map(slotHtml).join('')}</div>
@@ -573,7 +635,7 @@ function openGearDrawer() {
               const locked = !canEquip(id).ok;
               return `<div class="bag-tile ${it.rarity} ${isSel ? 'selected-tile' : ''} ${locked ? 'req-locked' : ''}" draggable="true" ondragstart="onDragBag(event,${idx},'${id}')" onclick="selectGearItem('bag',${idx},'${id}')" ondblclick="tryEquip(${idx})" ${itemTT(id)}>
                 ${renderCardPips(it)}
-                ${it.twoHanded ? '<span class="tile-2h-badge">2H</span>' : ''}
+                ${it.twoHanded ? '<span class="tile-2h-badge">2H</span>' : (it.light ? '<span class="tile-light-badge">LT</span>' : '')}
                 ${svgIcon(it.icon)}
                 <span class="tile-sub">${it.name.split(' ')[0]}</span>
               </div>`;
@@ -603,6 +665,12 @@ window.setBagFilter = (slot) => {
   bagSlotFilter = (bagSlotFilter === slot) ? null : slot;
   openGearDrawer();
 };
+window.setPreviewHand = (handSlot) => {
+  if (!selectedGear || selectedGear.src !== 'bag') return;
+  AudioEngine.sfx.click();
+  selectedGear.previewSlot = handSlot;
+  openGearDrawer();
+};
 window.selectBareSlot = (slot) => {
   AudioEngine.sfx.click();
   if (DECK_SLOTS.includes(slot)) {
@@ -613,7 +681,11 @@ window.selectBareSlot = (slot) => {
 };
 window.selectGearItem = (src, keyOrIdx, id) => {
   AudioEngine.sfx.click();
-  if (src === 'bag') selectedGear = { src: 'bag', idx: keyOrIdx, id };
+  if (src === 'bag') {
+    const it = ITEMS[id];
+    const defaultPreview = it?.light ? (!state.hero.equip.offHand && state.hero.equip.mainHand ? 'offHand' : it.slot) : null;
+    selectedGear = { src: 'bag', idx: keyOrIdx, id, previewSlot: defaultPreview };
+  }
   else if (src === 'slot') selectedGear = { src: 'slot', slot: keyOrIdx, id };
   else selectedGear = { src: 'compGear', id };
   openGearDrawer();
@@ -621,13 +693,38 @@ window.selectGearItem = (src, keyOrIdx, id) => {
 window.clearGearSel = () => { selectedGear = null; openGearDrawer(); };
 window.onDragBag = (e, idx, id) => { dragData = { src: 'bag', idx, id }; };
 window.onDragSlot = (e, slot, id) => { dragData = { src: 'slot', slot, id }; };
-window.onDropSlot = (e, tgt) => {
-  e.preventDefault(); if (!dragData || dragData.src !== 'bag') return;
-  const it = ITEMS[dragData.id];
-  if (it.slot === tgt || (it.slot.startsWith('ring') && tgt.startsWith('ring'))) tryEquip(dragData.idx, tgt);
-  else showToast(`${it.name} fits in ${SLOT_LABELS[it.slot] || it.slot}, not ${SLOT_LABELS[tgt] || tgt}.`);
+
+window.swapEquippedSlots = (slotA, slotB) => {
+  const idA = state.hero.equip[slotA];
+  const idB = state.hero.equip[slotB];
+  if (idA && !canFitInSlot(idA, slotB)) { showToast(`${ITEMS[idA].name} can't be moved to ${SLOT_LABELS[slotB]}.`); return; }
+  if (idB && !canFitInSlot(idB, slotA)) { showToast(`${ITEMS[idB].name} can't be moved to ${SLOT_LABELS[slotA]}.`); return; }
+  state.hero.equip[slotA] = idB;
+  state.hero.equip[slotB] = idA;
+  if (selectedGear?.src === 'slot') {
+    if (selectedGear.slot === slotA) selectedGear.slot = slotB;
+    else if (selectedGear.slot === slotB) selectedGear.slot = slotA;
+  }
+  AudioEngine.sfx.equip();
+  updateHUD();
+  openGearDrawer();
 };
-window.onDropBag = (e) => { e.preventDefault(); if (dragData?.src === 'slot') unequipSlot(dragData.slot); };
+
+window.onDropSlot = (e, tgt) => {
+  e.preventDefault();
+  if (!dragData) return;
+  if (dragData.src === 'slot') {
+    if (dragData.slot !== tgt) swapEquippedSlots(dragData.slot, tgt);
+    dragData = null;
+    return;
+  }
+  if (dragData.src !== 'bag') return;
+  const it = ITEMS[dragData.id];
+  if (canFitInSlot(dragData.id, tgt)) tryEquip(dragData.idx, tgt);
+  else showToast(`${it.name} fits in ${itemSlotLabel(it)}, not ${SLOT_LABELS[tgt] || tgt}.`);
+  dragData = null;
+};
+window.onDropBag = (e) => { e.preventDefault(); if (dragData?.src === 'slot') unequipSlot(dragData.slot); dragData = null; };
 
 window.tryEquip = (idx, forced = null) => {
   const id = state.inventory[idx], it = ITEMS[id];
@@ -640,8 +737,11 @@ window.tryEquip = (idx, forced = null) => {
     state.companions[cid].gear = id;
     state.inventory.splice(idx, 1);
   } else {
-    let sl = forced || it.slot;
-    if (!forced && sl.startsWith('ring') && state.hero.equip.ring1 && !state.hero.equip.ring2) sl = 'ring2';
+    let sl = forced || (isRingItem(it) ? 'ring1' : it.slot);
+    if (!forced && isRingItem(it) && state.hero.equip.ring1 && !state.hero.equip.ring2) sl = 'ring2';
+    if (!forced && it.light && !state.hero.equip.offHand && state.hero.equip.mainHand && !ITEMS[state.hero.equip.mainHand]?.twoHanded) sl = 'offHand';
+    if (!canFitInSlot(id, sl)) { showToast(`${it.name} can't be equipped in ${SLOT_LABELS[sl]}.`); return; }
+
     state.inventory.splice(idx, 1);
 
     if (it.twoHanded && state.hero.equip.offHand) {

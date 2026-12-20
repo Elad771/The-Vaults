@@ -24,12 +24,12 @@ function awardNextLead() {
 
 const EVENTS = [
   {
-    id: 'sanctuary', title: 'The Pipe-Hole Settlement', cat: 'safe', cue: 'smoke', weight: 16,
+    id: 'sanctuary', secrecy: 2, insightNote: 'Warm campfires, safe resting, and affordable starter gear.', title: 'The Pipe-Hole Settlement', cat: 'safe', cue: 'smoke', weight: 16,
     clue: 'Warm campfire smoke curling from a massive rusted intake pipe, and tired voices.',
     req: () => true,
     run: () => {
       state.inSanctuary = true; state.humanReroll = state.hero.raceId === 'human'; saveCampaign(true);
-      const disc = Math.min(30, getStat('cha') * 2), mk = state.strikes >= 2 ? 1.25 : 1;
+      const disc = getMerchantDiscount(), mk = state.strikes >= 2 ? 1.25 : 1;
       const p = id => Math.max(4, Math.round(ITEMS[id].price * (1 - disc / 100) * mk));
       setEventUI('The Pipe-Hole Settlement', 'Sanctuary • Auto-Saved',
         `Inmates warm their hands over burning tax ledgers. Swap companions in Gear & Party while here. (CHA Discount: ${disc}%)`,
@@ -49,7 +49,7 @@ const EVENTS = [
   },
   // CHAIN 1: Rat with a Blunderbuss -> Rodent Black Market -> Contraband Pipe Heist
   {
-    id: 'meet_ted', title: 'Rat with a Blunderbuss', cat: 'mystery', cue: 'smoke', weight: 16,
+    id: 'meet_ted', secrecy: 3, insightNote: 'Share Blue Moss or charm Ted to unlock the Rodent Black Market.', title: 'Rat with a Blunderbuss', cat: 'mystery', cue: 'smoke', weight: 16,
     clue: 'Scratching behind a loose grate, black-powder smoke, and muttering about soup.',
     req: () => !state.companions.ted.bonded || !state.companions.ted.romanced,
     run: () => {
@@ -68,12 +68,12 @@ const EVENTS = [
     }
   },
   {
-    id: 'rat_market', title: 'The Rodent Black Market', cat: 'safe', cue: 'candles', weight: 22,
+    id: 'rat_market', secrecy: 4, insightNote: 'Secret syndicate vendor stocking rare gear & the Pipe Heist map.', title: 'The Rodent Black Market', cat: 'safe', cue: 'candles', weight: 22,
     linkedTo: 'Rat with a Blunderbuss',
     clue: 'Tiny lanterns behind a storm grate and the clink of stolen royal coins.',
     req: () => !!state.flags.spared_gun_rat,
     run: () => {
-      const disc = Math.min(30, getStat('cha') * 2), p = id => Math.max(10, Math.round(ITEMS[id].price * (1 - disc / 100)));
+      const disc = getMerchantDiscount(), p = id => Math.max(10, Math.round(ITEMS[id].price * (1 - disc / 100)));
       setEventUI('The Rodent Black Market', 'Chain 1 • Secret Vendor', 'Ted\'s syndicate nods in recognition and spreads rare contraband on a crate.',
         [
           { text: '🗺 Ask about the Contraband Pipe Heist (Unlocks Heist!)', fn: () => { state.flags.heist_unlocked = true; gainXP(20); showToast('Unlocked: Contraband Pipe Heist!'); presentPathways('The rats slip you a grease-stained map.'); } },
@@ -82,12 +82,13 @@ const EVENTS = [
           { text: `★ Buy Parrying Butter-Cleaver [Off-Hand] (${p('parrying_cleaver')} Scraps)`, fn: () => buyItem('parrying_cleaver', p('parrying_cleaver')) },
           { text: `★ Buy Moss-Weave Hood [Head] (${p('fungal_hood')} Scraps)`, fn: () => buyItem('fungal_hood', p('fungal_hood')) },
           { text: `★ Buy Valve-Wrench Halberd [2H Rare] (${p('drain_halberd')} Scraps)`, fn: () => buyItem('drain_halberd', p('drain_halberd')) },
+          { text: `★ Buy Sewer-Echo Mandolin [Bard 1H] (${p('echo_mandolin')} Scraps)`, fn: () => buyItem('echo_mandolin', p('echo_mandolin')) },
           { text: 'Leave', fn: () => presentPathways('The rats extinguish their lanterns.') }
         ], 'Rat with a Blunderbuss');
     }
   },
   {
-    id: 'pipe_heist', title: 'Contraband Pipe Heist', cat: 'combat', cue: 'pipes', weight: 24,
+    id: 'pipe_heist', secrecy: 4, insightNote: 'Heavily guarded cache holding Ted\'s Sawed-Off Brass Barrel.', title: 'Contraband Pipe Heist', cat: 'combat', cue: 'pipes', weight: 24,
     linkedTo: 'The Rodent Black Market',
     clue: 'A guarded brass supply grate smelling of gunpowder and fresh pastries.',
     req: () => !!state.flags.heist_unlocked && !state.flags.heist_done,
@@ -99,18 +100,20 @@ const EVENTS = [
   },
   // CHAIN 2: The Paperwork Blockade -> The Forgotten Filing Sluice
   {
-    id: 'paperwork', title: 'The Paperwork Blockade', cat: 'mystery', cue: 'seals', weight: 16,
+    id: 'paperwork', secrecy: 4, insightNote: 'Passing WIS/CHA checks unlocks the Forgotten Filing Sluice without a fight.', title: 'The Paperwork Blockade', cat: 'mystery', cue: 'seals', weight: 16,
     clue: 'Furious quill scratching, red wax seals, and heavy armored footsteps.',
     req: () => true,
     run: () => setEventUI('The Paperwork Blockade', 'Chain 2 • Bureaucracy', 'A Bureaucratic Scribe and a Pipe-Sentry demand Form 42-B before you may pass.',
       [
         { text: '👁 [WIS 3+] Cite Sub-Clause 9 (Lead + Unlocks Filing Sluice)', fn: () => statCheck('wis', 3, () => { state.flags.filed_42b = true; gainXP(35); awardNextLead(); presentPathways('Stamped in awe! They point you toward the Filing Sluice.'); }, () => startCombat('clerk_blockade')) },
         { text: '💬 [CHA 4+] Bluff lunch delivery (Unlocks Filing Sluice)', fn: () => statCheck('cha', 4, () => { state.flags.filed_42b = true; gainXP(30); presentPathways('Waved past with a sluice key.'); }, () => startCombat('clerk_blockade')) },
-        { text: '⚔ Flip the desk & fight!', fn: () => { state.flags.filed_42b = true; startCombat('clerk_blockade'); } }
+        { text: '⚔ Flip the desk & fight!', fn: () => { state.flags.filed_42b = true; startCombat('clerk_blockade'); } },
+        ...(state.hero.classId === 'rogue' ? [{ text: '🗝 [Rogue] Swipe the Sluice Key while the Scribe stamps (+35 XP)', fn: () => statCheck('dex', 3, () => { state.flags.filed_42b = true; state.scraps += 10; AudioEngine.sfx.coin(); gainXP(35); presentPathways('Swiped the Sluice Key and 10 Scraps without a word!'); }, () => startCombat('clerk_blockade')) }] : []),
+        ...(state.hero.classId === 'bard' ? [{ text: '🎭 [Bard] Perform an improvised municipal audit chant (Lead + Sluice Key)', fn: () => statCheck('cha', 3, () => { state.flags.filed_42b = true; AudioEngine.sfx.frog(); gainXP(35); awardNextLead(); presentPathways('The Scribe applauds in triplicate and hands over the Sluice Key!'); }, () => startCombat('clerk_blockade')) }] : [])
       ])
   },
   {
-    id: 'filing_sluice', title: 'The Forgotten Filing Sluice', cat: 'salvage', cue: 'seals', weight: 24,
+    id: 'filing_sluice', secrecy: 5, insightNote: 'Ancient vault archive holding a Lead and the Ring of the Bureaucratic Martyr.', title: 'The Forgotten Filing Sluice', cat: 'salvage', cue: 'seals', weight: 24,
     linkedTo: 'The Paperwork Blockade',
     clue: 'A vaulted iron cabinet half-submerged in glowing blue runoff, sealed with wax.',
     req: () => !!state.flags.filed_42b && !state.flags.sluice_done,
@@ -121,7 +124,7 @@ const EVENTS = [
   },
   // CHAIN 3: The Confused Confessional -> Shrine of Saint Soggy -> The Soot-Stained Reliquary
   {
-    id: 'meet_gregory', title: 'The Confused Confessional', cat: 'mystery', cue: 'candles', weight: 15,
+    id: 'meet_gregory', secrecy: 3, insightNote: 'Debate theology or share moss to bond with Brother Gregory.', title: 'The Confused Confessional', cat: 'mystery', cue: 'candles', weight: 15,
     clue: 'Earnest, confused chanting echoing from an overturned barrel.',
     req: () => !state.companions.gregory.bonded || !state.companions.gregory.romanced,
     run: () => {
@@ -140,7 +143,7 @@ const EVENTS = [
     }
   },
   {
-    id: 'shrine', title: 'Shrine of Saint Soggy', cat: 'safe', cue: 'candles', weight: 15,
+    id: 'shrine', secrecy: 3, insightNote: 'Recharges Refillable Vials automatically; meditating reveals the Reliquary.', title: 'Shrine of Saint Soggy', cat: 'safe', cue: 'candles', weight: 15,
     linkedTo: 'The Confused Confessional',
     clue: 'A faint chime of damp brass bells and the smell of wet candle wax.',
     req: () => true,
@@ -156,7 +159,7 @@ const EVENTS = [
     }
   },
   {
-    id: 'reliquary', title: 'The Soot-Stained Reliquary', cat: 'combat', cue: 'candles', weight: 24,
+    id: 'reliquary', secrecy: 5, insightNote: 'Reliquary Zealot guarding the rare Soot-Stained Relic Censer.', title: 'The Soot-Stained Reliquary', cat: 'combat', cue: 'candles', weight: 24,
     linkedTo: 'Shrine of Saint Soggy',
     clue: 'Heavy incense smoke and rhythmic chanting behind a charred iron grille.',
     req: () => !!state.flags.reliquary_unlocked && !state.flags.reliquary_done,
@@ -168,7 +171,7 @@ const EVENTS = [
   },
   // CORE EXPLORATION & MOSS EVENTS
   {
-    id: 'blue_alcove', title: 'Blue Moss Alcove', cat: 'salvage', cue: 'moss', weight: 15,
+    id: 'blue_alcove', secrecy: 2, insightNote: 'Rich wall-moss harvest with low risk.', title: 'Blue Moss Alcove', cat: 'salvage', cue: 'moss', weight: 15,
     clue: 'A cold draft, wet stone, and a weirdly sweet bioluminescent blue glow.',
     req: () => true,
     run: () => {
@@ -182,7 +185,7 @@ const EVENTS = [
     }
   },
   {
-    id: 'weeping_sump', title: 'The Weeping Drain-Sump', cat: 'salvage', cue: 'moss', weight: 14,
+    id: 'weeping_sump', secrecy: 3, insightNote: 'Rare Neon & Gorge-Spore mosses plus a hidden drain Lead.', title: 'The Weeping Drain-Sump', cat: 'salvage', cue: 'moss', weight: 14,
     clue: 'A low violet hum vibrating through the floor and the smell of boiled gravy.',
     req: () => true,
     run: () => {
@@ -196,18 +199,20 @@ const EVENTS = [
     }
   },
   {
-    id: 'ogre_toll', title: 'The Soup-Spoon Toll', cat: 'combat', cue: 'pipes', weight: 15,
+    id: 'ogre_toll', secrecy: 2, insightNote: 'Frontline Ogre + Backline Sniper Rat; bluffable with CHA.', title: 'The Soup-Spoon Toll', cat: 'combat', cue: 'pipes', weight: 15,
     clue: 'Heavy metallic clanking, greasy stew smell, and a rat reloading in the shadows.',
     req: () => true,
     run: () => setEventUI('The Soup-Spoon Toll', 'Multi-Enemy Dilemma', 'A Soup-Spoon Ogre blocks the valve while a Sewer Sniper Rat perches behind him.',
       [
         { text: '⚔ Fight the Ogre & Sniper Rat!', fn: () => startCombat('ogre_toll') },
         { text: '💬 [CHA 4+] Bluff as Royal Soup Inspector (+35 XP)', fn: () => statCheck('cha', 4, () => { gainXP(35); presentPathways('They panic about health codes and let you pass!'); }, () => startCombat('ogre_toll')) },
-        { text: '🪙 Pay 8 Scraps', disabled: state.scraps < 8, fn: () => { state.scraps -= 8; presentPathways('Paid the toll.'); } }
+        { text: '🪙 Pay 8 Scraps', disabled: state.scraps < 8, fn: () => { state.scraps -= 8; presentPathways('Paid the toll.'); } },
+        ...(state.hero.classId === 'rogue' ? [{ text: '🥧 [Rogue] Pickpocket the Ogre\'s coin pouch & slip past (+14 Scraps, +30 XP)', fn: () => statCheck('dex', 3, () => { state.scraps += 14; AudioEngine.sfx.coin(); gainXP(30); presentPathways('Lifted 14 Scraps right off his apron!'); }, () => startCombat('ogre_toll')) }] : []),
+        ...(state.hero.classId === 'bard' ? [{ text: '🐸 [Bard] Croak a tragic ballad about cold soup (+35 XP & Free Pass)', fn: () => statCheck('cha', 3, () => { AudioEngine.sfx.frog(); gainXP(35); presentPathways('The Ogre wipes a tear and waves you through!'); }, () => startCombat('ogre_toll')) }] : [])
       ])
   },
   {
-    id: 'crawler_ambush', title: 'Lumpy Pipe-Crawler Nest', cat: 'combat', cue: 'claws', weight: 14,
+    id: 'crawler_ambush', secrecy: 3, insightNote: 'Frontline Armored Crawler + Backline Spore-Spitter.', title: 'Lumpy Pipe-Crawler Nest', cat: 'combat', cue: 'claws', weight: 14,
     clue: 'Wet squelching overhead, dark claw marks, and violet spores drifting down.',
     req: () => true,
     run: () => setEventUI('Lumpy Pipe-Crawler Nest', 'Multi-Enemy Ambush', 'An Armored Crawler drops in front while a Spore-Spitter lurks in the backline!',
@@ -217,7 +222,7 @@ const EVENTS = [
       ])
   },
   {
-    id: 'pantry_valve', title: 'Locked Royal Pantry Valve', cat: 'salvage', cue: 'pipes', weight: 15,
+    id: 'pantry_valve', secrecy: 4, insightNote: 'Multi-stat kitchen chute stuffed with armor, light blades, and a Lead.', title: 'Locked Royal Pantry Valve', cat: 'salvage', cue: 'pipes', weight: 15,
     clue: 'A heavy brass wheel-lock bolted into the wall, smelling of stale bread.',
     req: () => true,
     run: () => setEventUI('Locked Royal Pantry Valve', 'Multi-Stat Salvage', 'An old palace kitchen service chute.',
@@ -229,7 +234,7 @@ const EVENTS = [
       ])
   },
   {
-    id: 'auditor_boss', title: 'The Drainage Auditor', cat: 'combat', cue: 'seals', weight: 60,
+    id: 'auditor_boss', secrecy: 5, insightNote: 'Chapter I Boss (Cunning 6) paired with a Pipe-Sentry frontline.', title: 'The Drainage Auditor', cat: 'combat', cue: 'seals', weight: 60,
     clue: 'Ancient geometric basalt arches humming with cosmic stillness and ozone.',
     req: () => state.leads >= 5,
     run: () => setEventUI('Chamber of The Drainage Auditor', 'Chapter I Boss', 'A towering blindfolded Auditor raises a brass ledger-staff and giant red Stamp behind a Pipe-Sentry: "YOUR MOSS TAXES ARE OVERDUE."',
@@ -300,17 +305,20 @@ function presentPathways(intro) {
   state.currentPathways = picked;
   renderVisualIntersection(picked);
 
-  const wis = getStat('wis') + (state.trueSight > 0 ? 5 : 0);
   const arr = picked.length === 1 ? ['▲'] : (picked.length === 2 ? ['◄', '►'] : ['◄', '▲', '►']);
   const catNames = { combat: 'Danger', salvage: 'Salvage', safe: 'Sanctuary', mystery: 'Mystery' };
 
   const choices = picked.map((ev, i) => {
-    const visits = state.eventVisits[ev.id] || 0;
-    const showExact = wis >= 5 || visits >= 3;
-    const showCat = wis >= 3 || showExact;
-    const badge = showCat ? `<span class="cat-tag cat-${ev.cat}">${showExact ? ev.title : catNames[ev.cat]}</span>` : '';
+    const intel = getRoomIntel(ev);
+    const showInsight = intel.tier >= 3;
+    const showExact = intel.tier >= 2;
+    const showCat = intel.tier >= 1;
+    const badge = showCat
+      ? `<span class="cat-tag cat-${ev.cat}">${showInsight ? '★ ' : ''}${showExact ? ev.title : catNames[ev.cat]}</span>`
+      : '';
     let hint = '';
-    if (state.hero.raceId === 'elf' && ev.cat === 'combat') hint = 'Elf Perception: Danger ahead.';
+    if (showInsight && ev.insightNote) hint = `★ WIS Insight (+10 XP): ${ev.insightNote}`;
+    else if (state.hero.raceId === 'elf' && ev.cat === 'combat') hint = 'Elf Perception: Danger ahead.';
     else if (state.activeCompanion === 'ted' && ev.cat === 'combat') hint = 'Ted: "Smells like a fight, boss."';
     else if (state.activeCompanion === 'gregory' && (ev.id === 'shrine' || ev.id === 'paperwork')) hint = 'Gregory: "Sacred or bureaucratic aura."';
     return { text: `[${arr[i]}] "${ev.clue}"`, badge, hint, fn: () => pickPathway(i) };
@@ -328,6 +336,8 @@ window.pickPathway = (idx) => {
   state.eventVisits[ev.id] = (state.eventVisits[ev.id] || 0) + 1;
   renderVisualIntersection([]);
   updateHUD();
+  const intel = getRoomIntel(ev);
+  if (intel.tier >= 3 && ev.id !== 'sanctuary') { gainXP(10); showToast('★ WIS Insight Bonus: +10 XP!'); }
   ev.run();
 };
 

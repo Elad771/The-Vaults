@@ -912,3 +912,17 @@
   .ppp-card-grid {
     display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 7px;
   }
+
+  /* ==================== MILESTONE 3: LIGHT BADGE & JEWELRY ABILITY CALLOUT ==================== */
+  .tile-light-badge {
+    position: absolute; top: 2px; right: 2px; font-size: 8px; font-weight: 800;
+    background: #143d27; color: #bbf7d0; border: 1px solid var(--emerald);
+    padding: 0 3px; border-radius: 3px; line-height: 1.25; pointer-events: none;
+  }
+  .jewelry-detail-box {
+    display: flex; flex-direction: column; gap: 5px; padding: 3px 0;
+  }
+  .jewelry-ability-callout {
+    background: rgba(61, 36, 97, 0.45); border: 1px solid var(--violet);
+    border-radius: 5px; padding: 6px 8px; color: #f0e4ff; font-size: 12px; font-weight: 600;
+  }

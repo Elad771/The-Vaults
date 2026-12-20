@@ -316,11 +316,27 @@ window.playAnchor = (type) => {
   if (type === 'class') {
     const a = cls.anchor;
     if (c.ap < a.ap || state.hero.mn < a.mn || c.anchorCd > 0) return;
-    if ((a.id === 'challenge' || a.id === 'torture') && !target) return;
-    c.ap -= a.ap; state.hero.mn -= a.mn; c.anchorCd = a.cd; c.usedAnchors.class = true; AudioEngine.sfx.chime();
-    if (a.id === 'challenge') { addEnemyBuff(target, 'challenged', 'Challenged', '⚔', 'gold', 99); logC(`Challenged ${target.name}!`, 'player'); }
-    else if (a.id === 'heal') { const w = getStat('wis'); let h = 0; for (let i = 0; i < w; i++) h += Math.floor(Math.random()*3)+1; if (c.orcSurgeTurns > 0) h = Math.round(h*1.3); healHero(h, 0); spawnFloat(170, 210, `+${h} HP`, '#45b572'); logC(`Heal: +${h} HP`, 'player'); }
-    else if (a.id === 'torture') { const w = getStat('wis'); let d = 0; for (let i = 0; i < w; i++) d += Math.floor(Math.random()*3)+1; hitEnemy(target, d, 5, 'Torture', 'shockwave'); }
+    if ((a.id === 'challenge' || a.id === 'torture' || a.id === 'slice_of_pie') && !target) return;
+    c.ap -= a.ap; state.hero.mn -= a.mn; c.anchorCd = a.cd; c.usedAnchors.class = true;
+    if (a.id === 'challenge') { AudioEngine.sfx.chime(); addEnemyBuff(target, 'challenged', 'Challenged', '⚔', 'gold', 99); logC(`Challenged ${target.name}!`, 'player'); }
+    else if (a.id === 'heal') { AudioEngine.sfx.chime(); const w = getStat('wis'); let h = 0; for (let i = 0; i < w; i++) h += Math.floor(Math.random()*3)+1; if (c.orcSurgeTurns > 0) h = Math.round(h*1.3); healHero(h, 0); spawnFloat(170, 210, `+${h} HP`, '#45b572'); logC(`Heal: +${h} HP`, 'player'); }
+    else if (a.id === 'torture') { AudioEngine.sfx.chime(); const w = getStat('wis'); let d = 0; for (let i = 0; i < w; i++) d += Math.floor(Math.random()*3)+1; hitEnemy(target, d, 5, 'Torture', 'shockwave'); }
+    else if (a.id === 'slice_of_pie') {
+      const dx = getStat('dex'); let d = 0; for (let i = 0; i < dx; i++) d += Math.floor(Math.random()*3)+1;
+      addEnemyBuff(target, 'bleed', 'Bleeding', '🩸', 'bad', 2, 2);
+      hitEnemy(target, d, 0, 'Slice of Pie', 'slash');
+      state.scraps += 5; AudioEngine.sfx.coin(); spawnFloat(170, 185, '+5 🪙', '#e0a84b'); logC(`Picked 5 Scraps off ${target.name}!`, 'gold');
+    }
+    else if (a.id === 'sound_of_frogs') {
+      AudioEngine.sfx.frog();
+      const dr = 4 + Math.floor(getStat('cha') / 2);
+      c.enemies.filter(e => e.hp > 0).forEach(e => {
+        drainEnemyMn(e, dr);
+        addEnemyBuff(e, 'rattled', 'Rattled', '🐸', 'violet', 2);
+        spawnWeaponAnim('shockwave', e.row === 'front' ? 580 : 790, 175);
+      });
+      logC(`Sound of Frogs! Drained ${dr} MN & Rattled all foes (2T)!`, 'gold');
+    }
   } else if (type === 'guard') {
     if (c.ap < 1) return; c.ap -= 1; c.usedAnchors.guard = true;
     const blk = 5 + Math.floor(getStat('str')/2) + getGuardBonus();
@@ -393,11 +409,13 @@ function playCard(idx) {
   const targets = card.scope === 'ALL' ? living : ((card.scope === 'FRONT' || card.scope === 'ANY') && target ? [target] : []);
 
   // 1. Offensive & Debuff effects
-  if (targets.length && (hasAttack || card.drain || card.bleed || card.blind)) {
+  if (targets.length && (hasAttack || card.drain || card.bleed || card.blind || card.rattle)) {
     const consumeBonus = hasAttack && c.bonusNextDmg > 0;
+    if (card.rattle) AudioEngine.sfx.frog();
     targets.forEach(e => {
       if (card.bleed) addEnemyBuff(e, 'bleed', 'Bleeding', '🩸', 'bad', 2, card.bleed);
       if (card.blind) addEnemyBuff(e, 'blind', 'Blinded', '💨', 'bad', card.blind);
+      if (card.rattle) addEnemyBuff(e, 'rattled', 'Rattled', '🐸', 'violet', card.rattle);
       if (hasAttack) {
         const dmgVal = calcCardDamage(card, e);
         hitEnemy(e, dmgVal, card.drain || 0, card.name, anim);
@@ -463,7 +481,10 @@ function endPlayerTurn() {
     } else {
       let raw = mv.dmg + (c.auditedTurns > 0 ? 2 : 0);
       if (e.buffs.some(b => b.id === 'blind')) raw = Math.round(raw * 0.65);
-      if (Math.random() * 100 < getDodge()) {
+      if (e.buffs.some(b => b.id === 'rattled')) raw = Math.round(raw * 0.8);
+      const chaRead = getEnemyIntentIntel(e);
+      const dodgeChance = Math.min(80, getDodge() + (chaRead.tier >= 3 ? 10 : 0));
+      if (Math.random() * 100 < dodgeChance) {
         logC(`${e.name} (${mv.name}) — DODGED!`, 'player'); spawnFloat(170, 200, 'DODGE', '#38bdf8');
       } else {
         let dmg = Math.max(1, raw - getDef());
@@ -538,14 +559,15 @@ function checkCombatEnd() {
     setEventUI(`Victory: ${enc.title}`, 'Sacred Pyre', `Gained ${enc.xp} XP. Burn the fallen instead of looting.`,
       [{ text: `🔥 Burn Corpses (+${hp} HP, +${xpB} Bonus XP)`, fn: () => { healHero(hp, 0); gainXP(xpB); presentPathways('Sacred smoke curls into the vents.'); } }]);
   } else {
-    state.scraps += enc.scraps;
+    const scrapGain = cls === 'rogue' ? Math.round(enc.scraps * 1.25) : enc.scraps;
+    state.scraps += scrapGain;
     let dropTxt = '';
     const dropId = pickEncounterDrop(enc);
     if (dropId && (dropId === 'ted_barrel' || dropId === 'relic_censer' || Math.random() < 0.78 + getStat('luck') * 0.04)) {
       state.inventory.push(dropId);
       dropTxt = ` Looted: <strong>${ITEMS[dropId].name}</strong> (${SLOT_LABELS[ITEMS[dropId].slot]})!`;
     }
-    setEventUI(`Victory: ${enc.title}`, 'Looted', `Gained ${enc.xp} XP & ${enc.scraps} Scraps.${dropTxt}`,
+    setEventUI(`Victory: ${enc.title}`, 'Looted', `Gained ${enc.xp} XP & ${scrapGain} Scraps${cls === 'rogue' ? ' (Slippery Fingers +25%)' : ''}.${dropTxt}`,
       [{ text: 'Continue Exploring', fn: () => presentPathways('You scan the corridors ahead.') }]);
   }
   gainXP(enc.xp);
@@ -581,15 +603,23 @@ function renderCombatUI() {
     return `<div class="col-label">${title}</div>` + units.map(e => {
       const dead = e.hp <= 0, isT = c.targetUid === e.uid && !dead;
       const mv = getEnemyNextMove(e, c.turn);
-      const seen = state.enemyEncounters[e.tKey] || 1;
-      let intTxt = '?', intCls = 'cryptic', intBody = 'Increase CHA (3+) or fight this enemy 3+ times to read its intent.';
-      if (cha >= 5 || seen >= 3) {
+      const nextMv = getEnemyNextMove(e, c.turn + 1);
+      const intel = getEnemyIntentIntel(e);
+      let intTxt = '?', intCls = 'cryptic';
+      let intBody = `CHA ${intel.effCha} vs Cunning ${intel.cunning} (Need CHA ${intel.cunning}+ for Move Type).`;
+      if (intel.tier >= 3) {
+        intTxt = mv.type === 'guard' ? `★ 🛡 ${mv.name}` : `★ ⚔ ${mv.name} • ${mv.dmg}`;
+        intCls = mv.type;
+        intBody = `${mv.desc} | ★ Telegraphed (CHA ${intel.effCha} vs Cunning ${intel.cunning}): Next turn → ${nextMv.name}. (+10% Dodge vs this foe!)`;
+      } else if (intel.tier >= 2) {
         intTxt = mv.type === 'guard' ? `🛡 ${mv.name}` : `⚔ ${mv.name} • ${mv.dmg}`;
-        intCls = mv.type; intBody = mv.desc;
-      } else if (cha >= 3) {
+        intCls = mv.type;
+        intBody = `${mv.desc} (CHA ${intel.effCha} vs Cunning ${intel.cunning} • Need +${4 - intel.margin} CHA for Next-Turn Read & +10% Dodge).`;
+      } else if (intel.tier >= 1) {
         const typeIcons = { atk: '⚔ Attack', special: '⚠ Heavy', drain: '💧 Drain', guard: '🛡 Guard' };
         intTxt = typeIcons[mv.type] || '⚔ Attack';
-        intCls = mv.type; intBody = `CHA 3+ Read: ${intTxt}. Reach CHA 5+ (or 3+ encounters) for exact move & damage.`;
+        intCls = mv.type;
+        intBody = `Move Type Read (CHA ${intel.effCha} vs Cunning ${intel.cunning}). Reach CHA ${intel.cunning + 2}+ for exact move & damage.`;
       }
       return `<div class="enemy-unit ${isT ? 'targeted' : ''} ${dead ? 'dead' : ''}" data-uid="${e.uid}" onclick="selectEnemy('${e.uid}')">
         ${isT ? '<span class="target-reticle">🎯 TARGET</span>' : ''}
