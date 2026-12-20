@@ -1,0 +1,22 @@
+{
+  "name": "Oh No! The Fat Monarch Threw You to The Vaults!",
+  "short_name": "The Vaults",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": [
+    "fullscreen",
+    "standalone"
+  ],
+  "orientation": "any",
+  "background_color": "#0c1118",
+  "theme_color": "#0c1118",
+  "icons": [
+    {
+      "src": "assets/art/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
