@@ -132,9 +132,9 @@ window.showTrial = (finalClassId) => {
   document.getElementById('create-content').innerHTML = `
     <h2 class="display" style="color:var(--gold); font-size:17px;">The Court of His Round Highness</h2>
     <div class="trial-stage">
-      <svg viewBox="0 0 800 325" width="100%" height="100%">
-        <rect width="800" height="325" fill="#151b26"/>
-        <rect x="0" y="240" width="800" height="85" fill="#26201c"/>
+      <svg viewBox="0 0 800 325" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" style="overflow:visible;">
+        <rect x="-800" y="-100" width="2400" height="525" fill="#151b26"/>
+        <rect x="-800" y="240" width="2400" height="200" fill="#26201c"/>
         <rect x="530" y="60" width="160" height="180" rx="5" fill="#3b2226" stroke="#0b1017" stroke-width="3"/>
         <ellipse cx="610" cy="182" rx="68" ry="56" fill="#9e2a2b" stroke="#0b1017" stroke-width="3"/>
         <circle cx="610" cy="112" r="26" fill="#e0b494" stroke="#0b1017" stroke-width="3"/>
@@ -227,15 +227,82 @@ function showOpeningMonologue() {
 }
 
 /* ============================================================================
-   12. PAPER-DOLL GEAR (DRAG + TAP-TO-EQUIP) & 5-TAB JOURNAL
+   12. UNIFIED LOADOUT & DECK DRAWER (1-FOR-1 DIFFS, PIPS & REVERSE SLOT EDIT)
    ============================================================================ */
 let dragData = null;
-let selectedGear = null;
+let selectedGear = null; // { src: 'bag'|'slot'|'compGear', idx?, slot?, id }
+let deckExpanded = false;
+let bagSlotFilter = null; // null or slot key ('mainHand','offHand','head','body','pants','boots','ring','amulet','compGear')
 
 function itemTT(id) {
   const it = ITEMS[id]; if (!it) return '';
   const req = it.req ? Object.entries(it.req).map(([k, v]) => `${k.toUpperCase()} ${v}`).join(', ') : 'None';
-  return `data-tt-title="${it.name}" data-tt-sub="${it.rarity.toUpperCase()} • ${it.slot} • Req: ${req}" data-tt-body="${it.desc}${it.card ? ' | Card: ' + it.card.desc : ''}"`;
+  const statStr = formatBonusesShort(it.bonuses);
+  const cardStr = it.cards?.length ? ` | Cards (${it.cards.length}): ${it.cards.map(c => c.name).join(', ')}` : '';
+  return `data-tt-title="${it.name}${it.twoHanded ? ' (2H)' : ''}" data-tt-sub="${it.rarity.toUpperCase()} • ${SLOT_LABELS[it.slot] || it.slot} • Req: ${req}" data-tt-body="${statStr ? statStr + ' — ' : ''}${it.desc}${cardStr}"`;
+}
+
+function renderCardPips(it) {
+  if (!it) return '';
+  if (it.cards?.length) {
+    return `<div class="tile-pips">${it.cards.map(c => `<span class="pip-dot pip-${c.bar}" title="${c.name}"></span>`).join('')}</div>`;
+  }
+  if (JEWELRY_SLOTS.includes(it.slot) && it.bonuses) {
+    const first = Object.entries(it.bonuses)[0];
+    if (first) return `<span class="tile-stat-badge">+${first[1]} ${first[0].toUpperCase()}</span>`;
+  }
+  return '';
+}
+
+function renderDeckSummaryStrip(deck) {
+  const sum = getDeckSummary(deck);
+  return `
+    <div class="loadout-deck-strip">
+      <div class="lds-stats">
+        <strong class="display" style="color:var(--gold); font-size:12px;">LIVE DECK: ${sum.count} CARDS</strong>
+        <span class="pill">⚡ Avg ${sum.avgAp} AP</span>
+        <span class="pill" style="border-color:var(--crimson);">⚔ ${sum.melee + sum.ranged}</span>
+        <span class="pill" style="border-color:var(--steel);">🛡 ${sum.defense}</span>
+        <span class="pill" style="border-color:var(--violet);">🌀 ${sum.aoe}</span>
+        ${sum.bare > 0 ? `<span class="pill" style="border-color:var(--muted); color:var(--muted);">⚠ ${sum.bare} Bare</span>` : `<span class="pill" style="border-color:var(--emerald); color:#bff2d2;">✓ Full Gear</span>`}
+      </div>
+      <button class="btn btn-sm ${deckExpanded ? 'btn-gold' : 'btn-moss'}" onclick="toggleLoadoutDeck()">
+        ${deckExpanded ? '▲ Hide Full Deck' : '🃏 Expand Full Deck'}
+      </button>
+    </div>
+  `;
+}
+
+function renderExpandedDeckPanel(deck) {
+  if (!deckExpanded) return '';
+  return `
+    <div class="expanded-deck-panel">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px; flex-wrap:wrap;">
+        <span class="display" style="font-size:11px; color:var(--moss);">CLICK ANY CARD'S SOURCE BADGE TO FILTER YOUR BAG TO THAT SLOT</span>
+        ${bagSlotFilter ? `<button class="btn btn-sm btn-gold" onclick="setBagFilter(null)">✕ Clear Slot Filter (${SLOT_LABELS[bagSlotFilter] || bagSlotFilter})</button>` : ''}
+      </div>
+      <div class="loadout-deck-grid">
+        ${deck.map(c => {
+          const isFilt = bagSlotFilter === c.sourceSlot;
+          return `
+            <div class="mini-deck-card ${c.isBare ? 'is-bare' : ''} ${isFilt ? 'is-filtered' : ''}">
+              <div class="mdc-top bar-${c.bar}">
+                <span>⚡ ${c.ap} AP</span>
+                <span>${c.scope}</span>
+              </div>
+              <div class="mdc-body">
+                <div class="mdc-title">${c.name}</div>
+                <div class="mdc-desc">${c.desc}</div>
+              </div>
+              <button class="mdc-source ${c.isBare ? 'bare' : ''}" onclick="setBagFilter('${c.sourceSlot}')" title="Filter bag to ${SLOT_LABELS[c.sourceSlot] || c.sourceSlot}">
+                ${c.isBare ? '⚠ ' : '⚙ '}${c.sourceName}
+              </button>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    </div>
+  `;
 }
 
 function renderGearActionBar() {
@@ -243,59 +310,118 @@ function renderGearActionBar() {
   const it = ITEMS[selectedGear.id];
   const req = it.req ? Object.entries(it.req).map(([k, v]) => `${k.toUpperCase()} ${v}`).join(', ') : 'None';
   const chk = canEquip(selectedGear.id);
+  const bonusesTxt = formatBonusesShort(it.bonuses);
   let actionBtn = '';
+  let diffHtml = '';
+
   if (selectedGear.src === 'bag') {
     if (it.slot === 'consumable') {
       actionBtn = `<span class="pill" style="border-color:var(--amber); color:var(--amber);">Combat Belt Item</span>`;
     } else if (!chk.ok) {
       actionBtn = `<button class="btn btn-sm" disabled>Requires ${chk.reason}</button>`;
     } else {
-      actionBtn = `<button class="btn btn-sm btn-moss" onclick="tryEquip(${selectedGear.idx})">✓ Equip</button>`;
+      actionBtn = `<button class="btn btn-sm btn-moss" onclick="tryEquip(${selectedGear.idx})">✓ Equip${it.twoHanded ? ' (2H)' : ''}</button>`;
+    }
+    const diff = getEquipCardDiff(selectedGear.id);
+    if (diff) {
+      const repList = diff.replaces.map(c => `<span class="diff-chip rep">${c.name} (${c.ap}AP)</span>`).join(' ');
+      const addList = diff.adds.map(c => `<span class="diff-chip add">${c.name} (${c.ap}AP)</span>`).join(' ');
+      diffHtml = `
+        <div class="gear-diff-box">
+          <div class="diff-row"><span class="diff-lbl">REPLACES:</span> ${repList || '<span style="color:var(--muted);">None</span>'}</div>
+          <div class="diff-row"><span class="diff-lbl add">ADDS:</span> ${addList}</div>
+          ${diff.note ? `<div class="diff-note">⚠ ${diff.note}</div>` : ''}
+        </div>
+      `;
+    } else if (JEWELRY_SLOTS.includes(it.slot)) {
+      diffHtml = `<div class="gear-diff-box"><div class="diff-row"><span class="diff-lbl add">MAIN STAT JEWELRY:</span> <span style="color:var(--gold); font-weight:600;">${bonusesTxt}</span> (0 Deck Cards • unlocks stat-gated weapons & WIS/CHA tiers)</div></div>`;
     }
   } else if (selectedGear.src === 'slot') {
     actionBtn = `<button class="btn btn-sm btn-gold" onclick="unequipSlot('${selectedGear.slot}')">↩ Unequip</button>`;
+    if (it.cards?.length) {
+      diffHtml = `<div class="gear-diff-box"><div class="diff-row"><span class="diff-lbl add">PROVIDES (${it.cards.length}):</span> ${it.cards.map(c => `<span class="diff-chip add">${c.name} (${c.ap}AP)</span>`).join(' ')}</div></div>`;
+    }
   } else if (selectedGear.src === 'compGear') {
     actionBtn = `<button class="btn btn-sm btn-gold" onclick="unequipCompGear()">↩ Unequip</button>`;
   }
+
   return `
     <div class="gear-action-bar">
-      <div class="gear-action-meta">
-        <div class="gear-action-ico">${svgIcon(it.icon)}</div>
-        <div>
-          <strong class="display" style="color:var(--gold); font-size:12.5px;">${it.name}</strong>
-          <div style="font-size:11px; color:var(--moss);">${it.rarity.toUpperCase()} • ${it.slot} • Req: ${req}</div>
-          <div style="font-size:11.5px; color:var(--text);">${it.desc}${it.card ? ` <span style="color:var(--gold);">• Card: ${it.card.name}</span>` : ''}</div>
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; width:100%; flex-wrap:wrap;">
+        <div class="gear-action-meta">
+          <div class="gear-action-ico">${svgIcon(it.icon)}</div>
+          <div>
+            <strong class="display" style="color:var(--gold); font-size:12.5px;">${it.name}${it.twoHanded ? ' <span class="pill" style="border-color:var(--amber); color:var(--amber);">2-HANDED</span>' : ''}</strong>
+            <div style="font-size:11px; color:var(--moss);">${it.rarity.toUpperCase()} • ${SLOT_LABELS[it.slot] || it.slot} • Req: ${req}${bonusesTxt ? ` • <strong style="color:var(--gold);">${bonusesTxt}</strong>` : ''}</div>
+            <div style="font-size:11.5px; color:var(--text);">${it.desc}</div>
+          </div>
+        </div>
+        <div style="display:flex; gap:6px; align-items:center;">
+          ${actionBtn}
+          <button class="btn btn-sm" onclick="clearGearSel()">✕</button>
         </div>
       </div>
-      <div style="display:flex; gap:6px; align-items:center;">
-        ${actionBtn}
-        <button class="btn btn-sm" onclick="clearGearSel()">✕</button>
-      </div>
+      ${diffHtml}
     </div>
   `;
 }
 
+function itemMatchesFilter(itemId, filterSlot) {
+  if (!filterSlot) return true;
+  const it = ITEMS[itemId];
+  if (!it) return false;
+  if (filterSlot.startsWith('ring')) return it.slot.startsWith('ring');
+  return it.slot === filterSlot;
+}
+
 function openGearDrawer() {
+  const deck = buildDeck();
+  const curMh = state.hero.equip.mainHand ? ITEMS[state.hero.equip.mainHand] : null;
   const L = [['head','Head','helm'],['body','Body','armor'],['pants','Pants','pants'],['boots','Boots','boots'],['belt','Belt','vial']];
   const R = [['mainHand','Main','sword'],['offHand','Off','shield'],['ring1','Ring 1','ring'],['ring2','Ring 2','ring'],['amulet','Amulet','amulet']];
+
   const slotHtml = ([k, lbl, def]) => {
+    const is2HLocked = k === 'offHand' && curMh?.twoHanded;
     const id = state.hero.equip[k], it = id ? ITEMS[id] : null;
     const isSel = selectedGear?.src === 'slot' && selectedGear.slot === k;
-    return `<div class="equip-slot ${it ? it.rarity : ''} ${isSel ? 'selected-tile' : ''}" data-slot="${k}"
-      ${it ? `draggable="true" ondragstart="onDragSlot(event,'${k}','${id}')" onclick="selectGearItem('slot','${k}','${id}')" ondblclick="unequipSlot('${k}')" ${itemTT(id)}` : `data-tt-title="${lbl} Slot" data-tt-body="Drag or tap an item to equip."`}
+    const isDeckSlot = DECK_SLOTS.includes(k);
+    const isFilt = bagSlotFilter === k;
+
+    if (is2HLocked) {
+      return `<div class="equip-slot locked-2h" data-slot="${k}"
+        data-tt-title="Off-Hand Occupied (2H)"
+        data-tt-body="Held by 2-Handed ${curMh.name} (3 cards). Equipping an Off-Hand returns the 2H weapon to Bag."
+        ondragover="event.preventDefault()" ondrop="onDropSlot(event,'${k}')">
+        <div style="opacity:0.25;">${svgIcon(curMh.icon)}</div>
+        <span class="tile-2h-badge">2H</span>
+        <span class="slot-lbl">Locked</span>
+      </div>`;
+    }
+
+    return `<div class="equip-slot ${it ? it.rarity : ''} ${isSel ? 'selected-tile' : ''} ${isFilt ? 'filtered-slot' : ''}" data-slot="${k}"
+      ${it
+        ? `draggable="true" ondragstart="onDragSlot(event,'${k}','${id}')" onclick="selectGearItem('slot','${k}','${id}')" ondblclick="unequipSlot('${k}')" ${itemTT(id)}`
+        : `onclick="setBagFilter('${k}')" data-tt-title="${lbl} Slot (${isDeckSlot ? 'Bare Card Active' : 'Empty'})" data-tt-body="${isDeckSlot ? 'Currently supplying Bare card(s): ' + (BARE_SLOT_CARDS[k] || []).map(c => c.name).join(', ') + '. Tap to filter Bag to this slot.' : 'Drag or tap jewelry/belt item to equip.'}"`}
       ondragover="event.preventDefault()" ondrop="onDropSlot(event,'${k}')">
-      ${it ? svgIcon(it.icon) : `<div style="opacity:0.22;">${svgIcon(def)}</div>`}<span class="slot-lbl">${lbl}</span>
+      ${it ? renderCardPips(it) : (isDeckSlot ? '<span class="tile-bare-badge">BARE</span>' : '')}
+      ${it?.twoHanded ? '<span class="tile-2h-badge">2H</span>' : ''}
+      ${it ? svgIcon(it.icon) : `<div style="opacity:0.22;">${svgIcon(def)}</div>`}
+      <span class="slot-lbl">${lbl}</span>
     </div>`;
   };
-  const cid = state.activeCompanion, cdef = cid ? COMPANIONS[cid] : null, cg = cid ? state.companions[cid].gear : null;
 
-  openModal('GEAR & PARTY', [], `
+  const cid = state.activeCompanion, cdef = cid ? COMPANIONS[cid] : null, cg = cid ? state.companions[cid].gear : null;
+  const bagEntries = state.inventory.map((id, idx) => ({ id, idx })).filter(e => itemMatchesFilter(e.id, bagSlotFilter));
+
+  openModal('LOADOUT & DECK', [], `
+    ${renderDeckSummaryStrip(deck)}
+    ${renderExpandedDeckPanel(deck)}
     ${renderGearActionBar()}
     <div class="doll-layout">
       <div class="panel-2" style="padding:10px; display:flex; flex-direction:column; gap:8px;">
-        <div style="display:flex; justify-content:space-between; font-size:11.5px; color:var(--muted);">
+        <div style="display:flex; justify-content:space-between; font-size:11.5px; color:var(--muted); flex-wrap:wrap; gap:4px;">
           <span>DEF <strong>${getDef()}</strong> • DODGE <strong style="color:var(--moss);">${getDodge()}%</strong> • CRIT <strong style="color:var(--gold);">${getCrit()}%</strong></span>
-          <span>Tap or Drag</span>
+          <span>Jewelry = Main Stats</span>
         </div>
         <div class="doll-grid">
           <div class="doll-col">${L.map(slotHtml).join('')}</div>
@@ -314,18 +440,30 @@ function openGearDrawer() {
               }).join('')}
             </div>
           </div>
-          ${cdef ? `<div class="equip-slot ${cg ? 'rare' : ''} ${selectedGear?.src==='compGear'?'selected-tile':''}" data-slot="compGear" ${cg ? `onclick="selectGearItem('compGear','compGear','${cg}')" ${itemTT(cg)}` : `data-tt-title="Companion Gear" data-tt-body="Drag or equip ${cdef.name}'s gear here."`} ondragover="event.preventDefault()" ondrop="onDropSlot(event,'compGear')">${cg ? svgIcon(ITEMS[cg].icon) : `<div style="opacity:0.22;">${svgIcon('gun')}</div>`}<span class="slot-lbl">Comp</span></div>` : ''}
+          ${cdef ? `<div class="equip-slot ${cg ? 'rare' : ''} ${selectedGear?.src==='compGear'?'selected-tile':''}" data-slot="compGear" ${cg ? `onclick="selectGearItem('compGear','compGear','${cg}')" ${itemTT(cg)}` : `onclick="setBagFilter('compGear')" data-tt-title="Companion Gear" data-tt-body="Drag or equip ${cdef.name}'s gear here."`} ondragover="event.preventDefault()" ondrop="onDropSlot(event,'compGear')">${cg ? svgIcon(ITEMS[cg].icon) : `<div style="opacity:0.22;">${svgIcon('gun')}</div>`}<span class="slot-lbl">Comp</span></div>` : ''}
         </div>
       </div>
 
       <div style="display:flex; flex-direction:column; gap:10px;">
         <div>
-          <div class="display" style="font-size:11.5px; color:var(--moss); margin-bottom:4px;">BAG (Tap to Inspect/Equip or Drag)</div>
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:4px; flex-wrap:wrap;">
+            <span class="display" style="font-size:11.5px; color:var(--moss);">
+              BAG ${bagSlotFilter ? `• FILTERED: ${(SLOT_LABELS[bagSlotFilter] || bagSlotFilter).toUpperCase()}` : '(Tap for Card Diff / Equip or Drag)'}
+            </span>
+            ${bagSlotFilter ? `<button class="btn btn-sm" onclick="setBagFilter(null)">Show All (${state.inventory.length})</button>` : ''}
+          </div>
           <div class="bag-grid" ondragover="event.preventDefault()" ondrop="onDropBag(event)">
-            ${state.inventory.length ? state.inventory.map((id, idx) => {
+            ${bagEntries.length ? bagEntries.map(({ id, idx }) => {
+              const it = ITEMS[id];
               const isSel = selectedGear?.src === 'bag' && selectedGear.idx === idx;
-              return `<div class="bag-tile ${ITEMS[id].rarity} ${isSel ? 'selected-tile' : ''}" draggable="true" ondragstart="onDragBag(event,${idx},'${id}')" onclick="selectGearItem('bag',${idx},'${id}')" ondblclick="tryEquip(${idx})" ${itemTT(id)}>${svgIcon(ITEMS[id].icon)}<span class="tile-sub">${ITEMS[id].name.split(' ')[0]}</span></div>`;
-            }).join('') : '<div style="color:var(--muted); font-size:12px;">Empty.</div>'}
+              const locked = !canEquip(id).ok;
+              return `<div class="bag-tile ${it.rarity} ${isSel ? 'selected-tile' : ''} ${locked ? 'req-locked' : ''}" draggable="true" ondragstart="onDragBag(event,${idx},'${id}')" onclick="selectGearItem('bag',${idx},'${id}')" ondblclick="tryEquip(${idx})" ${itemTT(id)}>
+                ${renderCardPips(it)}
+                ${it.twoHanded ? '<span class="tile-2h-badge">2H</span>' : ''}
+                ${svgIcon(it.icon)}
+                <span class="tile-sub">${it.name.split(' ')[0]}</span>
+              </div>`;
+            }).join('') : `<div style="color:var(--muted); font-size:12px; grid-column:1/-1;">${bagSlotFilter ? `No ${SLOT_LABELS[bagSlotFilter] || bagSlotFilter} items in Bag.` : 'Bag is empty.'}</div>`}
           </div>
         </div>
         <div>
@@ -342,6 +480,12 @@ function openGearDrawer() {
   `);
 }
 
+window.toggleLoadoutDeck = () => { AudioEngine.sfx.click(); deckExpanded = !deckExpanded; openGearDrawer(); };
+window.setBagFilter = (slot) => {
+  AudioEngine.sfx.click();
+  bagSlotFilter = (bagSlotFilter === slot) ? null : slot;
+  openGearDrawer();
+};
 window.selectGearItem = (src, keyOrIdx, id) => {
   AudioEngine.sfx.click();
   if (src === 'bag') selectedGear = { src: 'bag', idx: keyOrIdx, id };
@@ -356,29 +500,66 @@ window.onDropSlot = (e, tgt) => {
   e.preventDefault(); if (!dragData || dragData.src !== 'bag') return;
   const it = ITEMS[dragData.id];
   if (it.slot === tgt || (it.slot.startsWith('ring') && tgt.startsWith('ring'))) tryEquip(dragData.idx, tgt);
-  else showToast(`${it.name} fits in ${it.slot}, not ${tgt}.`);
+  else showToast(`${it.name} fits in ${SLOT_LABELS[it.slot] || it.slot}, not ${SLOT_LABELS[tgt] || tgt}.`);
 };
 window.onDropBag = (e) => { e.preventDefault(); if (dragData?.src === 'slot') unequipSlot(dragData.slot); };
+
 window.tryEquip = (idx, forced = null) => {
   const id = state.inventory[idx], it = ITEMS[id];
   if (!it || it.slot === 'consumable') { showToast('Consumables appear in your Belt during combat!'); return; }
   const chk = canEquip(id); if (!chk.ok) { showToast(`Requires ${chk.reason}`); return; }
+
   if (it.slot === 'compGear') {
-    const cid = it.forComp; if (state.companions[cid].gear) state.inventory.push(state.companions[cid].gear);
-    state.companions[cid].gear = id; state.inventory.splice(idx, 1);
+    const cid = it.forComp;
+    if (state.companions[cid].gear) state.inventory.push(state.companions[cid].gear);
+    state.companions[cid].gear = id;
+    state.inventory.splice(idx, 1);
   } else {
-    const sl = forced || it.slot; if (state.hero.equip[sl]) state.inventory.push(state.hero.equip[sl]);
-    state.hero.equip[sl] = id; state.inventory.splice(idx, 1);
+    let sl = forced || it.slot;
+    // Smart ring auto-fill: if equipping a ring and ring1 is taken while ring2 is empty, use ring2
+    if (!forced && sl.startsWith('ring') && state.hero.equip.ring1 && !state.hero.equip.ring2) sl = 'ring2';
+
+    // Remove item from bag first
+    state.inventory.splice(idx, 1);
+
+    // Handle 2-Handed <-> Off-Hand mutual exclusivity cleanly
+    if (it.twoHanded && state.hero.equip.offHand) {
+      state.inventory.push(state.hero.equip.offHand);
+      state.hero.equip.offHand = null;
+    }
+    if (sl === 'offHand' && state.hero.equip.mainHand && ITEMS[state.hero.equip.mainHand]?.twoHanded) {
+      state.inventory.push(state.hero.equip.mainHand);
+      state.hero.equip.mainHand = null;
+    }
+
+    if (state.hero.equip[sl]) state.inventory.push(state.hero.equip[sl]);
+    state.hero.equip[sl] = id;
   }
+
   selectedGear = null;
-  AudioEngine.sfx.equip(); updateHUD(); openGearDrawer();
+  AudioEngine.sfx.equip();
+  updateHUD();
+  openGearDrawer();
 };
-window.unequipSlot = (sl) => { if (!state.hero.equip[sl]) return; state.inventory.push(state.hero.equip[sl]); state.hero.equip[sl] = null; selectedGear = null; AudioEngine.sfx.click(); updateHUD(); openGearDrawer(); };
+
+window.unequipSlot = (sl) => {
+  if (!state.hero.equip[sl]) return;
+  state.inventory.push(state.hero.equip[sl]);
+  state.hero.equip[sl] = null;
+  selectedGear = null;
+  AudioEngine.sfx.click();
+  updateHUD();
+  openGearDrawer();
+};
 window.unequipCompGear = () => {
   const cid = state.activeCompanion;
   if (!cid || !state.companions[cid].gear) return;
-  state.inventory.push(state.companions[cid].gear); state.companions[cid].gear = null;
-  selectedGear = null; AudioEngine.sfx.click(); updateHUD(); openGearDrawer();
+  state.inventory.push(state.companions[cid].gear);
+  state.companions[cid].gear = null;
+  selectedGear = null;
+  AudioEngine.sfx.click();
+  updateHUD();
+  openGearDrawer();
 };
 window.swapComp = (id) => { state.activeCompanion = id; AudioEngine.sfx.equip(); updateHUD(); openGearDrawer(); };
 
@@ -402,7 +583,19 @@ function openJournal(tab = 'story') {
   } else if (tab === 'moss') {
     html = Object.values(MOSSES).map(m => `<div class="panel-2" style="padding:7px 9px; margin-bottom:6px;"><strong style="color:${m.color};">${m.name}</strong>: ${state.knownMosses.includes(m.id)?m.known:'???'}</div>`).join('');
   } else if (tab === 'deck') {
-    html = `<div style="display:grid; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); gap:8px;">${buildDeck().map(c => `<div class="panel-2" style="padding:8px;"><strong style="color:var(--gold);">${c.name} (${c.ap} AP • ${c.scope})</strong><p style="font-size:11.5px; color:var(--muted); margin-top:3px;">${c.desc}</p></div>`).join('')}</div>`;
+    const deck = buildDeck();
+    const sum = getDeckSummary(deck);
+    html = `<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; flex-wrap:wrap; gap:6px;">
+        <span style="font-size:12px; color:var(--moss);"><strong>${sum.count} Cards</strong> • Avg ${sum.avgAp} AP • ${sum.bare} Bare Slot Card(s)</span>
+        <button class="btn btn-sm btn-gold" onclick="deckExpanded=true; openGearDrawer();">⚙ Edit in Loadout</button>
+      </div>
+      <div class="loadout-deck-grid">${deck.map(c => `
+        <div class="mini-deck-card ${c.isBare ? 'is-bare' : ''}">
+          <div class="mdc-top bar-${c.bar}"><span>⚡ ${c.ap} AP</span><span>${c.scope}</span></div>
+          <div class="mdc-body"><div class="mdc-title">${c.name}</div><div class="mdc-desc">${c.desc}</div></div>
+          <button class="mdc-source ${c.isBare ? 'bare' : ''}" onclick="deckExpanded=true; bagSlotFilter='${c.sourceSlot}'; openGearDrawer();">${c.isBare ? '⚠ ' : '⚙ '}${c.sourceName}</button>
+        </div>`).join('')}
+      </div>`;
   } else if (tab === 'ach') {
     html = ACH_DEF.map(a => `<div class="panel-2" style="padding:7px 9px; margin-bottom:6px; border-color:${achs.includes(a.id)?'var(--gold)':'var(--border)'};"><strong>${achs.includes(a.id)?'🏆 ':'🔒 '}${a.name}</strong> — <span style="color:var(--muted);">${a.desc}</span></div>`).join('');
   } else {
@@ -419,7 +612,7 @@ function openJournal(tab = 'story') {
 window.copySave = id => { const el = document.getElementById(id); if (el) { el.select(); document.execCommand('copy'); showToast('Copied JSON!'); } };
 window.loadSave = id => {
   try {
-    const p = JSON.parse(document.getElementById(id).value); if (!p?.hero) throw 0;
+    const p = migrateState(JSON.parse(document.getElementById(id).value)); if (!p?.hero) throw 0;
     state = p; saveCampaign(true); closeModal(); switchScreen('game'); renderStageBg(); updateHUD();
     AudioEngine.startMusic('explore'); presentPathways('Campaign restored.');
   } catch { showToast('Invalid Save JSON!'); }

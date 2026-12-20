@@ -18,6 +18,7 @@ function openModal(title, tabs, body) {
 function closeModal() {
   document.getElementById('modal-backdrop').classList.remove('active');
   selectedGear = null;
+  bagSlotFilter = null;
   hideTT();
 }
 
@@ -31,7 +32,7 @@ document.querySelectorAll('.m-tab-btn').forEach(b => {
 document.getElementById('btn-new-game').onclick = () => { AudioEngine.ensure(); AudioEngine.sfx.click(); draft.step = 'class'; showCreate(); };
 document.getElementById('btn-continue').onclick = () => {
   AudioEngine.ensure();
-  try { state = JSON.parse(localStorage.getItem(SAVE_KEY)); switchScreen('game'); renderStageBg(); updateHUD(); AudioEngine.startMusic('explore'); presentPathways('Welcome back to The Moss-Choked Pipes.'); }
+  try { state = migrateState(JSON.parse(localStorage.getItem(SAVE_KEY))); switchScreen('game'); renderStageBg(); updateHUD(); AudioEngine.startMusic('explore'); presentPathways('Welcome back to The Moss-Choked Pipes.'); }
   catch { showToast('Save corrupted.'); }
 };
 document.getElementById('btn-title-import').onclick = () => openModal('SAVE JSON', [], `<textarea class="save-json" id="t-s">${localStorage.getItem(SAVE_KEY) || ''}</textarea><div style="display:flex; gap:8px; margin-top:8px;"><button class="btn btn-moss" onclick="loadSave('t-s')">Load JSON</button><button class="btn btn-gold" onclick="copySave('t-s')">Copy JSON</button></div>`);
@@ -60,3 +61,35 @@ window.onload = () => {
   document.getElementById('btn-continue').style.display = localStorage.getItem(SAVE_KEY) ? 'inline-flex' : 'none';
   requestAnimationFrame(fxLoop);
 };
+
+function isFullscreen() {
+  return !!(document.fullscreenElement || document.webkitFullscreenElement);
+}
+function updateFullscreenButtons() {
+  const active = isFullscreen();
+  const hudBtn = document.getElementById('btn-fs-toggle');
+  if (hudBtn) hudBtn.textContent = active ? '⤢' : '⛶';
+  const titleBtn = document.getElementById('btn-title-fs');
+  if (titleBtn) titleBtn.textContent = active ? '⤢ Exit Fullscreen' : '⛶ Fullscreen';
+}
+function toggleFullscreen() {
+  AudioEngine.sfx.click();
+  const root = document.documentElement || document.body;
+  if (!isFullscreen()) {
+    const req = root.requestFullscreen || root.webkitRequestFullscreen || document.body?.requestFullscreen;
+    if (req) {
+      Promise.resolve(req.call(root)).catch(() => {
+        showToast('Tip: Use Chrome menu (⋮) → Add to Home screen for permanent fullscreen!');
+      });
+    } else {
+      showToast('Tip: Add to Home Screen from your browser menu to hide browser bars!');
+    }
+  } else {
+    const exit = document.exitFullscreen || document.webkitExitFullscreen;
+    if (exit) Promise.resolve(exit.call(document)).catch(() => {});
+  }
+}
+document.addEventListener('fullscreenchange', updateFullscreenButtons);
+document.addEventListener('webkitfullscreenchange', updateFullscreenButtons);
+document.getElementById('btn-fs-toggle')?.addEventListener('click', toggleFullscreen);
+document.getElementById('btn-title-fs')?.addEventListener('click', toggleFullscreen);

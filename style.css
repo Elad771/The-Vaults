@@ -753,3 +753,84 @@
     .game-card { min-width: 86px; max-width: 138px; }
     .card-icon svg { width: 24px; height: 24px; }
   }
+
+  /* ==================== MILESTONE 2: GEAR-DRIVEN DECK & UNIFIED LOADOUT UI ==================== */
+  .loadout-deck-strip {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+    background: #101722; border: 1.5px solid var(--moss-dark); border-radius: 6px;
+    padding: 7px 10px; margin-bottom: 9px;
+  }
+  .lds-stats { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+
+  .expanded-deck-panel {
+    background: #0d131d; border: 1.5px solid var(--border); border-radius: 6px;
+    padding: 9px 10px; margin-bottom: 10px;
+  }
+  .loadout-deck-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 7px;
+  }
+  .mini-deck-card {
+    background: linear-gradient(180deg, #1a2432 0%, #121a24 100%);
+    border: 1.5px solid var(--border-hi); border-radius: 6px;
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  .mini-deck-card.is-bare { border-style: dashed; border-color: var(--border); opacity: 0.88; }
+  .mini-deck-card.is-filtered { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(224,168,75,0.35); }
+  .mdc-top {
+    padding: 2px 6px; display: flex; justify-content: space-between; font-size: 9.5px; font-weight: 700; color: #fff;
+  }
+  .mdc-body { padding: 5px 7px; flex: 1; display: flex; flex-direction: column; gap: 3px; }
+  .mdc-title { font-family: var(--font-display); font-size: 11px; font-weight: 700; color: var(--gold); }
+  .mdc-desc { font-size: 10.5px; color: var(--muted); line-height: 1.3; }
+  .mdc-source {
+    width: 100%; text-align: left; border: none; border-top: 1px solid rgba(255,255,255,0.08);
+    background: rgba(10,15,22,0.75); color: var(--moss); font-size: 10px; font-weight: 600;
+    padding: 4px 7px; cursor: pointer; transition: background 0.12s, color 0.12s;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .mdc-source:hover { background: #182b3b; color: #fff; }
+  .mdc-source.bare { color: var(--amber); }
+
+  /* Card Pips, 2H, Bare & Stat Badges directly on Gear Tiles */
+  .tile-pips {
+    position: absolute; top: 3px; left: 3px; display: flex; gap: 2.5px; pointer-events: none;
+  }
+  .pip-dot {
+    width: 7px; height: 7px; border-radius: 50%; border: 1px solid #0b1017;
+  }
+  .pip-melee { background: var(--crimson); }
+  .pip-ranged { background: var(--gold); }
+  .pip-aoe { background: var(--violet); }
+  .pip-defense { background: var(--steel); }
+
+  .tile-2h-badge {
+    position: absolute; top: 2px; right: 2px; font-size: 8.5px; font-weight: 800;
+    background: #4f3a13; color: #fde68a; border: 1px solid var(--gold);
+    padding: 0 3px; border-radius: 3px; line-height: 1.25; pointer-events: none;
+  }
+  .tile-bare-badge {
+    position: absolute; top: 2px; left: 2px; font-size: 7.5px; font-weight: 700;
+    color: var(--muted); background: rgba(12,17,24,0.85); padding: 0 3px; border-radius: 2px;
+    pointer-events: none;
+  }
+  .tile-stat-badge {
+    position: absolute; top: 2px; left: 2px; font-size: 8px; font-weight: 800;
+    background: #3b2a0b; color: var(--gold); border: 1px solid var(--gold-dark);
+    padding: 0 3px; border-radius: 3px; line-height: 1.25; pointer-events: none;
+  }
+  .equip-slot.locked-2h { border-style: dashed; border-color: var(--gold-dark); background: #15120d; }
+  .equip-slot.filtered-slot { border-color: var(--moss) !important; box-shadow: 0 0 0 2px rgba(56,189,248,0.4); }
+  .bag-tile.req-locked { opacity: 0.62; }
+
+  /* Inline Replaces -> Adds Card Diff inside Gear Action Bar */
+  .gear-diff-box {
+    width: 100%; border-top: 1px solid rgba(255,255,255,0.08); padding-top: 6px;
+    display: flex; flex-direction: column; gap: 4px; font-size: 11px;
+  }
+  .diff-row { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+  .diff-lbl { font-size: 9.5px; font-weight: 800; letter-spacing: 0.4px; color: var(--muted); min-width: 66px; }
+  .diff-lbl.add { color: var(--emerald); }
+  .diff-chip { font-size: 10.5px; font-weight: 600; padding: 1px 6px; border-radius: 3px; }
+  .diff-chip.rep { background: rgba(89,28,28,0.45); border: 1px solid var(--crimson-dark); color: #f5bcbc; text-decoration: line-through; }
+  .diff-chip.add { background: rgba(24,74,45,0.55); border: 1px solid var(--emerald); color: #ccf7dc; }
+  .diff-note { font-size: 10.5px; color: var(--amber); font-style: italic; }

@@ -20,6 +20,20 @@ function saveCampaign(silent = false) {
   if (!state) return;
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); if (!silent) showToast('💾 Saved.'); } catch {}
 }
+function migrateState(s) {
+  if (!s || !s.hero || !s.hero.equip) return s;
+  // Clean out any unknown item ids from older versions & enforce 2H off-hand invariant
+  Object.keys(s.hero.equip).forEach(k => {
+    if (s.hero.equip[k] && !ITEMS[s.hero.equip[k]]) s.hero.equip[k] = null;
+  });
+  if (s.hero.equip.mainHand && ITEMS[s.hero.equip.mainHand]?.twoHanded && s.hero.equip.offHand) {
+    s.inventory = s.inventory || [];
+    s.inventory.push(s.hero.equip.offHand);
+    s.hero.equip.offHand = null;
+  }
+  if (Array.isArray(s.inventory)) s.inventory = s.inventory.filter(id => !!ITEMS[id]);
+  return s;
+}
 function showToast(msg) {
   const el = document.getElementById('toast');
   if (!el) return;
@@ -67,24 +81,40 @@ document.addEventListener('click', e => {
   if (e.target.closest('#touch-inspector')) { hideTouchInspector(); return; }
   if (e.target.closest('.game-card, button, .bag-tile, .equip-slot, .arch-hotspot')) return;
   const t = e.target.closest('[data-tt-title]');
-  if (t) {
-    showTouchInspector(t.dataset.ttTitle, t.dataset.ttSub || '', t.dataset.ttBody || '');
-  }
+  if (t) showTouchInspector(t.dataset.ttTitle, t.dataset.ttSub || '', t.dataset.ttBody || '');
 });
 
 /* ============================================================================
-   6. STATS, DERIVED TIERS & DECK BUILDER
+   6. STATS, SECONDARY COMBAT STATS & GEAR-DRIVEN DECK BUILDER
    ============================================================================ */
 function getStat(s) {
   let v = state.hero.baseStats[s] || 2;
-  Object.values(state.hero.equip).forEach(id => { if (id && ITEMS[id]?.bonuses?.[s]) v += ITEMS[id].bonuses[s]; });
+  // Strict Slot-to-Role: ONLY Jewelry slots grant Main Stat bonuses
+  JEWELRY_SLOTS.forEach(slot => {
+    const id = state.hero.equip[slot];
+    if (id && ITEMS[id]?.bonuses?.[s]) v += ITEMS[id].bonuses[s];
+  });
   return Math.max(1, v);
 }
-function getDef() { let d = 0; Object.values(state.hero.equip).forEach(id => { if (id && ITEMS[id]?.bonuses?.def) d += ITEMS[id].bonuses.def; }); return d; }
-function getDodge() { return Math.max(0, Math.min(60, getStat('dex') * 3 - (state.hero.raceId === 'dwarf' ? 10 : 0))); }
-function getCrit() { return Math.min(75, getStat('luck') * 4 + (state.hero.raceId === 'elf' ? 15 : 0)); }
+function getEquipBonus(key) {
+  let total = 0;
+  Object.values(state.hero.equip).forEach(id => {
+    if (id && ITEMS[id]?.bonuses?.[key]) total += ITEMS[id].bonuses[key];
+  });
+  return total;
+}
+function getDef() { return getEquipBonus('def'); }
+function getGuardBonus() { return getEquipBonus('guardBonus'); }
+function getDodge() {
+  const temp = state?.combat?.tempDodge || 0;
+  return Math.max(0, Math.min(70, getStat('dex') * 3 + getEquipBonus('dodge') + temp - (state.hero.raceId === 'dwarf' ? 10 : 0)));
+}
+function getCrit() {
+  return Math.min(80, getStat('luck') * 4 + getEquipBonus('crit') + (state.hero.raceId === 'elf' ? 15 : 0));
+}
 function wisTierLabel(w) { return w >= 5 ? 'Exact Event' : (w >= 3 ? 'Category Aura' : 'Clues Only'); }
 function chaTierLabel(c) { return c >= 5 ? 'Exact Intent' : (c >= 3 ? 'Move Type' : 'Cryptic (?)'); }
+
 function canEquip(id) {
   const it = ITEMS[id]; if (!it?.req) return { ok: true };
   if (it.req.level && state.hero.level < it.req.level) return { ok: false, reason: `Lv ${it.req.level}` };
@@ -92,33 +122,110 @@ function canEquip(id) {
   return { ok: true };
 }
 
+function getSlotCards(slot) {
+  const eq = state.hero.equip;
+  const mh = eq.mainHand ? ITEMS[eq.mainHand] : null;
+  if (slot === 'offHand' && mh?.twoHanded) return [];
+  const itemId = eq[slot];
+  if (itemId && ITEMS[itemId]?.cards?.length) {
+    return ITEMS[itemId].cards.map((c, i) => ({
+      ...c,
+      uid: `${slot}_${i}`,
+      sourceSlot: slot,
+      sourceName: ITEMS[itemId].name,
+      sourceItemId: itemId,
+      isBare: false
+    }));
+  }
+  return (BARE_SLOT_CARDS[slot] || []).map((c, i) => ({
+    ...c,
+    uid: `bare_${slot}_${i}`,
+    sourceSlot: slot,
+    sourceName: `Bare ${SLOT_LABELS[slot] || slot}`,
+    sourceItemId: null,
+    isBare: true
+  }));
+}
+
 function buildDeck() {
   const d = [];
-  const mw = ITEMS[state.hero.equip.mainHand];
-  if (mw?.card) { d.push({ ...mw.card, uid: 'w1', weaponId: mw.id }, { ...mw.card, uid: 'w2', weaponId: mw.id }); }
-  else { d.push({ id: 'punch', name: 'Desperate Punch', ap: 1, scope: 'FRONT', bar: 'melee', icon: 'sword', pills: ['⚔ 4+STR', 'FRONT'], desc: 'MELEE (Frontline): 4+STR dmg.', uid: 'w1' }); }
-
-  d.push({ id: 'measured', name: 'Measured Strike', ap: 1, scope: 'FRONT', bar: 'melee', icon: 'sword', pills: ['⚔ 5+Main', 'FRONT'], desc: 'MELEE (Frontline): Reliable 5+main stat damage.', uid: 'u1' });
-  d.push({ id: 'catch_breath', name: 'Catch Breath', ap: 1, scope: 'SELF', bar: 'defense', icon: 'mana', pills: ['💧 +5+WIS', 'SELF'], desc: 'Restore +5+WIS Manergy. Breaks Exhaustion!', uid: 'u2' });
-  d.push({ id: 'imp_guard', name: 'Brace', ap: 1, scope: 'SELF', bar: 'defense', icon: 'shield', pills: ['🛡 +6+STR/2', 'SELF'], desc: 'Gain 6+floor(STR/2) Block.', uid: 'u3' });
-
-  if (state.hero.classId === 'knight') {
-    d.push({ id: 'chiv_taunt', name: 'Chivalrous Taunt', ap: 1, scope: 'ANY', drain: 4, bar: 'defense', icon: 'shield', pills: ['🛡 +5', '💧 -4', 'ANY'], desc: 'Gain 5 Block & drain 4 Manergy from ANY enemy.', uid: 'c1' });
-    d.push({ id: 'sweep_blade', name: 'Wide Sweep', ap: 2, scope: 'ALL', bar: 'aoe', icon: 'wave', pills: ['⚔ 5+STR', 'ALL'], desc: 'AOE (Hits ALL): 5+STR damage.', uid: 'c2' });
-  } else if (state.hero.classId === 'true_priest') {
-    d.push({ id: 'alms_prayer', name: 'Alms Prayer', ap: 1, scope: 'SELF', bar: 'defense', icon: 'heal', pills: ['♥ +5+WIS', '💧 +4'], desc: 'Heal 5+WIS HP & restore +4 Manergy.', uid: 'c1' });
-    d.push({ id: 'calm_rebuke', name: 'Calm Rebuke', ap: 1, scope: 'ANY', drain: 5, bar: 'aoe', icon: 'censer', pills: ['⚔ 4+WIS', '💧 -5', 'ANY'], desc: 'RANGED (Any): 4+WIS dmg & -5 Enemy Manergy.', uid: 'c2' });
-  } else {
-    d.push({ id: 'guilt_wave', name: 'Guilt Wave', ap: 2, scope: 'ALL', drain: 5, bar: 'aoe', icon: 'wave', pills: ['⚔ 4+WIS', '💧 -5', 'ALL'], desc: 'AOE (Hits ALL): 4+WIS dmg & -5 Enemy Manergy.', uid: 'c1' });
-    d.push({ id: 'zealot_chant', name: 'Zealot Chant', ap: 1, scope: 'SELF', bar: 'defense', icon: 'mana', pills: ['💧 +7 MN', '⚔ +3 Next'], desc: 'Restore +7 Manergy & +3 damage on next attack.', uid: 'c2' });
-  }
-
+  DECK_SLOTS.forEach(slot => {
+    d.push(...getSlotCards(slot));
+  });
   if (state.activeCompanion && state.companions[state.activeCompanion]?.bonded) {
     const cd = COMPANIONS[state.activeCompanion];
     const up = !!state.companions[state.activeCompanion].gear && cd.upgradedCard;
-    d.push({ ...(up ? cd.upgradedCard : cd.card), uid: 'comp1' });
+    d.push({
+      ...(up ? cd.upgradedCard : cd.card),
+      uid: 'comp_0',
+      sourceSlot: 'compGear',
+      sourceName: cd.name,
+      sourceItemId: state.companions[state.activeCompanion].gear || null,
+      isBare: false
+    });
   }
   return d;
+}
+
+function getDeckSummary(deck = buildDeck()) {
+  const count = deck.length;
+  const avgAp = count ? (deck.reduce((s, c) => s + (c.ap || 1), 0) / count).toFixed(1) : '0.0';
+  let melee = 0, ranged = 0, aoe = 0, defense = 0, bare = 0;
+  deck.forEach(c => {
+    if (c.bar === 'melee') melee++;
+    else if (c.bar === 'ranged') ranged++;
+    else if (c.bar === 'aoe') aoe++;
+    else defense++;
+    if (c.isBare) bare++;
+  });
+  return { count, avgAp, melee, ranged, aoe, defense, bare };
+}
+
+function getEquipCardDiff(itemId, forcedSlot = null) {
+  const it = ITEMS[itemId];
+  if (!it) return null;
+  if (JEWELRY_SLOTS.includes(it.slot) || it.slot === 'belt' || it.slot === 'consumable') return null;
+
+  if (it.slot === 'compGear') {
+    const cd = COMPANIONS[it.forComp];
+    if (!cd || !cd.upgradedCard) return null;
+    return { replaces: [cd.card], adds: [cd.upgradedCard], note: `Upgrades ${cd.name}'s signature card.` };
+  }
+
+  const tgtSlot = forcedSlot || it.slot;
+  const eq = state.hero.equip;
+  const curMh = eq.mainHand ? ITEMS[eq.mainHand] : null;
+  let replaces = [];
+  let adds = it.cards || [];
+  let note = '';
+
+  if (it.twoHanded) {
+    replaces = [...getSlotCards('mainHand'), ...getSlotCards('offHand')];
+    note = eq.offHand
+      ? `2-Handed: moves ${ITEMS[eq.offHand].name} to Bag and replaces both hand slots with 3 heavy cards.`
+      : `2-Handed: occupies both Main & Off-Hand (replaces 4 hand cards with 3 stronger cards).`;
+  } else if (tgtSlot === 'offHand' && curMh?.twoHanded) {
+    replaces = [...getSlotCards('mainHand')];
+    adds = [...(BARE_SLOT_CARDS.mainHand || []), ...(it.cards || [])];
+    note = `Unequips 2-Handed ${curMh.name} back to Bag (Main Hand reverts to Bare until re-equipped).`;
+  } else {
+    replaces = getSlotCards(tgtSlot);
+    if (tgtSlot === 'mainHand' && curMh?.twoHanded) {
+      adds = [...(it.cards || []), ...(BARE_SLOT_CARDS.offHand || [])];
+      note = `Replaces 2H ${curMh.name} (frees Off-Hand slot).`;
+    }
+  }
+  return { replaces, adds, note };
+}
+
+function formatBonusesShort(bonuses) {
+  if (!bonuses) return '';
+  const map = { str: 'STR', dex: 'DEX', wis: 'WIS', cha: 'CHA', luck: 'LUCK', def: 'Def', dodge: '% Dodge', crit: '% Crit', guardBonus: ' Guard' };
+  return Object.entries(bonuses).map(([k, v]) => {
+    const sign = v > 0 ? '+' : '';
+    if (k === 'dodge' || k === 'crit') return `${sign}${v}${map[k]}`;
+    return `${sign}${v} ${map[k] || k}`;
+  }).join(' • ');
 }
 
 /* ============================================================================

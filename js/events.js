@@ -37,8 +37,11 @@ const EVENTS = [
           { text: '🔥 Rest (+8 HP, +8 MN, -1 Satiety)', fn: () => { healHero(8 + Math.floor(getStat('str')/2)*2, 8 + Math.floor(getStat('wis')/2)*2); state.satiety = Math.max(1, state.satiety - 1); saveCampaign(true); presentPathways('Rested and ready.'); } },
           { text: `🪙 Buy Stale Hardtack (${p('stale_hardtack')} Scraps)`, fn: () => buyItem('stale_hardtack', p('stale_hardtack')) },
           { text: `🪙 Buy Vault Pocket Sand (${p('pocket_sand')} Scraps)`, fn: () => buyItem('pocket_sand', p('pocket_sand')) },
-          { text: `🪙 Buy Thrown Rusted Shiv (${p('rusted_shiv')} Scraps)`, fn: () => buyItem('rusted_shiv', p('rusted_shiv')) },
-          { text: `🪙 Buy Patchwork Mail (${p('patchwork_mail')} Scraps)`, fn: () => buyItem('patchwork_mail', p('patchwork_mail')) },
+          { text: `🪙 Buy Stolen Baker's Apron [Body] (${p('bakers_apron')} Scraps)`, fn: () => buyItem('bakers_apron', p('bakers_apron')) },
+          { text: `🪙 Buy Damp Guard Greaves [Pants] (${p('damp_greaves')} Scraps)`, fn: () => buyItem('damp_greaves', p('damp_greaves')) },
+          { text: `🪙 Buy Patchwork Mail [Body] (${p('patchwork_mail')} Scraps)`, fn: () => buyItem('patchwork_mail', p('patchwork_mail')) },
+          { text: `💍 Buy Pipefitter's Iron Band [+1 STR] (${p('brawn_band')} Scraps)`, fn: () => buyItem('brawn_band', p('brawn_band')) },
+          { text: `💍 Buy Greased Copper Loop [+1 DEX] (${p('nimble_loop')} Scraps)`, fn: () => buyItem('nimble_loop', p('nimble_loop')) },
           { text: '📦 Stash Half Scraps', fn: () => { const s = Math.floor(state.scraps/2); state.scraps -= s; state.stashedScraps += s; saveCampaign(true); showToast(`Stashed ${s} scraps.`); EVENTS.find(e=>e.id==='sanctuary').run(); } },
           { text: '🚪 Leave & Explore', fn: () => { state.inSanctuary = false; presentPathways('You step back into the damp pipes.'); } }
         ]);
@@ -74,8 +77,11 @@ const EVENTS = [
       setEventUI('The Rodent Black Market', 'Chain 1 • Secret Vendor', 'Ted\'s syndicate nods in recognition and spreads rare contraband on a crate.',
         [
           { text: '🗺 Ask about the Contraband Pipe Heist (Unlocks Heist!)', fn: () => { state.flags.heist_unlocked = true; gainXP(20); showToast('Unlocked: Contraband Pipe Heist!'); presentPathways('The rats slip you a grease-stained map.'); } },
-          { text: `★ Buy Ring of Bureaucratic Martyr (${p('martyr_ring')} Scraps)`, fn: () => buyItem('martyr_ring', p('martyr_ring')) },
-          { text: `★ Buy Serrated Pastry Knife (${p('pastry_knife')} Scraps)`, fn: () => buyItem('pastry_knife', p('pastry_knife')) },
+          { text: `★ Buy Ring of Bureaucratic Martyr [+1 WIS] (${p('martyr_ring')} Scraps)`, fn: () => buyItem('martyr_ring', p('martyr_ring')) },
+          { text: `★ Buy Serrated Pastry Knife [1H Main] (${p('pastry_knife')} Scraps)`, fn: () => buyItem('pastry_knife', p('pastry_knife')) },
+          { text: `★ Buy Parrying Butter-Cleaver [Off-Hand] (${p('parrying_cleaver')} Scraps)`, fn: () => buyItem('parrying_cleaver', p('parrying_cleaver')) },
+          { text: `★ Buy Moss-Weave Hood [Head] (${p('fungal_hood')} Scraps)`, fn: () => buyItem('fungal_hood', p('fungal_hood')) },
+          { text: `★ Buy Valve-Wrench Halberd [2H Rare] (${p('drain_halberd')} Scraps)`, fn: () => buyItem('drain_halberd', p('drain_halberd')) },
           { text: 'Leave', fn: () => presentPathways('The rats extinguish their lanterns.') }
         ], 'Rat with a Blunderbuss');
     }
@@ -218,7 +224,7 @@ const EVENTS = [
       [
         { text: '💪 [STR 4+] Wrench wheel (Soup Pot + Hardtack)', fn: () => statCheck('str', 4, () => { state.inventory.push('stale_hardtack', 'soup_pot'); gainXP(30); presentPathways('Found Soup Pot & Hardtack!'); }, () => { damageHero(3); presentPathways('Bruised shoulder (-3 HP).'); }) },
         { text: '⚡ [DEX 4+] Pick lock (Pastry Knife + Lead)', fn: () => statCheck('dex', 4, () => { state.inventory.push('pastry_knife', 'rusted_shiv'); gainXP(35); awardNextLead(); presentPathways('Found Pastry Knife, Shiv & a Lead!'); }, () => presentPathways('Pick slipped.')) },
-        { text: '🍀 [LUCK 3+] Kick side pipe', fn: () => statCheck('luck', 3, () => { state.scraps += 18; state.inventory.push('squeaky_boots'); gainXP(25); presentPathways('18 Scraps & Squeaky Boots!'); }, () => { damageHero(3); presentPathways('Cold gravy (-3 HP).'); }) },
+        { text: '🍀 [LUCK 3+] Kick side pipe (Boots + Breeches + Scraps)', fn: () => statCheck('luck', 3, () => { state.scraps += 18; state.inventory.push('squeaky_boots', 'rat_leggings'); gainXP(25); presentPathways('Found 18 Scraps, Squeaky Boots & Tunnel-Runner Breeches!'); }, () => { damageHero(3); presentPathways('Cold gravy (-3 HP).'); }) },
         { text: 'Leave it', fn: () => presentPathways('Moved on.') }
       ])
   },
