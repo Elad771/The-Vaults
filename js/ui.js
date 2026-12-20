@@ -1,5 +1,5 @@
 /* ============================================================================
-   8. CHARACTER CREATION, FAT MONARCH CUTSCENE & OPENING MONOLOGUE
+   8. CHARACTER CREATION (2-STEP PORTRAIT WIZARD), TRIAL CUTSCENE & MONOLOGUE
    ============================================================================ */
 function previewStats() {
   const cls = CLASSES[draft.classId === 'priest' ? 'true_priest' : 'knight'];
@@ -17,23 +17,32 @@ function showCreate() {
   const pClsId = draft.classId === 'priest' ? 'true_priest' : 'knight';
   const pCls = CLASSES[pClsId];
   const eq = { mainHand: pCls.starterWeapon, offHand: pCls.starterOffhand };
+  const step = draft.step || 'class';
 
   document.getElementById('create-content').innerHTML = `
-    <div style="display:flex; justify-content:space-between; align-items:center;">
-      <h2 class="display" style="color:var(--gold); font-size:17px;">Create Your Detainee</h2>
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+      <h2 class="display" style="color:var(--gold); font-size:16px;">Create Your Detainee</h2>
       <button class="btn btn-sm" onclick="switchScreen('title')">&larr; Title</button>
     </div>
+
+    <div class="wizard-steps">
+      <button class="wizard-tab ${step === 'class' ? 'active' : ''}" onclick="setDraftStep('class')">1. Choose Class</button>
+      <button class="wizard-tab ${step === 'race' ? 'active' : ''}" onclick="setDraftStep('race')">2. Choose Race</button>
+    </div>
+
     <div class="create-grid">
       <div class="preview-card">
         <div class="preview-svg">${svgHero(pClsId, draft.raceId, eq)}</div>
-        <div class="display" style="color:var(--gold); font-size:13px;">${RACES[draft.raceId].name} ${draft.classId === 'priest' ? 'Priest' : 'Knight'}</div>
-        ${['str','dex','wis','cha','luck'].map(k => `
-          <div class="stat-row" data-tt-title="${STAT_META[k].name}" data-tt-body="${STAT_META[k].desc}">
-            <span style="width:62px; font-weight:700; display:inline-flex; align-items:center; gap:5px;">${statIcon(k, 14)} ${k.toUpperCase()}</span>
-            <div class="stat-bar"><div style="width:${Math.min(100, st[k]*16)}%;"></div></div>
-            <strong style="width:16px; text-align:right;">${st[k]}</strong>
-          </div>
-        `).join('')}
+        <div class="preview-stats-col">
+          <div class="display" style="color:var(--gold); font-size:13px; margin-bottom:2px;">${RACES[draft.raceId].name} ${draft.classId === 'priest' ? 'Priest' : 'Knight'}</div>
+          ${['str','dex','wis','cha','luck'].map(k => `
+            <div class="stat-row" data-tt-title="${STAT_META[k].name}" data-tt-body="${STAT_META[k].desc}">
+              <span style="width:62px; font-weight:700; display:inline-flex; align-items:center; gap:5px;">${statIcon(k, 14)} ${k.toUpperCase()}</span>
+              <div class="stat-bar"><div style="width:${Math.min(100, st[k]*16)}%;"></div></div>
+              <strong style="width:16px; text-align:right;">${st[k]}</strong>
+            </div>
+          `).join('')}
+        </div>
         <div class="ability-box">
           <h5>CLASS ABILITIES</h5>
           ${(draft.classId === 'priest'
@@ -44,47 +53,57 @@ function showCreate() {
       </div>
 
       <div style="display:flex; flex-direction:column; gap:11px;">
-        <div class="opt-grid-2">
-          <div class="opt-card ${draft.classId === 'knight' ? 'selected' : ''}" onclick="setDraft('classId','knight')">
-            <h4>⚔ Knight</h4>
-            <ul class="perk-list">${CLASSES.knight.perks.map(p => `<li>• ${p}</li>`).join('')}</ul>
-          </div>
-          <div class="opt-card ${draft.classId === 'priest' ? 'selected' : ''}" onclick="setDraft('classId','priest')">
-            <h4>✝ Priest (Solitary Fork)</h4>
-            <ul class="perk-list">
-              <li>• +2 WIS, -1 DEX</li>
-              <li>• True Priest: Heal & Bury the Fallen</li>
-              <li>• Anti-Priest: Torture & Sacred Pyre</li>
-            </ul>
-          </div>
-        </div>
-
-        <div class="opt-grid-4">
-          ${Object.values(RACES).map(r => `
-            <div class="opt-card ${draft.raceId === r.id ? 'selected' : ''}" onclick="setDraft('raceId','${r.id}')">
-              <h4>${r.name}</h4>
-              <ul class="perk-list">${r.perks.map(p => `<li>• ${p}</li>`).join('')}</ul>
+        <div class="create-panel-step ${step === 'class' ? 'step-active' : ''}">
+          <div class="create-section-lbl">Step 1 • Class</div>
+          <div class="opt-grid-2">
+            <div class="opt-card ${draft.classId === 'knight' ? 'selected' : ''}" onclick="setDraft('classId','knight')">
+              <h4>⚔ Knight</h4>
+              <ul class="perk-list">${CLASSES.knight.perks.map(p => `<li>• ${p}</li>`).join('')}</ul>
             </div>
-          `).join('')}
-        </div>
-
-        ${draft.raceId === 'human' ? `
-          <div class="panel-2" style="padding:7px 10px; display:flex; align-items:center; gap:7px; flex-wrap:wrap;">
-            <span style="color:var(--gold); font-weight:600;">Human Bonus (+1):</span>
-            ${['str','dex','wis','cha','luck'].map(s => `<button class="btn btn-sm ${draft.humanBonus===s?'btn-moss':''}" onclick="setDraft('humanBonus','${s}')">${statIcon(s, 13)} ${s.toUpperCase()}</button>`).join('')}
+            <div class="opt-card ${draft.classId === 'priest' ? 'selected' : ''}" onclick="setDraft('classId','priest')">
+              <h4>✝ Priest (Solitary Fork)</h4>
+              <ul class="perk-list">
+                <li>• +2 WIS, -1 DEX</li>
+                <li>• True Priest: Heal & Bury the Fallen</li>
+                <li>• Anti-Priest: Torture & Sacred Pyre</li>
+              </ul>
+            </div>
           </div>
-        ` : ''}
-
-        <div style="text-align:right;">
-          <button class="btn btn-moss" style="font-size:14px; padding:8px 18px;" onclick="nextCreate()">
-            Next: ${draft.classId === 'priest' ? 'Solitary Confinement' : 'Fat Monarch\'s Court'} &rarr;
-          </button>
         </div>
+
+        <div class="create-panel-step ${step === 'race' ? 'step-active' : ''}">
+          <div class="create-section-lbl">Step 2 • Race</div>
+          <div class="opt-grid-4">
+            ${Object.values(RACES).map(r => `
+              <div class="opt-card ${draft.raceId === r.id ? 'selected' : ''}" onclick="setDraft('raceId','${r.id}')">
+                <h4>${r.name}</h4>
+                <ul class="perk-list">${r.perks.map(p => `<li>• ${p}</li>`).join('')}</ul>
+              </div>
+            `).join('')}
+          </div>
+
+          ${draft.raceId === 'human' ? `
+            <div class="panel-2" style="padding:7px 10px; margin-top:8px; display:flex; align-items:center; gap:7px; flex-wrap:wrap;">
+              <span style="color:var(--gold); font-weight:600;">Human Bonus (+1):</span>
+              ${['str','dex','wis','cha','luck'].map(s => `<button class="btn btn-sm ${draft.humanBonus===s?'btn-moss':''}" onclick="setDraft('humanBonus','${s}')">${statIcon(s, 13)} ${s.toUpperCase()}</button>`).join('')}
+            </div>
+          ` : ''}
+        </div>
+      </div>
+    </div>
+
+    <div class="create-footer">
+      <div class="create-summary-pill">Build: <strong>${RACES[draft.raceId].name} ${draft.classId === 'priest' ? 'Priest' : 'Knight'}</strong></div>
+      <div style="display:flex; gap:8px;">
+        ${step === 'class' && window.innerWidth <= 780 && window.innerHeight > 540
+          ? `<button class="btn btn-gold" onclick="setDraftStep('race')">Next: Choose Race &rarr;</button>`
+          : `<button class="btn btn-moss" style="font-size:13.5px; padding:7px 16px;" onclick="nextCreate()">${draft.classId === 'priest' ? 'Solitary Confinement' : 'Face Judgement'} &rarr;</button>`}
       </div>
     </div>
   `;
 }
 window.setDraft = (k, v) => { AudioEngine.sfx.click(); draft[k] = v; showCreate(); };
+window.setDraftStep = (s) => { AudioEngine.sfx.click(); draft.step = s; showCreate(); };
 window.nextCreate = () => { AudioEngine.sfx.click(); if (draft.classId === 'priest') showPriestFork(); else showTrial('knight'); };
 
 function showPriestFork() {
@@ -207,15 +226,53 @@ function showOpeningMonologue() {
     ]);
 }
 
-
 /* ============================================================================
-   12. DRAG-AND-DROP PAPER-DOLL GEAR & 4-TAB JOURNAL
+   12. PAPER-DOLL GEAR (DRAG + TAP-TO-EQUIP) & 5-TAB JOURNAL
    ============================================================================ */
 let dragData = null;
+let selectedGear = null;
+
 function itemTT(id) {
   const it = ITEMS[id]; if (!it) return '';
   const req = it.req ? Object.entries(it.req).map(([k, v]) => `${k.toUpperCase()} ${v}`).join(', ') : 'None';
   return `data-tt-title="${it.name}" data-tt-sub="${it.rarity.toUpperCase()} • ${it.slot} • Req: ${req}" data-tt-body="${it.desc}${it.card ? ' | Card: ' + it.card.desc : ''}"`;
+}
+
+function renderGearActionBar() {
+  if (!selectedGear || !ITEMS[selectedGear.id]) return '';
+  const it = ITEMS[selectedGear.id];
+  const req = it.req ? Object.entries(it.req).map(([k, v]) => `${k.toUpperCase()} ${v}`).join(', ') : 'None';
+  const chk = canEquip(selectedGear.id);
+  let actionBtn = '';
+  if (selectedGear.src === 'bag') {
+    if (it.slot === 'consumable') {
+      actionBtn = `<span class="pill" style="border-color:var(--amber); color:var(--amber);">Combat Belt Item</span>`;
+    } else if (!chk.ok) {
+      actionBtn = `<button class="btn btn-sm" disabled>Requires ${chk.reason}</button>`;
+    } else {
+      actionBtn = `<button class="btn btn-sm btn-moss" onclick="tryEquip(${selectedGear.idx})">✓ Equip</button>`;
+    }
+  } else if (selectedGear.src === 'slot') {
+    actionBtn = `<button class="btn btn-sm btn-gold" onclick="unequipSlot('${selectedGear.slot}')">↩ Unequip</button>`;
+  } else if (selectedGear.src === 'compGear') {
+    actionBtn = `<button class="btn btn-sm btn-gold" onclick="unequipCompGear()">↩ Unequip</button>`;
+  }
+  return `
+    <div class="gear-action-bar">
+      <div class="gear-action-meta">
+        <div class="gear-action-ico">${svgIcon(it.icon)}</div>
+        <div>
+          <strong class="display" style="color:var(--gold); font-size:12.5px;">${it.name}</strong>
+          <div style="font-size:11px; color:var(--moss);">${it.rarity.toUpperCase()} • ${it.slot} • Req: ${req}</div>
+          <div style="font-size:11.5px; color:var(--text);">${it.desc}${it.card ? ` <span style="color:var(--gold);">• Card: ${it.card.name}</span>` : ''}</div>
+        </div>
+      </div>
+      <div style="display:flex; gap:6px; align-items:center;">
+        ${actionBtn}
+        <button class="btn btn-sm" onclick="clearGearSel()">✕</button>
+      </div>
+    </div>
+  `;
 }
 
 function openGearDrawer() {
@@ -223,8 +280,9 @@ function openGearDrawer() {
   const R = [['mainHand','Main','sword'],['offHand','Off','shield'],['ring1','Ring 1','ring'],['ring2','Ring 2','ring'],['amulet','Amulet','amulet']];
   const slotHtml = ([k, lbl, def]) => {
     const id = state.hero.equip[k], it = id ? ITEMS[id] : null;
-    return `<div class="equip-slot ${it ? it.rarity : ''}" data-slot="${k}"
-      ${it ? `draggable="true" ondragstart="onDragSlot(event,'${k}','${id}')" ondblclick="unequipSlot('${k}')" ${itemTT(id)}` : `data-tt-title="${lbl} Slot" data-tt-body="Drag item here to equip."`}
+    const isSel = selectedGear?.src === 'slot' && selectedGear.slot === k;
+    return `<div class="equip-slot ${it ? it.rarity : ''} ${isSel ? 'selected-tile' : ''}" data-slot="${k}"
+      ${it ? `draggable="true" ondragstart="onDragSlot(event,'${k}','${id}')" onclick="selectGearItem('slot','${k}','${id}')" ondblclick="unequipSlot('${k}')" ${itemTT(id)}` : `data-tt-title="${lbl} Slot" data-tt-body="Drag or tap an item to equip."`}
       ondragover="event.preventDefault()" ondrop="onDropSlot(event,'${k}')">
       ${it ? svgIcon(it.icon) : `<div style="opacity:0.22;">${svgIcon(def)}</div>`}<span class="slot-lbl">${lbl}</span>
     </div>`;
@@ -232,11 +290,12 @@ function openGearDrawer() {
   const cid = state.activeCompanion, cdef = cid ? COMPANIONS[cid] : null, cg = cid ? state.companions[cid].gear : null;
 
   openModal('GEAR & PARTY', [], `
+    ${renderGearActionBar()}
     <div class="doll-layout">
       <div class="panel-2" style="padding:10px; display:flex; flex-direction:column; gap:8px;">
         <div style="display:flex; justify-content:space-between; font-size:11.5px; color:var(--muted);">
           <span>DEF <strong>${getDef()}</strong> • DODGE <strong style="color:var(--moss);">${getDodge()}%</strong> • CRIT <strong style="color:var(--gold);">${getCrit()}%</strong></span>
-          <span>Drag or Click</span>
+          <span>Tap or Drag</span>
         </div>
         <div class="doll-grid">
           <div class="doll-col">${L.map(slotHtml).join('')}</div>
@@ -255,19 +314,22 @@ function openGearDrawer() {
               }).join('')}
             </div>
           </div>
-          ${cdef ? `<div class="equip-slot ${cg ? 'rare' : ''}" data-slot="compGear" ${cg ? itemTT(cg) : `data-tt-title="Companion Gear" data-tt-body="Drag ${cdef.name}'s gear here."`} ondragover="event.preventDefault()" ondrop="onDropSlot(event,'compGear')">${cg ? svgIcon(ITEMS[cg].icon) : `<div style="opacity:0.22;">${svgIcon('gun')}</div>`}<span class="slot-lbl">Comp</span></div>` : ''}
+          ${cdef ? `<div class="equip-slot ${cg ? 'rare' : ''} ${selectedGear?.src==='compGear'?'selected-tile':''}" data-slot="compGear" ${cg ? `onclick="selectGearItem('compGear','compGear','${cg}')" ${itemTT(cg)}` : `data-tt-title="Companion Gear" data-tt-body="Drag or equip ${cdef.name}'s gear here."`} ondragover="event.preventDefault()" ondrop="onDropSlot(event,'compGear')">${cg ? svgIcon(ITEMS[cg].icon) : `<div style="opacity:0.22;">${svgIcon('gun')}</div>`}<span class="slot-lbl">Comp</span></div>` : ''}
         </div>
       </div>
 
       <div style="display:flex; flex-direction:column; gap:10px;">
         <div>
-          <div class="display" style="font-size:11.5px; color:var(--moss); margin-bottom:4px;">BAG (Drag to Equip or Click)</div>
+          <div class="display" style="font-size:11.5px; color:var(--moss); margin-bottom:4px;">BAG (Tap to Inspect/Equip or Drag)</div>
           <div class="bag-grid" ondragover="event.preventDefault()" ondrop="onDropBag(event)">
-            ${state.inventory.length ? state.inventory.map((id, idx) => `<div class="bag-tile ${ITEMS[id].rarity}" draggable="true" ondragstart="onDragBag(event,${idx},'${id}')" onclick="tryEquip(${idx})" ${itemTT(id)}>${svgIcon(ITEMS[id].icon)}<span class="tile-sub">${ITEMS[id].name.split(' ')[0]}</span></div>`).join('') : '<div style="color:var(--muted); font-size:12px;">Empty.</div>'}
+            ${state.inventory.length ? state.inventory.map((id, idx) => {
+              const isSel = selectedGear?.src === 'bag' && selectedGear.idx === idx;
+              return `<div class="bag-tile ${ITEMS[id].rarity} ${isSel ? 'selected-tile' : ''}" draggable="true" ondragstart="onDragBag(event,${idx},'${id}')" onclick="selectGearItem('bag',${idx},'${id}')" ondblclick="tryEquip(${idx})" ${itemTT(id)}>${svgIcon(ITEMS[id].icon)}<span class="tile-sub">${ITEMS[id].name.split(' ')[0]}</span></div>`;
+            }).join('') : '<div style="color:var(--muted); font-size:12px;">Empty.</div>'}
           </div>
         </div>
         <div>
-          <div class="display" style="font-size:11.5px; color:var(--moss); margin-bottom:4px;">MOSS POUCH (Click to Eat Outside Combat)</div>
+          <div class="display" style="font-size:11.5px; color:var(--moss); margin-bottom:4px;">MOSS POUCH (Tap to Eat Outside Combat)</div>
           <div class="bag-grid" style="min-height:74px;">
             ${Object.values(MOSSES).map(m => {
               const q = state.mossBag[m.id] || 0, kn = state.knownMosses.includes(m.id);
@@ -279,6 +341,15 @@ function openGearDrawer() {
     </div>
   `);
 }
+
+window.selectGearItem = (src, keyOrIdx, id) => {
+  AudioEngine.sfx.click();
+  if (src === 'bag') selectedGear = { src: 'bag', idx: keyOrIdx, id };
+  else if (src === 'slot') selectedGear = { src: 'slot', slot: keyOrIdx, id };
+  else selectedGear = { src: 'compGear', id };
+  openGearDrawer();
+};
+window.clearGearSel = () => { selectedGear = null; openGearDrawer(); };
 window.onDragBag = (e, idx, id) => { dragData = { src: 'bag', idx, id }; };
 window.onDragSlot = (e, slot, id) => { dragData = { src: 'slot', slot, id }; };
 window.onDropSlot = (e, tgt) => {
@@ -299,9 +370,16 @@ window.tryEquip = (idx, forced = null) => {
     const sl = forced || it.slot; if (state.hero.equip[sl]) state.inventory.push(state.hero.equip[sl]);
     state.hero.equip[sl] = id; state.inventory.splice(idx, 1);
   }
+  selectedGear = null;
   AudioEngine.sfx.equip(); updateHUD(); openGearDrawer();
 };
-window.unequipSlot = (sl) => { if (!state.hero.equip[sl]) return; state.inventory.push(state.hero.equip[sl]); state.hero.equip[sl] = null; AudioEngine.sfx.click(); updateHUD(); openGearDrawer(); };
+window.unequipSlot = (sl) => { if (!state.hero.equip[sl]) return; state.inventory.push(state.hero.equip[sl]); state.hero.equip[sl] = null; selectedGear = null; AudioEngine.sfx.click(); updateHUD(); openGearDrawer(); };
+window.unequipCompGear = () => {
+  const cid = state.activeCompanion;
+  if (!cid || !state.companions[cid].gear) return;
+  state.inventory.push(state.companions[cid].gear); state.companions[cid].gear = null;
+  selectedGear = null; AudioEngine.sfx.click(); updateHUD(); openGearDrawer();
+};
 window.swapComp = (id) => { state.activeCompanion = id; AudioEngine.sfx.equip(); updateHUD(); openGearDrawer(); };
 
 function openJournal(tab = 'story') {
@@ -328,7 +406,7 @@ function openJournal(tab = 'story') {
   } else if (tab === 'ach') {
     html = ACH_DEF.map(a => `<div class="panel-2" style="padding:7px 9px; margin-bottom:6px; border-color:${achs.includes(a.id)?'var(--gold)':'var(--border)'};"><strong>${achs.includes(a.id)?'🏆 ':'🔒 '}${a.name}</strong> — <span style="color:var(--muted);">${a.desc}</span></div>`).join('');
   } else {
-    html = `<div style="display:flex; gap:8px; margin-bottom:8px;"><button class="btn btn-moss" onclick="saveCampaign()">💾 Save</button><button class="btn btn-gold" onclick="copySave('j-s')">📋 Copy JSON</button><button class="btn btn-crimson" onclick="closeModal(); switchScreen('title');">🏠 Title</button></div><textarea class="save-json" id="j-s">${JSON.stringify(state)}</textarea><button class="btn btn-sm" style="margin-top:6px;" onclick="loadSave('j-s')">Load JSON</button>`;
+    html = `<div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:8px;"><button class="btn btn-moss" onclick="saveCampaign()">💾 Save</button><button class="btn btn-gold" onclick="copySave('j-s')">📋 Copy JSON</button><button class="btn btn-crimson" onclick="closeModal(); switchScreen('title');">🏠 Title</button></div><textarea class="save-json" id="j-s">${JSON.stringify(state)}</textarea><button class="btn btn-sm" style="margin-top:6px;" onclick="loadSave('j-s')">Load JSON</button>`;
   }
   openModal('JOURNAL', [
     { label: 'Story & Leads', active: tab === 'story', fn: () => openJournal('story') },
@@ -346,4 +424,3 @@ window.loadSave = id => {
     AudioEngine.startMusic('explore'); presentPathways('Campaign restored.');
   } catch { showToast('Invalid Save JSON!'); }
 };
-

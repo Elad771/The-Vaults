@@ -1,9 +1,12 @@
 /* ============================================================================
-   5. STATE, PERSISTENCE & UNIVERSAL TOOLTIP
+   5. STATE, PERSISTENCE, TOOLTIP & TOUCH INSPECTOR
    ============================================================================ */
 const SAVE_KEY = 'vaults_p2_save', ACH_KEY = 'vaults_p2_ach';
 let state = null, selectedDiff = 'standard';
-let draft = { classId: 'knight', finalClassId: 'knight', raceId: 'human', humanBonus: 'str' };
+let draft = { classId: 'knight', finalClassId: 'knight', raceId: 'human', humanBonus: 'str', step: 'class' };
+let mobileCombatTab = 'hand';
+
+const isTouchDevice = () => window.matchMedia('(pointer: coarse)').matches || ('ontouchstart' in window && window.innerWidth <= 900);
 
 const loadAch = () => { try { return JSON.parse(localStorage.getItem(ACH_KEY) || '[]'); } catch { return []; } };
 function unlockAch(id) {
@@ -19,12 +22,14 @@ function saveCampaign(silent = false) {
 }
 function showToast(msg) {
   const el = document.getElementById('toast');
+  if (!el) return;
   el.textContent = msg; el.style.display = 'block';
   clearTimeout(el._t); el._t = setTimeout(() => el.style.display = 'none', 2600);
 }
 
 const ttEl = document.getElementById('tooltip');
 function showTT(e, title, sub, body, flv = '') {
+  if (isTouchDevice()) return;
   ttEl.innerHTML = `<h5>${title}</h5>${sub ? `<div class="tt-sub">${sub}</div>` : ''}<div>${body}</div>${flv ? `<div class="tt-flv">${flv}</div>` : ''}`;
   ttEl.style.display = 'block'; posTT(e);
 }
@@ -35,13 +40,37 @@ function posTT(e) {
   if (y + r.height > window.innerHeight - 8) y = e.clientY - r.height - 14;
   ttEl.style.left = Math.max(8, x) + 'px'; ttEl.style.top = Math.max(8, y) + 'px';
 }
-function hideTT() { ttEl.style.display = 'none'; }
-document.addEventListener('mousemove', e => { if (ttEl.style.display === 'block') posTT(e); });
+function hideTT() { if (ttEl) ttEl.style.display = 'none'; }
+
+function showTouchInspector(title, sub, body) {
+  const ti = document.getElementById('touch-inspector');
+  if (!ti) return;
+  ti.innerHTML = `<div class="ti-head"><h5>${title}</h5><span style="font-size:11px; color:var(--muted);">✕ Tap to dismiss</span></div>${sub ? `<div class="ti-sub">${sub}</div>` : ''}<div>${body}</div>`;
+  ti.classList.add('active');
+  clearTimeout(ti._t);
+  ti._t = setTimeout(() => ti.classList.remove('active'), 5500);
+}
+function hideTouchInspector() {
+  const ti = document.getElementById('touch-inspector');
+  if (ti) ti.classList.remove('active');
+}
+
+document.addEventListener('mousemove', e => { if (ttEl && ttEl.style.display === 'block') posTT(e); });
 document.addEventListener('mouseover', e => {
+  if (isTouchDevice()) return;
   const t = e.target.closest('[data-tt-title]');
   if (t) showTT(e, t.dataset.ttTitle, t.dataset.ttSub || '', t.dataset.ttBody || '', t.dataset.ttFlv || '');
 });
 document.addEventListener('mouseout', e => { if (e.target.closest('[data-tt-title]')) hideTT(); });
+document.addEventListener('click', e => {
+  if (!isTouchDevice()) return;
+  if (e.target.closest('#touch-inspector')) { hideTouchInspector(); return; }
+  if (e.target.closest('.game-card, button, .bag-tile, .equip-slot, .arch-hotspot')) return;
+  const t = e.target.closest('[data-tt-title]');
+  if (t) {
+    showTouchInspector(t.dataset.ttTitle, t.dataset.ttSub || '', t.dataset.ttBody || '');
+  }
+});
 
 /* ============================================================================
    6. STATS, DERIVED TIERS & DECK BUILDER
@@ -91,7 +120,6 @@ function buildDeck() {
   }
   return d;
 }
-
 
 /* ============================================================================
    11. HEALTH, MOSS, LEVEL-UP MODAL (WITH FULL STATS & DERIVED PREVIEWS)
@@ -154,6 +182,7 @@ function openLevelUp(pts) {
 window.allocStat = (s, pts) => { AudioEngine.sfx.click(); state.hero.baseStats[s]++; updateHUD(); if (pts > 1) openLevelUp(pts - 1); else { closeModal(); showToast('Stats updated!'); } };
 
 function triggerStrike(reason) {
+  setDockMode('explore');
   state.strikes++;
   if (state.strikes >= state.maxStrikes) {
     if (state.difficulty !== 'standard') {
@@ -170,9 +199,21 @@ function triggerStrike(reason) {
   openModal(`STRIKE ${state.strikes}/${state.maxStrikes}`, [], `<p style="color:var(--crimson); margin-bottom:8px;">${reason}</p><p style="margin-bottom:10px;">Lost ${lost} unbanked Scraps.</p><button class="btn btn-moss" onclick="closeModal(); EVENTS.find(e=>e.id==='sanctuary').run();">Recover at Sanctuary</button>`);
 }
 
+function setMobileCombatTab(tab) {
+  mobileCombatTab = tab;
+  const dock = document.getElementById('bottom-dock');
+  if (dock) dock.dataset.mobileTab = tab;
+  document.querySelectorAll('.m-tab-btn').forEach(b => b.classList.toggle('active', b.dataset.ctab === tab));
+}
+
 function setDockMode(mode) {
   const isC = mode === 'combat';
-  document.getElementById('bottom-dock').className = `bottom-dock ${isC ? 'mode-combat' : 'mode-explore'}`;
+  if (typeof clearCombatOverlays === 'function') clearCombatOverlays();
+  const dock = document.getElementById('bottom-dock');
+  dock.className = `bottom-dock ${isC ? 'mode-combat' : 'mode-explore'}`;
+  const mTabs = document.getElementById('mobile-combat-tabs');
+  if (mTabs) mTabs.classList.toggle('visible', isC);
+  if (isC) setMobileCombatTab('hand');
   document.getElementById('combat-arena').classList.toggle('active', isC);
   document.getElementById('explore-hero-badge').style.display = isC ? 'none' : 'flex';
   ['dock-exp-left','dock-exp-right'].forEach(id => document.getElementById(id).style.display = isC ? 'none' : 'flex');
@@ -201,4 +242,3 @@ function updateHUD() {
     </div>
   `;
 }
-

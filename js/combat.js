@@ -1,6 +1,180 @@
 /* ============================================================================
-   9. MULTI-ENEMY COMBAT + CHA-TIERED "READ THE ROOM" INTENTS + BOSS
+   9. MULTI-ENEMY COMBAT + CHA INTENTS + FLOATING PORTAL SWIPE-TO-PLAY
    ============================================================================ */
+let previewCardIdx = null;
+let swipeState = null;
+
+function clearCombatOverlays() {
+  previewCardIdx = null;
+  hideCardPreview();
+  cleanupSwipePortal();
+  hideTouchInspector();
+  hideTT();
+}
+
+function hideCardPreview() {
+  previewCardIdx = null;
+  const bar = document.getElementById('card-preview-bar');
+  if (bar) { bar.classList.remove('active'); bar.innerHTML = ''; }
+  document.querySelectorAll('.game-card.selected-preview').forEach(el => el.classList.remove('selected-preview'));
+}
+
+function showCardPreview(idx) {
+  const c = state?.combat;
+  if (!c || !c.hand[idx]) { hideCardPreview(); return; }
+  const card = c.hand[idx];
+  const canPlay = c.ap >= card.ap && !c.resolving;
+  previewCardIdx = idx;
+  document.querySelectorAll('.game-card').forEach((el, i) => el.classList.toggle('selected-preview', i === idx));
+
+  const bar = document.getElementById('card-preview-bar');
+  if (!bar) return;
+  bar.innerHTML = `
+    <div class="cpb-info">
+      <div class="cpb-title">
+        <span>${card.name}</span>
+        <span class="pill" style="border-color:var(--gold); color:var(--gold);">⚡ ${card.ap} AP</span>
+        <span class="pill">${card.scope}</span>
+      </div>
+      <div class="cpb-desc">${card.desc}</div>
+      <div class="cpb-hint">${canPlay ? '▲ Swipe card up onto the stage (or tap Play) to cast.' : 'Not enough AP this turn.'}</div>
+    </div>
+    <div class="cpb-actions">
+      <button class="btn btn-sm btn-gold" ${canPlay ? '' : 'disabled'} onclick="playPreviewedCard()">▶ Play</button>
+      <button class="btn btn-sm" onclick="hideCardPreview()">✕</button>
+    </div>
+  `;
+  bar.classList.add('active');
+}
+
+window.playPreviewedCard = () => {
+  if (previewCardIdx === null) return;
+  const idx = previewCardIdx;
+  hideCardPreview();
+  playCard(idx);
+};
+
+function cleanupSwipePortal() {
+  const portal = document.getElementById('drag-portal');
+  if (portal) {
+    portal.classList.remove('active');
+    portal.querySelectorAll('.drag-ghost').forEach(n => n.remove());
+  }
+  const line = document.getElementById('play-threshold-line');
+  if (line) { line.classList.remove('armed'); line.textContent = '▲ SWIPE UP TO PLAY ▲'; }
+  document.querySelectorAll('.enemy-unit.drop-hover').forEach(n => n.classList.remove('drop-hover'));
+  document.querySelectorAll('.game-card.is-dragging').forEach(n => n.classList.remove('is-dragging'));
+  swipeState = null;
+}
+
+function attachCardSwipe(el, idx, canPlay) {
+  el.addEventListener('pointerdown', e => {
+    if (e.button && e.button !== 0) return;
+    if (!state?.combat || state.combat.resolving) return;
+    e.preventDefault();
+    const rect = el.getBoundingClientRect();
+    swipeState = {
+      pointerId: e.pointerId,
+      idx, canPlay, el,
+      startX: e.clientX, startY: e.clientY,
+      offsetX: e.clientX - rect.left, offsetY: e.clientY - rect.top,
+      width: rect.width, height: rect.height,
+      dragging: false, armed: false, hoverEnemyUid: null, ghost: null
+    };
+    try { el.setPointerCapture(e.pointerId); } catch {}
+  });
+
+  el.addEventListener('pointermove', e => {
+    if (!swipeState || swipeState.pointerId !== e.pointerId) return;
+    const dx = e.clientX - swipeState.startX;
+    const dy = e.clientY - swipeState.startY;
+    const dist = Math.hypot(dx, dy);
+
+    if (!swipeState.dragging && dist > 10) {
+      if (!swipeState.canPlay) return;
+      swipeState.dragging = true;
+      hideCardPreview();
+      hideTT();
+      el.classList.add('is-dragging');
+
+      const portal = document.getElementById('drag-portal');
+      const dockRect = document.getElementById('bottom-dock').getBoundingClientRect();
+      const isShortLand = window.innerHeight <= 540 && window.innerWidth > window.innerHeight;
+      const lineY = Math.max(46, dockRect.top - (isShortLand ? 16 : 28));
+      const line = document.getElementById('play-threshold-line');
+      line.style.top = lineY + 'px';
+      swipeState.thresholdY = lineY + 18;
+
+      const ghost = el.cloneNode(true);
+      ghost.classList.remove('is-dragging', 'selected-preview');
+      ghost.classList.add('drag-ghost');
+      ghost.style.width = swipeState.width + 'px';
+      ghost.style.height = swipeState.height + 'px';
+      portal.appendChild(ghost);
+      portal.classList.add('active');
+      swipeState.ghost = ghost;
+    }
+
+    if (swipeState.dragging && swipeState.ghost) {
+      const gx = e.clientX - swipeState.offsetX;
+      const gy = e.clientY - swipeState.offsetY;
+      const tilt = Math.max(-14, Math.min(14, dx * 0.08));
+      swipeState.ghost.style.left = gx + 'px';
+      swipeState.ghost.style.top = gy + 'px';
+      swipeState.ghost.style.transform = `scale(1.06) rotate(${tilt}deg)`;
+
+      const isShortLand = window.innerHeight <= 540 && window.innerWidth > window.innerHeight;
+      const minSwipeUp = isShortLand ? 30 : 48;
+      const pastLine = (swipeState.startY - e.clientY >= minSwipeUp) || (e.clientY <= swipeState.thresholdY);
+
+      let hitUid = null;
+      document.querySelectorAll('.enemy-unit.drop-hover').forEach(n => n.classList.remove('drop-hover'));
+      const card = state?.combat?.hand?.[swipeState.idx];
+      if (card && (card.scope === 'FRONT' || card.scope === 'ANY')) {
+        const under = document.elementsFromPoint(e.clientX, e.clientY);
+        const enemyEl = under.find(n => n.classList && n.classList.contains('enemy-unit') && !n.classList.contains('dead'));
+        if (enemyEl && enemyEl.dataset.uid) {
+          hitUid = enemyEl.dataset.uid;
+          enemyEl.classList.add('drop-hover');
+        }
+      }
+      swipeState.hoverEnemyUid = hitUid;
+      swipeState.armed = pastLine || !!hitUid;
+
+      swipeState.ghost.classList.toggle('armed', swipeState.armed);
+      const line = document.getElementById('play-threshold-line');
+      line.classList.toggle('armed', swipeState.armed);
+      line.textContent = hitUid ? '🎯 RELEASE TO TARGET ENEMY' : (swipeState.armed ? '★ RELEASE TO PLAY ★' : '▲ SWIPE UP TO PLAY ▲');
+    }
+  });
+
+  const finishSwipe = (e, cancelled = false) => {
+    if (!swipeState || swipeState.pointerId !== e.pointerId) return;
+    const s = swipeState;
+    try { el.releasePointerCapture(e.pointerId); } catch {}
+    cleanupSwipePortal();
+    if (cancelled) return;
+
+    if (s.dragging) {
+      if (s.armed && s.canPlay) {
+        if (s.hoverEnemyUid && state?.combat) state.combat.targetUid = s.hoverEnemyUid;
+        playCard(s.idx);
+      }
+    } else {
+      if (e.pointerType === 'touch' || isTouchDevice()) {
+        if (previewCardIdx === s.idx) hideCardPreview();
+        else { AudioEngine.sfx.click(); showCardPreview(s.idx); }
+      } else {
+        if (s.canPlay) playCard(s.idx);
+        else showCardPreview(s.idx);
+      }
+    }
+  };
+
+  el.addEventListener('pointerup', e => finishSwipe(e, false));
+  el.addEventListener('pointercancel', e => finishSwipe(e, true));
+}
+
 function startCombat(encId) {
   const enc = ENCOUNTERS[encId];
   const mult = state.strikes >= 1 ? 1.15 : 1;
@@ -18,7 +192,7 @@ function startCombat(encId) {
   if (!enemies.some(e => e.row === 'front') && enemies.length > 0) enemies[0].row = 'front';
 
   state.combat = {
-    encId, enc, enemies,
+    encId, enc, enemies, resolving: false,
     targetUid: enemies.find(e => e.row === 'front')?.uid || enemies[0].uid,
     turn: 1, ap: 3, maxAp: 3, block: 0,
     anchorCd: 0, usedAnchors: { class: false, guard: false, moss: false },
@@ -69,7 +243,8 @@ function checkFrontlineAdvance() {
 }
 
 function startPlayerTurn() {
-  const c = state.combat;
+  const c = state.combat; if (!c || c.resolving) return;
+  hideCardPreview();
   c.block = 0;
   if (c.anchorCd > 0) c.anchorCd--;
   if (c.orcSurgeTurns > 0) c.orcSurgeTurns--;
@@ -91,7 +266,7 @@ function startPlayerTurn() {
 }
 
 window.selectEnemy = (uid) => {
-  const c = state.combat; if (!c) return;
+  const c = state.combat; if (!c || c.resolving) return;
   const e = c.enemies.find(x => x.uid === uid && x.hp > 0);
   if (e) { c.targetUid = uid; AudioEngine.sfx.click(); renderCombatUI(); }
 };
@@ -133,7 +308,7 @@ function drainEnemyMn(e, amt) {
 }
 
 window.playAnchor = (type) => {
-  const c = state.combat; if (!c || c.usedAnchors[type]) return;
+  const c = state.combat; if (!c || c.resolving || c.usedAnchors[type]) return;
   const cls = CLASSES[state.hero.classId];
   const target = c.enemies.find(e => e.uid === c.targetUid && e.hp > 0);
   if (type === 'class') {
@@ -149,7 +324,7 @@ window.playAnchor = (type) => {
     const blk = 5 + Math.floor(getStat('str')/2) + (ITEMS[state.hero.equip.offHand]?.bonuses?.guardBonus || 0);
     c.block += blk; AudioEngine.sfx.equip(); spawnFloat(170, 210, `+${blk} BLK`, '#45b572'); logC(`Guard: +${blk} Block`, 'player');
   } else if (type === 'moss') { if (c.ap < 1) return; openCombatMoss(); return; }
-  hideTT(); checkFrontlineAdvance(); checkCombatEnd(); if (state.combat) renderCombatUI();
+  hideTT(); hideCardPreview(); checkFrontlineAdvance(); checkCombatEnd(); if (state.combat) renderCombatUI();
 };
 
 function openCombatMoss() {
@@ -159,10 +334,10 @@ function openCombatMoss() {
     ${avail.map(m => `<div class="opt-card" onclick="eatCombatMoss('${m.id}')"><h4 style="color:${m.color};">${m.name} (x${state.mossBag[m.id]})</h4><p style="font-size:12px; color:var(--muted);">${state.knownMosses.includes(m.id)?m.known:m.unknown}</p></div>`).join('')}
   </div>`);
 }
-window.eatCombatMoss = (id) => { closeModal(); const c = state.combat; if (!c || c.ap < 1 || c.usedAnchors.moss) return; c.ap -= 1; c.usedAnchors.moss = true; consumeMoss(id); logC(`Ate ${MOSSES[id].name}!`, 'player'); renderCombatUI(); };
+window.eatCombatMoss = (id) => { closeModal(); const c = state.combat; if (!c || c.resolving || c.ap < 1 || c.usedAnchors.moss) return; c.ap -= 1; c.usedAnchors.moss = true; consumeMoss(id); logC(`Ate ${MOSSES[id].name}!`, 'player'); renderCombatUI(); };
 
 window.useBeltItem = (kind, id) => {
-  const c = state.combat; if (!c || c.ap < 1) return;
+  const c = state.combat; if (!c || c.resolving || c.ap < 1) return;
   const target = c.enemies.find(e => e.uid === c.targetUid && e.hp > 0);
   if (kind === 'vial') {
     if ((state.vialCharges[id] || 0) <= 0) return;
@@ -175,11 +350,12 @@ window.useBeltItem = (kind, id) => {
     else if (id === 'pocket_sand') { addEnemyBuff(target, 'blind', 'Blinded', '💨', 'bad', 2); hitEnemy(target, 4, 5, 'Pocket Sand', 'projectile'); }
     else if (id === 'rusted_shiv') { addEnemyBuff(target, 'bleed', 'Bleeding', '🩸', 'bad', 2, 2); hitEnemy(target, 8, 0, 'Rusted Shiv', 'projectile'); }
   }
-  hideTT(); checkFrontlineAdvance(); checkCombatEnd(); if (state.combat) renderCombatUI();
+  hideTT(); hideCardPreview(); checkFrontlineAdvance(); checkCombatEnd(); if (state.combat) renderCombatUI();
 };
 
 function playCard(idx) {
-  const c = state.combat, card = c.hand[idx]; if (!card || c.ap < card.ap) return;
+  const c = state.combat; if (!c || c.resolving) return;
+  const card = c.hand[idx]; if (!card || c.ap < card.ap) return;
   const target = c.enemies.find(e => e.uid === c.targetUid && e.hp > 0), living = c.enemies.filter(e => e.hp > 0);
   if (card.scope === 'FRONT') {
     if (!target) return;
@@ -187,7 +363,7 @@ function playCard(idx) {
   }
   if (card.scope === 'ANY' && !target) return;
 
-  c.ap -= card.ap; c.hand.splice(idx, 1); AudioEngine.sfx.card(); hideTT();
+  c.ap -= card.ap; c.hand.splice(idx, 1); AudioEngine.sfx.card(); hideTT(); hideCardPreview();
   const mw = ITEMS[state.hero.equip.mainHand], mainVal = getStat(mw?.scaleStat || 'str'), anim = card.anim || mw?.anim || 'slash';
 
   if (card.scope === 'ALL') {
@@ -217,7 +393,8 @@ function playCard(idx) {
 }
 
 function endPlayerTurn() {
-  const c = state.combat; if (!c) return;
+  const c = state.combat; if (!c || c.resolving) return;
+  hideCardPreview();
   for (const e of c.enemies.filter(x => x.hp > 0)) {
     const bleed = e.buffs.find(b => b.id === 'bleed');
     if (bleed) { e.hp = Math.max(0, e.hp - (bleed.val || 2)); logC(`${e.name} bleeds (-${bleed.val||2}).`, 'player'); if (e.hp <= 0) continue; }
@@ -250,27 +427,40 @@ function endPlayerTurn() {
   if (state.hero.raceId === 'orc' && !c.orcSurgeUsed && state.hero.hp > 0 && state.hero.hp <= state.hero.maxHp * 0.35) {
     c.orcSurgeUsed = true; c.orcSurgeTurns = 2; healHero(0, 6); logC('ORC SURGE! +6 MN & +30% dmg (2T)', 'gold');
   }
-  if (state.hero.hp <= 0) { state.combat = null; AudioEngine.startMusic('explore'); triggerStrike(`Defeated in ${c.enc.title}!`); return; }
+  if (state.hero.hp <= 0) {
+    c.resolving = true;
+    const title = c.enc.title;
+    state.combat = null;
+    clearCombatOverlays();
+    setDockMode('explore');
+    AudioEngine.startMusic('explore');
+    triggerStrike(`Defeated in ${title}!`);
+    return;
+  }
   checkFrontlineAdvance(); checkCombatEnd();
   if (state.combat) { c.turn++; startPlayerTurn(); }
 }
 
 function checkCombatEnd() {
-  const c = state.combat; if (!c || c.enemies.some(e => e.hp > 0)) return;
-  const enc = c.enc; state.combat = null; AudioEngine.startMusic('explore'); AudioEngine.sfx.victory();
+  const c = state.combat; if (!c || c.resolving || c.enemies.some(e => e.hp > 0)) return;
+  c.resolving = true;
+  const enc = c.enc;
+  state.combat = null;
+  clearCombatOverlays();
+  setDockMode('explore');
+  AudioEngine.startMusic('explore'); AudioEngine.sfx.victory();
   if (state.hallucinate > 0) { state.hallucinate--; if (Math.random()*100 < 35 + getStat('luck')*8) awardNextLead(); }
 
   if (enc.isBoss) {
     unlockAch('ch1_clear'); if (state.difficulty !== 'standard') unlockAch('ironman_clear');
     const q = state.quests.find(x => x.id === 'main'); if (q) q.done = true;
-    gainXP(enc.xp);
     setEventUI('Chapter I Cleared: Auditor Liquidated!', 'Victory',
       `The Drainage Auditor shatters into stamped receipts and brass dust. Beneath the basalt arch, a deeper staircase hums toward Chapter II!`,
       [{ text: 'Keep Exploring Chapter I', fn: () => presentPathways('The pipes are quieter now.') }, { text: 'Return to Title', fn: () => { saveCampaign(true); switchScreen('title'); } }]);
+    gainXP(enc.xp);
     return;
   }
 
-  gainXP(enc.xp);
   const cls = state.hero.classId;
   if (cls === 'true_priest') {
     const mn = 10 * state.hero.level, xpB = 15 * state.hero.level;
@@ -289,6 +479,7 @@ function checkCombatEnd() {
     setEventUI(`Victory: ${enc.title}`, 'Looted', `Gained ${enc.xp} XP & ${enc.scraps} Scraps.${drop}`,
       [{ text: 'Continue Exploring', fn: () => presentPathways('You scan the corridors ahead.') }]);
   }
+  gainXP(enc.xp);
 }
 
 function logC(msg, cls = '') { if (!state.combat) return; state.combat.log.unshift({ msg, cls }); if (state.combat.log.length > 25) state.combat.log.pop(); }
@@ -320,7 +511,6 @@ function renderCombatUI() {
       const dead = e.hp <= 0, isT = c.targetUid === e.uid && !dead;
       const mv = getEnemyNextMove(e, c.turn);
       const seen = state.enemyEncounters[e.tKey] || 1;
-      // CHA-tiered "Read the Room" Intent
       let intTxt = '?', intCls = 'cryptic', intBody = 'Increase CHA (3+) or fight this enemy 3+ times to read its intent.';
       if (cha >= 5 || seen >= 3) {
         intTxt = mv.type === 'guard' ? `🛡 ${mv.name}` : `⚔ ${mv.name} • ${mv.dmg}`;
@@ -330,7 +520,7 @@ function renderCombatUI() {
         intTxt = typeIcons[mv.type] || '⚔ Attack';
         intCls = mv.type; intBody = `CHA 3+ Read: ${intTxt}. Reach CHA 5+ (or 3+ encounters) for exact move & damage.`;
       }
-      return `<div class="enemy-unit ${isT ? 'targeted' : ''} ${dead ? 'dead' : ''}" onclick="selectEnemy('${e.uid}')">
+      return `<div class="enemy-unit ${isT ? 'targeted' : ''} ${dead ? 'dead' : ''}" data-uid="${e.uid}" onclick="selectEnemy('${e.uid}')">
         ${isT ? '<span class="target-reticle">🎯 TARGET</span>' : ''}
         <div class="enemy-top-row">
           <span class="enemy-name">${e.name}</span>
@@ -383,9 +573,8 @@ function renderCombatUI() {
     el.className = `game-card ${canPlay ? '' : 'disabled'}`;
     el.dataset.ttTitle = card.name; el.dataset.ttSub = `${card.ap} AP • ${card.scope}`; el.dataset.ttBody = card.desc;
     el.innerHTML = `<div class="card-bar bar-${card.bar}"><span>⚡ ${card.ap} AP</span><span>${card.scope}</span></div><div class="card-name">${card.name}</div><div class="card-icon">${svgIcon(card.icon)}</div><div class="card-pills">${(card.pills||[]).map(p=>`<span class="pill">${p}</span>`).join('')}</div>`;
-    if (canPlay) el.onclick = () => playCard(idx);
+    attachCardSwipe(el, idx, canPlay);
     handEl.appendChild(el);
   });
   document.getElementById('ui-combat-feed').innerHTML = c.log.map(l => `<div class="feed-item ${l.cls}">${l.msg}</div>`).join('');
 }
-

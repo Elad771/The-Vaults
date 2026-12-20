@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Oh No! The Fat Monarch Threw You to The Vaults! — Pass 2</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Oh No! The Fat Monarch Threw You to The Vaults! — M1 Mobile & Swipe</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -14,47 +14,50 @@
 <!-- ==================== TITLE SCREEN ==================== -->
 <div id="screen-title" class="screen active">
   <div class="panel title-box">
-    <svg class="title-gate" viewBox="0 0 500 132" xmlns="http://www.w3.org/2000/svg">
-      <rect width="500" height="132" fill="#090e15"/>
-      <path d="M38 132 L38 56 Q108 10 178 56 L178 132 Z" fill="#131c28" stroke="#2c3e54" stroke-width="4"/>
-      <path d="M192 132 L192 34 Q250 -4 308 34 L308 132 Z" fill="#0d141f" stroke="#455d7a" stroke-width="4.5"/>
-      <path d="M322 132 L322 56 Q392 10 462 56 L462 132 Z" fill="#131c28" stroke="#2c3e54" stroke-width="4"/>
-      <line x1="222" y1="22" x2="222" y2="132" stroke="#243345" stroke-width="4"/>
-      <line x1="250" y1="14" x2="250" y2="132" stroke="#243345" stroke-width="4"/>
-      <line x1="278" y1="22" x2="278" y2="132" stroke="#243345" stroke-width="4"/>
-      <!-- Trapdoor Chute Glow -->
-      <ellipse cx="250" cy="126" rx="46" ry="9" fill="#38bdf8" opacity="0.22"/>
-      <path d="M54 128 Q80 104 106 118 Q122 106 138 128 Z" fill="#38bdf8" opacity="0.85"/>
-      <path d="M362 128 Q388 104 414 118 Q430 106 446 128 Z" fill="#38bdf8" opacity="0.85"/>
-      <polygon points="230,66 237,46 245,57 250,41 255,57 263,46 270,66" fill="#e0a84b" stroke="#090e15" stroke-width="2"/>
-      <text x="250" y="106" text-anchor="middle" fill="#94a3b8" font-family="Cinzel,serif" font-size="11.5" font-weight="700">THE VAULTS • CHAPTER I</text>
-    </svg>
-
-    <h1 class="title-h1">Oh No! The Fat Monarch Threw You to The Vaults!</h1>
-
-    <div class="diff-row" id="diff-selector">
-      <div class="diff-pill selected" data-diff="standard"
-        data-tt-title="Standard (3 Strikes)"
-        data-tt-body="0 HP or 0 Satiety drags you back to Sanctuary with Vault penalties. Strike 3 resets Chapter I (keeping level & stashed gear).">
-        ⚖ Standard (3 Strikes)
-      </div>
-      <div class="diff-pill" data-diff="hardcore"
-        data-tt-title="Hardcore (2 Strikes)"
-        data-tt-body="Ironman rules: One brutal warning. A second collapse permanently deletes your campaign save.">
-        🔥 Hardcore (2 Strikes)
-      </div>
-      <div class="diff-pill" data-diff="ironman"
-        data-tt-title="No Appeals (1 Strike)"
-        data-tt-body="True Ironman: One fatal mistake or starvation ends the run permanently.">
-        ☠ No Appeals (1 Strike)
-      </div>
+    <div class="title-visual">
+      <svg class="title-gate" viewBox="0 0 500 132" xmlns="http://www.w3.org/2000/svg">
+        <rect width="500" height="132" fill="#090e15"/>
+        <path d="M38 132 L38 56 Q108 10 178 56 L178 132 Z" fill="#131c28" stroke="#2c3e54" stroke-width="4"/>
+        <path d="M192 132 L192 34 Q250 -4 308 34 L308 132 Z" fill="#0d141f" stroke="#455d7a" stroke-width="4.5"/>
+        <path d="M322 132 L322 56 Q392 10 462 56 L462 132 Z" fill="#131c28" stroke="#2c3e54" stroke-width="4"/>
+        <line x1="222" y1="22" x2="222" y2="132" stroke="#243345" stroke-width="4"/>
+        <line x1="250" y1="14" x2="250" y2="132" stroke="#243345" stroke-width="4"/>
+        <line x1="278" y1="22" x2="278" y2="132" stroke="#243345" stroke-width="4"/>
+        <ellipse cx="250" cy="126" rx="46" ry="9" fill="#38bdf8" opacity="0.22"/>
+        <path d="M54 128 Q80 104 106 118 Q122 106 138 128 Z" fill="#38bdf8" opacity="0.85"/>
+        <path d="M362 128 Q388 104 414 118 Q430 106 446 128 Z" fill="#38bdf8" opacity="0.85"/>
+        <polygon points="230,66 237,46 245,57 250,41 255,57 263,46 270,66" fill="#e0a84b" stroke="#090e15" stroke-width="2"/>
+        <text x="250" y="106" text-anchor="middle" fill="#94a3b8" font-family="Cinzel,serif" font-size="11.5" font-weight="700">THE VAULTS • CHAPTER I</text>
+      </svg>
     </div>
 
-    <div style="display:flex; flex-wrap:wrap; gap:10px; justify-content:center;">
-      <button class="btn btn-moss" id="btn-new-game" style="font-size:14.5px; padding:8px 20px;">⚔ New Campaign</button>
-      <button class="btn btn-gold" id="btn-continue" style="font-size:14.5px; padding:8px 20px; display:none;">▶ Continue</button>
-      <button class="btn" id="btn-title-import">💾 Save JSON</button>
-      <button class="btn" id="btn-title-ach">🏆 Achievements</button>
+    <div class="title-controls">
+      <h1 class="title-h1">Oh No! The Fat Monarch Threw You to The Vaults!</h1>
+
+      <div class="diff-row" id="diff-selector">
+        <div class="diff-pill selected" data-diff="standard"
+          data-tt-title="Standard (3 Strikes)"
+          data-tt-body="0 HP or 0 Satiety drags you back to Sanctuary with Vault penalties. Strike 3 resets Chapter I (keeping level & stashed gear).">
+          ⚖ Standard (3 Strikes)
+        </div>
+        <div class="diff-pill" data-diff="hardcore"
+          data-tt-title="Hardcore (2 Strikes)"
+          data-tt-body="Ironman rules: One brutal warning. A second collapse permanently deletes your campaign save.">
+          🔥 Hardcore (2 Strikes)
+        </div>
+        <div class="diff-pill" data-diff="ironman"
+          data-tt-title="No Appeals (1 Strike)"
+          data-tt-body="True Ironman: One fatal mistake or starvation ends the run permanently.">
+          ☠ No Appeals (1 Strike)
+        </div>
+      </div>
+
+      <div class="title-btn-row">
+        <button class="btn btn-moss" id="btn-new-game" style="font-size:14.5px; padding:8px 20px;">⚔ New Campaign</button>
+        <button class="btn btn-gold" id="btn-continue" style="font-size:14.5px; padding:8px 20px; display:none;">▶ Continue</button>
+        <button class="btn" id="btn-title-import">💾 Save JSON</button>
+        <button class="btn" id="btn-title-ach">🏆 Achievements</button>
+      </div>
     </div>
   </div>
 </div>
@@ -68,12 +71,12 @@
 <div id="screen-game" class="screen">
   <!-- TOP HUD -->
   <div class="panel top-hud">
-    <div class="hud-group">
-      <span class="display" style="color:var(--gold); font-weight:700; font-size:12.5px;">Ch. I: Moss-Choked Pipes</span>
+    <div class="hud-group hud-title-group">
+      <span class="display hud-chapter-lbl" style="color:var(--gold); font-weight:700; font-size:12.5px;">Ch. I: Moss-Choked Pipes</span>
       <span class="hud-chip" id="hud-leads" style="color:var(--violet);" data-tt-title="Chapter I Leads" data-tt-body="Gather 5 Leads to unlock The Drainage Auditor's chamber.">🔍 0/5</span>
     </div>
 
-    <div class="hud-group">
+    <div class="hud-group hud-vitals-group">
       <div class="mini-bar-wrap" data-tt-title="Health (HP)" data-tt-body="0 HP triggers a Bureaucratic Strike.">
         <span style="color:var(--crimson);">♥</span>
         <div class="mini-bar"><div id="hud-hp-fill" style="background:var(--crimson); width:100%;"></div></div>
@@ -95,9 +98,9 @@
       <span class="hud-chip" id="hud-level" data-tt-title="Detainee Level" data-tt-body="Gain XP from events and combat to allocate +2 Stat Points.">Lv 1</span>
     </div>
 
-    <div class="hud-group">
-      <button class="btn btn-sm btn-gold" id="btn-open-gear">🎒 Gear & Party</button>
-      <button class="btn btn-sm" id="btn-open-journal">📖 Journal</button>
+    <div class="hud-group hud-actions-group">
+      <button class="btn btn-sm btn-gold" id="btn-open-gear">🎒 <span class="btn-lbl">Gear & Party</span></button>
+      <button class="btn btn-sm" id="btn-open-journal">📖 <span class="btn-lbl">Journal</span></button>
       <button class="btn btn-sm" id="btn-music-toggle" title="Toggle Music">🎵</button>
       <button class="btn btn-sm" id="btn-sfx-toggle" title="Toggle SFX">🔊</button>
       <input type="range" class="vol-slider" id="vol-slider" min="0" max="1" step="0.05" value="0.55" title="Master Volume">
@@ -127,10 +130,21 @@
         <div class="enemy-col" id="col-backline"></div>
       </div>
     </div>
+
+    <!-- Non-blocking Card Preview Strip (sits at bottom of stage, ABOVE the hand & actions) -->
+    <div id="card-preview-bar" class="card-preview-bar"></div>
+  </div>
+
+  <!-- MOBILE PORTRAIT COMBAT TAB BAR (hidden on desktop/landscape) -->
+  <div class="mobile-combat-tabs" id="mobile-combat-tabs">
+    <button class="m-tab-btn active" data-ctab="hand">🃏 Hand</button>
+    <button class="m-tab-btn" data-ctab="anchors">★ Anchors</button>
+    <button class="m-tab-btn" data-ctab="belt">🧪 Belt</button>
+    <button class="m-tab-btn" data-ctab="feed">📜 Log</button>
   </div>
 
   <!-- BOTTOM DOCK -->
-  <div class="bottom-dock mode-explore" id="bottom-dock">
+  <div class="bottom-dock mode-explore" id="bottom-dock" data-mobile-tab="hand">
     <!-- EXPLORATION LEFT -->
     <div class="panel dock-panel" id="dock-exp-left">
       <div class="dock-head">
@@ -187,6 +201,14 @@
     <div class="modal-body" id="modal-body"></div>
   </div>
 </div>
+
+<!-- TOP-LEVEL FLOATING SWIPE PORTAL & THRESHOLD LINE (NEVER CLIPS BEHIND DOCK) -->
+<div id="drag-portal">
+  <div id="play-threshold-line">▲ SWIPE UP TO PLAY ▲</div>
+</div>
+
+<!-- TOUCH INSPECTOR BAR (NON-BLOCKING TOP BAR FOR PHONE TAPS) -->
+<div id="touch-inspector"></div>
 
 <div id="tooltip"></div>
 <div id="toast"></div>
