@@ -122,7 +122,15 @@ const AudioEngine = (() => {
       noise(0.06, 0.03, 0.04);
       noise(0.06, 0.03, 0.30);
     },
-    coin: () => { tone(84, 0.07, 'sine', 0.07, 88); tone(91, 0.12, 'triangle', 0.07, null, 0.06); }
+    coin: () => { tone(84, 0.07, 'sine', 0.07, 88); tone(91, 0.12, 'triangle', 0.07, null, 0.06); },
+    shatter: () => {
+      noise(0.14, 0.11);
+      tone(86, 0.09, 'triangle', 0.09, 64, 0);
+      tone(79, 0.14, 'sawtooth', 0.07, 48, 0.04);
+      tone(92, 0.08, 'sine', 0.06, 74, 0.06);
+    },
+    dodge: () => { noise(0.08, 0.05); tone(70, 0.1, 'sine', 0.05, 84); },
+    block: () => { tone(56, 0.07, 'triangle', 0.09, 48); tone(74, 0.09, 'square', 0.04, 68, 0.02); }
   };
 
   return {

@@ -253,10 +253,17 @@ function itemSlotLabel(it) {
 
 function itemTT(id) {
   const it = ITEMS[id]; if (!it) return '';
-  const req = it.req ? Object.entries(it.req).map(([k, v]) => `${k.toUpperCase()} ${v}`).join(', ') : 'None';
+  const reqStr = it.req ? ` • Req: ${Object.entries(it.req).map(([k, v]) => `${k.toUpperCase()} ${v}`).join(', ')}` : '';
   const statStr = formatBonusesShort(it.bonuses);
-  const cardStr = it.cards?.length ? ` | Cards (${it.cards.length}): ${it.cards.map(c => c.name).join(', ')}` : '';
-  return `data-tt-title="${it.name}${it.twoHanded ? ' (2H)' : (it.light ? ' (Light)' : '')}" data-tt-sub="${it.rarity.toUpperCase()} • ${itemSlotLabel(it)} • Req: ${req}" data-tt-body="${statStr ? statStr + ' — ' : ''}${it.desc}${cardStr}"`;
+  const cardStr = it.cards?.length ? `Cards (${it.cards.length}): ${it.cards.map(c => c.name).join(', ')}` : '';
+  const isFunctionalDesc = !!(it.synergy || it.slot === 'belt' || it.slot === 'consumable' || it.slot === 'compGear');
+  const bodyParts = [];
+  if (statStr) bodyParts.push(statStr);
+  if (isFunctionalDesc && it.desc) bodyParts.push(it.synergy ? `★ ${it.desc}` : it.desc);
+  if (cardStr) bodyParts.push(cardStr);
+  const body = bodyParts.join(' • ') || it.desc || '';
+  const flv = (!isFunctionalDesc && it.desc) ? it.desc : '';
+  return `data-tt-title="${it.name}${it.twoHanded ? ' (2H)' : (it.light ? ' (Light)' : '')}" data-tt-sub="${it.rarity.toUpperCase()} • ${itemSlotLabel(it)}${reqStr}" data-tt-body="${body}"${flv ? ` data-tt-flv="${flv}"` : ''}`;
 }
 
 function renderCardPips(it) {
@@ -264,9 +271,8 @@ function renderCardPips(it) {
   if (it.cards?.length) {
     return `<div class="tile-pips">${it.cards.map(c => `<span class="pip-dot pip-${c.bar}" title="${c.name}"></span>`).join('')}</div>`;
   }
-  if ((isRingItem(it) || it.slot === 'amulet') && it.bonuses) {
-    const first = Object.entries(it.bonuses)[0];
-    if (first) return `<span class="tile-stat-badge">+${first[1]} ${first[0].toUpperCase()}</span>`;
+  if (it.synergy) {
+    return `<span class="tile-passive-star" title="Unique Passive Ability">★</span>`;
   }
   return '';
 }
@@ -506,8 +512,7 @@ function renderBelowPouchPreview(selCtx) {
   } else if (isRingItem(it) || it.slot === 'amulet') {
     bodyHtml = `
       <div class="jewelry-detail-box">
-        ${bonusesTxt ? `<div style="color:var(--gold); font-weight:700; font-size:12.5px;">${bonusesTxt}</div>` : ''}
-        ${it.synergy ? `<div class="jewelry-ability-callout">★ ABILITY: ${it.desc}</div>` : `<div style="font-size:12px; color:var(--text);">${it.desc}</div>`}
+        ${it.synergy ? `<div class="jewelry-ability-callout">★ PASSIVE: ${it.desc}</div>` : `<div style="font-size:12px; color:var(--muted); font-style:italic;">${it.desc}</div>`}
       </div>
     `;
   } else {
@@ -526,7 +531,7 @@ function renderBelowPouchPreview(selCtx) {
               ${it.light ? '<span class="pill" style="border-color:var(--emerald); color:#bff2d2;">LIGHT</span>' : ''}
             </div>
             <div style="font-size:11px; color:var(--moss); display:flex; align-items:center; gap:4px; flex-wrap:wrap;">
-              ${slotBadgeIcon(selectedGear.src === 'slot' ? selectedGear.slot : it.slot, 12)} <span>${itemSlotLabel(it)}</span> • <span>${it.rarity.toUpperCase()}</span> • <span>Req: ${req}</span>${bonusesTxt ? ` • <strong style="color:var(--gold);">${bonusesTxt}</strong>` : ''}
+              ${slotBadgeIcon(selectedGear.src === 'slot' ? selectedGear.slot : it.slot, 12)} <span>${itemSlotLabel(it)}</span> • <span>${it.rarity.toUpperCase()}</span>${it.req ? ` • <span>Req: ${req}</span>` : ''}${bonusesTxt ? ` • <strong style="color:var(--gold);">${bonusesTxt}</strong>` : ''}
             </div>
           </div>
         </div>
@@ -707,6 +712,7 @@ window.swapEquippedSlots = (slotA, slotB) => {
   }
   AudioEngine.sfx.equip();
   updateHUD();
+  if (state.combat) renderCombatUI();
   openGearDrawer();
 };
 
@@ -760,6 +766,7 @@ window.tryEquip = (idx, forced = null) => {
   selectedGear = null;
   AudioEngine.sfx.equip();
   updateHUD();
+  if (state.combat) renderCombatUI();
   openGearDrawer();
 };
 
@@ -770,6 +777,7 @@ window.unequipSlot = (sl) => {
   selectedGear = null;
   AudioEngine.sfx.click();
   updateHUD();
+  if (state.combat) renderCombatUI();
   openGearDrawer();
 };
 window.unequipCompGear = () => {
@@ -780,6 +788,7 @@ window.unequipCompGear = () => {
   selectedGear = null;
   AudioEngine.sfx.click();
   updateHUD();
+  if (state.combat) renderCombatUI();
   openGearDrawer();
 };
 window.swapComp = (id) => { state.activeCompanion = id; AudioEngine.sfx.equip(); updateHUD(); openGearDrawer(); };

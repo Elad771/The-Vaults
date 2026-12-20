@@ -926,3 +926,72 @@
     background: rgba(61, 36, 97, 0.45); border: 1px solid var(--violet);
     border-radius: 5px; padding: 6px 8px; color: #f0e4ff; font-size: 12px; font-weight: 600;
   }
+
+  /* ==================== MILESTONE 4: COMBAT VFX, UNIT ANIMATIONS & LIVE BANNER ==================== */
+  .tile-passive-star {
+    position: absolute; top: 2px; right: 3px; font-size: 10px; line-height: 1;
+    color: var(--violet); text-shadow: 0 0 6px rgba(167,116,232,0.75); pointer-events: none;
+  }
+
+  .combat-banner {
+    position: absolute; top: 8px; left: 50%; transform: translateX(-50%) translateY(-8px);
+    z-index: 35; pointer-events: none; opacity: 0;
+    background: rgba(14, 20, 29, 0.94); border: 1.5px solid var(--border-hi);
+    border-radius: 999px; padding: 4px 14px; max-width: calc(100% - 24px);
+    font-size: 12px; font-weight: 700; color: var(--text);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.65);
+    transition: opacity 0.16s ease, transform 0.16s ease;
+  }
+  .combat-banner.active { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .combat-banner.player { border-color: var(--moss); color: #dff6ff; }
+  .combat-banner.enemy { border-color: var(--crimson); color: #ffd4d4; }
+  .combat-banner.gold { border-color: var(--gold); color: #fef08a; }
+  .combat-banner.sys { border-color: var(--violet); color: #ebd9ff; }
+
+  .enemy-unit.acting-enemy {
+    border-color: var(--crimson) !important;
+    box-shadow: 0 0 0 2.5px rgba(220,76,76,0.55), 0 0 22px rgba(220,76,76,0.4) !important;
+  }
+
+  @keyframes lungeRight {
+    0% { transform: translateX(0); }
+    35% { transform: translateX(22px) scale(1.06); }
+    100% { transform: translateX(0); }
+  }
+  @keyframes lungeLeft {
+    0% { transform: translateX(0); }
+    35% { transform: translateX(-18px) scale(1.04); }
+    100% { transform: translateX(0); }
+  }
+  @keyframes hitShake {
+    0% { transform: translateX(0); filter: brightness(1.7) drop-shadow(0 0 8px #dc4c4c); }
+    25% { transform: translateX(-7px); }
+    50% { transform: translateX(7px); }
+    75% { transform: translateX(-4px); }
+    100% { transform: translateX(0); filter: none; }
+  }
+  @keyframes shatterShake {
+    0% { transform: scale(1.05); filter: brightness(1.8) drop-shadow(0 0 12px #c084fc); }
+    25% { transform: translate(-6px, -3px); }
+    50% { transform: translate(6px, 3px); }
+    75% { transform: translate(-4px, 2px); }
+    100% { transform: none; filter: none; }
+  }
+  @keyframes dodgeHop {
+    0% { transform: translate(0, 0); opacity: 1; }
+    40% { transform: translate(-14px, -10px); opacity: 0.55; }
+    100% { transform: translate(0, 0); opacity: 1; }
+  }
+  @keyframes guardPulse {
+    0% { filter: drop-shadow(0 0 0 rgba(56,189,248,0)); }
+    45% { filter: drop-shadow(0 0 14px rgba(56,189,248,0.85)) brightness(1.25); }
+    100% { filter: none; }
+  }
+
+  .anim-lunge-right { animation: lungeRight 0.28s cubic-bezier(0.22, 1, 0.36, 1); }
+  .anim-lunge-left { animation: lungeLeft 0.3s cubic-bezier(0.22, 1, 0.36, 1); }
+  .anim-hit-shake { animation: hitShake 0.32s ease; }
+  .anim-shatter-shake { animation: shatterShake 0.38s ease; }
+  .anim-dodge-hop { animation: dodgeHop 0.32s ease; }
+  .anim-guard-pulse { animation: guardPulse 0.38s ease; }

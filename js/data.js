@@ -90,11 +90,11 @@ const CLASSES = {
     id: 'bard', name: 'Bard',
     perks: ['+2 CHA, -1 STR • Frog-Acoustic Mastery', 'Signature: Sound of Frogs', 'Passive: Face Reader (+2 CHA Intent Read, +10% Discount)'],
     abilityList: [
-      { name: '🐸 Sound of Frogs', desc: 'Unleash an echoing croak draining 4+CHA/2 MN from ALL foes and Rattling them (-20% dmg, 2T).' },
+      { name: '🐸 Sound of Frogs', desc: 'Drains 4+CHA/2 MN from ALL foes (excess below 0 shatters directly into HP!) & Rattles (-20% dmg, 2T).' },
       { name: '🎭 Face Reader', desc: '+2 effective CHA when reading Enemy Intents in combat & +10% merchant discount.' }
     ],
     mods: { cha: 2, str: -1 }, hpPerLvl: 7, mnPerLvl: 8,
-    anchor: { id: 'sound_of_frogs', name: 'Sound of Frogs', ap: 1, mn: 7, cd: 2, desc: 'Hits ALL foes: drains 4+floor(CHA/2) Manergy & inflicts RATTLED (-20% dmg, 2T)!' },
+    anchor: { id: 'sound_of_frogs', name: 'Sound of Frogs', ap: 1, mn: 7, cd: 2, desc: 'ALL foes: drains 4+floor(CHA/2) MN (excess below 0 deals direct Shatter dmg!) & Rattles (-20% dmg, 2T).' },
     starterWeapon: 'cracked_lute', starterOffhand: 'pipe_kazoo',
     trialLine: `"The entire tavern was humming 'His Belt Went Pop' by Tuesday! Three verses AND a chorus?! Guards, drop this theatrical menace into the echoiest pipe!"`,
     monologue: `You sit up, pluck a damp string on your cracked lute, and listen to the cavern carry the chord for six full seconds. Terrible accommodations, magnificent acoustics. If these pipes have guards, they're about to become an audience.`
@@ -179,7 +179,7 @@ const ITEMS = {
       { id: 'back_nick', name: 'Quick Nick', ap: 1, scope: 'FRONT', bar: 'melee', icon: 'knife', anim: 'slash', dmg: 5, scale: 'dex', bleed: 2, pills: ['⚔ 5+DEX', '🩸 Bleed'], desc: 'Deal 5+DEX dmg & inflict Bleed (2T).' },
       { id: 'sidestep_cut', name: 'Sidestep Cut', ap: 1, scope: 'FRONT', bar: 'melee', icon: 'knife', anim: 'slash', dmg: 4, scale: 'dex', dodgeBuff: 10, pills: ['⚔ 4+DEX', '💨 +10% Ddg'], desc: 'Deal 4+DEX dmg & +10% Dodge (1T).' }
     ],
-    desc: 'Light blade (Main or Off-Hand). Still smells faintly of gooseberry.'
+    desc: 'Still smells faintly of gooseberry.'
   },
   stolen_fork: {
     id: 'stolen_fork', name: 'Bent Silver Fork', slot: 'offHand', light: true, icon: 'knife', rarity: 'common', price: 14,
@@ -188,7 +188,7 @@ const ITEMS = {
       { id: 'fork_feint', name: 'Silver Feint', ap: 1, scope: 'ANY', bar: 'ranged', icon: 'knife', anim: 'projectile', dmg: 3, scale: 'dex', drain: 3, pills: ['⚔ 3+DEX', '💧 -3'], desc: 'Deal 3+DEX dmg & drain 3 Manergy.' },
       { id: 'pocket_flick', name: 'Pocket Flick', ap: 1, scope: 'SELF', bar: 'defense', icon: 'boots', block: 3, draw: 1, nextDmg: 2, pills: ['🛡 +3 Blk', '🃏 +1', '⚔ +2'], desc: 'Gain 3 Block, +2 next dmg & draw 1 card.' }
     ],
-    desc: 'Light blade (Main or Off-Hand). Monogrammed with the royal crest.'
+    desc: 'Monogrammed with the royal crest.'
   },
   pipe_kazoo: {
     id: 'pipe_kazoo', name: 'Brass Pipe-Kazoo', slot: 'offHand', light: true, icon: 'frog', rarity: 'common', price: 15,
@@ -197,7 +197,7 @@ const ITEMS = {
       { id: 'offkey_honk', name: 'Off-Key Honk', ap: 1, scope: 'ANY', bar: 'aoe', icon: 'frog', anim: 'shockwave', dmg: 3, scale: 'cha', rattle: 2, pills: ['⚔ 3+CHA', '🐸 Rattle'], desc: 'Deal 3+CHA dmg & Rattle target (-20% dmg, 2T).' },
       { id: 'cheeky_hum', name: 'Cheeky Hum', ap: 1, scope: 'SELF', bar: 'defense', icon: 'mana', gainMn: 5, draw: 1, pills: ['💧 +5 MN', '🃏 +1'], desc: 'Restore +5 Manergy & draw 1 card.' }
     ],
-    desc: 'Light instrument (Main or Off-Hand). Unbearably loud in sewers.'
+    desc: 'Unbearably loud in sewers.'
   },
   pastry_knife: {
     id: 'pastry_knife', name: 'Serrated Pastry Knife', slot: 'mainHand', light: true, icon: 'knife', rarity: 'uncommon', price: 32,
@@ -206,7 +206,7 @@ const ITEMS = {
       { id: 'crust_cutter', name: 'Crust-Cutter', ap: 1, scope: 'FRONT', bar: 'melee', icon: 'knife', anim: 'slash', dmg: 6, scale: 'dex', bleed: 2, pills: ['⚔ 6+DEX', '🩸 Bleed'], desc: 'Deal 6+DEX dmg & inflict Bleed (2T).' },
       { id: 'quick_slice', name: 'Quick Slice', ap: 1, scope: 'FRONT', bar: 'melee', icon: 'knife', anim: 'slash', dmg: 4, scale: 'dex', draw: 1, pills: ['⚔ 4+DEX', '🃏 +1'], desc: 'Deal 4+DEX dmg & draw 1 card.' }
     ],
-    desc: 'Light blade (Main or Off-Hand). Cuts strudel crust and Vault guards equally well.'
+    desc: 'Cuts strudel crust and Vault guards equally well.'
   },
   parrying_cleaver: {
     id: 'parrying_cleaver', name: 'Parrying Butter-Cleaver', slot: 'offHand', light: true, icon: 'knife', rarity: 'uncommon', price: 28,
@@ -215,7 +215,7 @@ const ITEMS = {
       { id: 'offhand_riposte', name: 'Off-Hand Riposte', ap: 1, scope: 'FRONT', bar: 'melee', icon: 'knife', anim: 'slash', dmg: 5, scale: 'dex', block: 4, pills: ['⚔ 5+DEX', '🛡 +4'], desc: 'Deal 5+DEX dmg & gain 4 Block.' },
       { id: 'feint_slash', name: 'Feint Slash', ap: 1, scope: 'ANY', bar: 'ranged', icon: 'knife', anim: 'projectile', dmg: 4, scale: 'dex', draw: 1, pills: ['⚔ 4+DEX', '🃏 +1'], desc: 'Deal 4+DEX dmg & draw 1 card.' }
     ],
-    desc: 'Light blade (Main or Off-Hand). Balanced for quick counter-cuts.'
+    desc: 'Balanced for quick counter-cuts.'
   },
 
   // === TWO-HANDED WEAPONS (3 STRONGER CARDS — OCCUPIES MAIN + OFF-HAND) ===
