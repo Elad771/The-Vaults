@@ -32,6 +32,14 @@ function migrateState(s) {
     s.hero.equip.offHand = null;
   }
   if (Array.isArray(s.inventory)) s.inventory = s.inventory.filter(id => !!ITEMS[id]);
+  if (s.companions) {
+    ['ted', 'gregory'].forEach(cid => {
+      if (s.companions[cid] && typeof s.companions[cid].arcStage !== 'number') {
+        s.companions[cid].arcStage = s.companions[cid].romanced ? 3 : (s.companions[cid].bonded ? 2 : (s.companions[cid].bond > 0 ? 1 : 0));
+      }
+    });
+  }
+  if (typeof s.stashedScraps !== 'number') s.stashedScraps = 0;
   return s;
 }
 function showToast(msg) {
@@ -126,9 +134,10 @@ function canFitInSlot(itemId, tgtSlot) {
   if (it.light) return tgtSlot === 'mainHand' || tgtSlot === 'offHand';
   return it.slot === tgtSlot;
 }
-function getMerchantDiscount() {
+function getMerchantDiscount(isBlackMarket = false) {
   const bardBonus = state?.hero?.classId === 'bard' ? 10 : 0;
-  return Math.min(40, getStat('cha') * 2 + bardBonus);
+  const haggleBonus = (isBlackMarket && state?.flags?.fence_haggled) ? 8 : 0;
+  return Math.min(45, getStat('cha') * 2 + bardBonus + haggleBonus);
 }
 function getRoomIntel(ev) {
   const secrecy = ev.secrecy || 3;
@@ -393,6 +402,7 @@ function setMobileCombatTab(tab) {
 function setDockMode(mode) {
   const isC = mode === 'combat';
   if (typeof clearCombatOverlays === 'function') clearCombatOverlays();
+  if (isC && typeof DialogueEngine !== 'undefined') DialogueEngine.clear();
   if (isC && typeof SceneEngine !== 'undefined') SceneEngine.clear();
   const dock = document.getElementById('bottom-dock');
   dock.className = `bottom-dock ${isC ? 'mode-combat' : 'mode-explore'}`;

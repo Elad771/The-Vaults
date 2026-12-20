@@ -611,17 +611,17 @@ function renderVisualIntersection(picked) {
     </g>`;
   }).join('');
 
-  layer.innerHTML = `<svg viewBox="0 0 960 360" preserveAspectRatio="xMidYMid slice" width="100%" height="100%">
-    <rect width="960" height="360" fill="#0d131c"/>
+  layer.innerHTML = `<svg viewBox="0 0 960 360" preserveAspectRatio="xMidYMid meet" width="100%" height="100%" style="overflow:visible;">
+    <rect x="-1200" y="-400" width="3360" height="1160" fill="#0d131c"/>
     <g stroke="#182230" stroke-width="1.5" opacity="0.8">
-      <line x1="0" y1="68" x2="960" y2="68"/><line x1="0" y1="108" x2="960" y2="108"/>
-      <line x1="0" y1="158" x2="960" y2="158"/><line x1="0" y1="218" x2="960" y2="218"/>
+      <line x1="-1200" y1="68" x2="2160" y2="68"/><line x1="-1200" y1="108" x2="2160" y2="108"/>
+      <line x1="-1200" y1="158" x2="2160" y2="158"/><line x1="-1200" y1="218" x2="2160" y2="218"/>
     </g>
-    <rect x="0" y="34" width="960" height="14" fill="#1a2636" stroke="#0b1017" stroke-width="2"/>
+    <rect x="-1200" y="34" width="3360" height="14" fill="#1a2636" stroke="#0b1017" stroke-width="2"/>
     <rect x="115" y="30" width="14" height="22" rx="2" fill="#2c3e54"/>
     <rect x="473" y="30" width="14" height="22" rx="2" fill="#2c3e54"/>
     <rect x="830" y="30" width="14" height="22" rx="2" fill="#2c3e54"/>
-    <rect x="0" y="288" width="960" height="72" fill="#151f2d" stroke="#0b1017" stroke-width="3"/>
+    <rect x="-1200" y="288" width="3360" height="472" fill="#151f2d" stroke="#0b1017" stroke-width="3"/>
     <ellipse cx="480" cy="336" rx="220" ry="12" fill="#38bdf8" opacity="0.09"/>
     <rect x="370" y="8" width="220" height="24" rx="4" fill="rgba(14,19,27,0.92)" stroke="#33455c" stroke-width="1.5"/>
     <text x="480" y="24" text-anchor="middle" fill="#e0a84b" font-family="Cinzel,serif" font-size="11.5" font-weight="700">${layoutTitle}</text>

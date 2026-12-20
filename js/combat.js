@@ -210,19 +210,25 @@ function attachCardSwipe(el, idx, canPlay) {
   el.addEventListener('pointercancel', e => finishSwipe(e, true));
 }
 
-function startCombat(encId) {
+function startCombat(encId, opts = {}) {
   combatSessionId++;
   const enc = ENCOUNTERS[encId];
   const mult = state.strikes >= 1 ? 1.15 : 1;
   renderVisualIntersection([]);
+  if (typeof DialogueEngine !== 'undefined') DialogueEngine.clear();
   const enemies = enc.units.map((uKey, idx) => {
     const t = ENEMY_TEMPLATES[uKey];
     state.enemyEncounters[uKey] = (state.enemyEncounters[uKey] || 0) + 1;
+    const mnDrop = opts.enemyMnPenalty || 0;
+    const startMn = Math.max(0, t.maxMn - mnDrop);
+    const buffs = [];
+    if (opts.startRattled) buffs.push({ id: 'rattled', name: 'Rattled', icon: '🐸', kind: 'violet', turns: 2, val: 0 });
+    if (startMn <= 0) buffs.push({ id: 'demoralized', name: 'Demoralized', icon: '💧', kind: 'moss', turns: 99, val: 0 });
     return {
       uid: 'e_' + idx, tKey: uKey, ...t,
-      hp: t.maxHp, mn: t.maxMn, block: 0,
+      hp: t.maxHp, mn: startMn, block: 0,
       dmg: Math.round(t.dmg * mult), specDmg: Math.round(t.specDmg * mult),
-      row: t.role, buffs: []
+      row: t.role, buffs
     };
   });
   if (!enemies.some(e => e.row === 'front') && enemies.length > 0) enemies[0].row = 'front';
@@ -231,7 +237,7 @@ function startCombat(encId) {
     sessionId: combatSessionId,
     encId, enc, enemies, resolving: false, turnLocked: false, actingUid: null, pendingAnims: [],
     targetUid: enemies.find(e => e.row === 'front')?.uid || enemies[0].uid,
-    turn: 1, ap: 3, maxAp: 3, block: 0, tempDodge: 0,
+    turn: 1, ap: 3, maxAp: 3, block: 0, tempDodge: 0, openingBlock: opts.startBlock || 0,
     anchorCd: 0, usedAnchors: { class: false, guard: false, moss: false },
     orcSurgeUsed: false, orcSurgeTurns: 0, bonusNextDmg: 0, auditedTurns: 0,
     deck: shuffle(buildDeck()), hand: [], discard: [], log: []
@@ -239,7 +245,8 @@ function startCombat(encId) {
   AudioEngine.startMusic('battle');
   setDockMode('combat');
   logC(`Battle started: ${enc.title}!`, 'sys');
-  setCombatBanner(`⚔ ${enc.title}`, 'sys');
+  if (opts.openerNote) logC(`★ ${opts.openerNote}`, 'gold');
+  setCombatBanner(opts.openerNote ? `★ ${opts.openerNote}` : `⚔ ${enc.title}`, opts.openerNote ? 'gold' : 'sys');
   startPlayerTurn();
 }
 
@@ -285,7 +292,8 @@ function startPlayerTurn() {
   c.turnLocked = false;
   c.actingUid = null;
   hideCardPreview();
-  c.block = 0;
+  c.block = (c.turn === 1 && c.openingBlock) ? c.openingBlock : 0;
+  c.openingBlock = 0;
   c.tempDodge = 0;
   if (c.anchorCd > 0) c.anchorCd--;
   if (c.orcSurgeTurns > 0) c.orcSurgeTurns--;

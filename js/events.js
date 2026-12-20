@@ -229,47 +229,42 @@ const EVENTS = [
       state.inSanctuary = true; state.humanReroll = state.hero.raceId === 'human'; saveCampaign(true);
       const disc = getMerchantDiscount(), mk = state.strikes >= 2 ? 1.25 : 1;
       const p = id => Math.max(4, Math.round(ITEMS[id].price * (1 - disc / 100) * mk));
-      const doRest = () => { healHero(8 + Math.floor(getStat('str')/2)*2, 8 + Math.floor(getStat('wis')/2)*2); state.satiety = Math.max(1, state.satiety - 1); saveCampaign(true); SceneEngine.clear(); presentPathways('Rested and ready.'); };
-      const doStash = () => { const s = Math.floor(state.scraps/2); state.scraps -= s; state.stashedScraps += s; saveCampaign(true); showToast(`Stashed ${s} scraps.`); EVENTS.find(e=>e.id==='sanctuary').run(); };
-      const doLeave = () => { state.inSanctuary = false; SceneEngine.clear(); presentPathways('You step back into the damp pipes.'); };
-
-      renderSanctuaryScene(p, doRest, doStash, buyItem, doLeave);
-      setEventUI('The Pipe-Hole Settlement', `Sanctuary • CHA Discount ${disc}%`,
-        `Click the <strong>campfire</strong> to Rest, the <strong>stash chest</strong> to bank Scraps, <strong>companions</strong> to chat/swap, or any <strong>gear on the blanket</strong> to preview its cards and buy.`,
+      const doRest = () => { healHero(8 + Math.floor(getStat('str')/2)*2, 8 + Math.floor(getStat('wis')/2)*2); state.satiety = Math.max(1, state.satiety - 1); saveCampaign(true); resetShopVisit(); SceneEngine.clear(); presentPathways('Rested and ready.'); };
+      const doLeave = () => { state.inSanctuary = false; resetShopVisit(); SceneEngine.clear(); presentPathways('You step back into the damp pipes.'); };
+      const refreshSanctuaryScene = () => renderSanctuaryScene(p, doRest, doOpenStash, buyItem, doLeave, renderDockActions);
+      const doOpenStash = () => SceneEngine.openStashPanel(renderDockActions, refreshSanctuaryScene);
+      const renderDockActions = () => setEventUI('The Pipe-Hole Settlement', `Sanctuary • CHA Discount ${disc}%`,
+        `Click the <strong>campfire</strong> to Rest, the <strong>stash chest</strong> to deposit/withdraw Scraps, <strong>companions</strong> to talk or advance their story arcs, or <strong>gear on the blanket</strong> to view cards and buy.`,
         [
           { text: `🔥 Rest (+${8 + Math.floor(getStat('str')/2)*2} HP, +${8 + Math.floor(getStat('wis')/2)*2} MN, -1 Satiety)`, fn: doRest },
-          { text: `📦 Stash Half Scraps (Banked: ${state.stashedScraps})`, fn: doStash },
+          { text: `📦 Open Stash Chest (Carried: ${state.scraps} • Banked: ${state.stashedScraps})`, fn: doOpenStash },
           { text: '🚪 Leave & Explore', fn: doLeave }
         ]);
+
+      refreshSanctuaryScene();
+      renderDockActions();
     }
   },
   {
-    id: 'meet_ted', secrecy: 3, insightNote: 'Share Blue Moss or charm Ted to unlock the Rodent Black Market.', title: 'Rat with a Blunderbuss', cat: 'mystery', cue: 'blunderbuss', weight: 16,
+    id: 'meet_ted', secrecy: 3, insightNote: 'Share Blue Moss or charm Ted to unlock the Rodent Black Market & his story arc.', title: 'Rat with a Blunderbuss', cat: 'mystery', cue: 'blunderbuss', weight: 16,
     sensory: 'Sharp black-powder smell & quiet muttering.',
     clue: 'Scratching behind a loose grate, black-powder smoke, and muttering about soup.',
-    req: () => !state.companions.ted.bonded || !state.companions.ted.romanced,
+    req: () => (state.companions.ted.arcStage || 0) < 3,
     run: () => {
       const t = state.companions.ted;
+      const startTedTalk = () => DialogueEngine.start('ted_arc', {
+        inCamp: false, speakerX: 600, speakerY: 142,
+        onDone: () => { SceneEngine.clear(); presentPathways('You part ways with Ted for now and head back into the pipes.'); }
+      });
       const tedHotspot = {
         id: 'npc_ted', x: 600, y: 205, label: '🐀 Talk to Ted', labelX: 600, labelY: 282, color: '#e0a84b',
-        ttTitle: 'Ted the Sewer Rat', ttSub: `Bond: ${t.bond}/2`,
-        ttBody: 'Click to hear him out.',
-        onClick: () => SceneEngine.showBubble(600, 92, 'Ted', t.bonded ? COMPANIONS.ted.romanceLine : '"One bowl of warm soup. Was that too much to ask the Fat Monarch? Nobody gave Ted enough soup."'),
+        ttTitle: 'Ted the Sewer Rat', ttSub: `Arc ${(t.arcStage||0)+1}/3 • Bond: ${t.bond}/2`,
+        ttBody: 'Click to speak with Ted.',
+        onClick: startTedTalk,
         svg: `<g transform="translate(600, 212) scale(1.45)">${stripSvgWrap(svgCompanion('ted'))}</g>`
       };
       renderActivityScene('meet_ted', 'Rat with a Blunderbuss', `<rect x="530" y="130" width="140" height="154" rx="4" fill="#090e15" stroke="#33455c" stroke-width="3"/>`, [tedHotspot]);
-
-      if (!t.bonded) {
-        setEventUI('Rat with a Blunderbuss', `Bond: ${t.bond}/2`, 'A giant sewer rat levels a brass blunderbuss from a broken grate. Click Ted to talk or respond below.',
-          [
-            { text: '🌿 Share 1 Blue Moss (+1 Bond)', disabled: state.mossBag.blue < 1, fn: () => { state.mossBag.blue--; state.flags.spared_gun_rat = true; bondComp('ted', 1); gainXP(25); SceneEngine.clear(); presentPathways(t.bonded ? 'Ted is BONDED!' : 'Ted lowers the barrel (+1 Bond).'); } },
-            { text: '💬 [CHA 3+] Banter about royal pastries (+1 Bond)', fn: () => statCheck('cha', 3, () => { state.flags.spared_gun_rat = true; bondComp('ted', 1); gainXP(25); SceneEngine.clear(); presentPathways(t.bonded ? 'Ted is BONDED!' : 'Ted grins (+1 Bond).'); }, () => { damageHero(4); SceneEngine.clear(); presentPathways('Warning shot (-4 HP).'); }) },
-            { text: 'Back away', fn: () => { SceneEngine.clear(); presentPathways('You slip back into the dark.'); } }
-          ]);
-      } else {
-        setEventUI('Quiet Moment with Ted', 'Bonded', 'Ted polishes his blunderbuss and nudges an intact biscuit toward you.',
-          [{ text: '♥ Share biscuit & deadpan heart-to-heart', fn: () => { t.romanced = true; unlockAch('heartbreaker'); gainXP(30); SceneEngine.clear(); presentPathways(`Ted: ${COMPANIONS.ted.romanceLine}`); } }]);
-      }
+      startTedTalk();
     }
   },
   {
@@ -279,21 +274,21 @@ const EVENTS = [
     clue: 'Tiny lanterns behind a storm grate and the clink of stolen royal coins.',
     req: () => !!state.flags.spared_gun_rat,
     run: () => {
-      const disc = getMerchantDiscount(), p = id => Math.max(10, Math.round(ITEMS[id].price * (1 - disc / 100)));
-      const doHeistTalk = () => {
-        state.flags.heist_unlocked = true; gainXP(20); showToast('Unlocked: Contraband Pipe Heist!');
-        EVENTS.find(e => e.id === 'rat_market').run();
-        SceneEngine.showBubble(245, 76, 'Rat Fence', '"Take this grease-stained map. Hit the guarded brass grate to grab Ted\'s Sawed-Off Brass Barrel!"');
-      };
-      const doLeave = () => { SceneEngine.clear(); presentPathways('The rats extinguish their lanterns.'); };
-
-      renderBlackMarketScene(p, doHeistTalk, buyItem, doLeave);
-      setEventUI('The Rodent Black Market', `Secret Vendor • CHA Discount ${disc}%`,
-        'Click the <strong>Rat Fence</strong> to ask about syndicate jobs, or click any <strong>rare item on the crate</strong> to preview its live deck diff and purchase.',
+      const disc = getMerchantDiscount(true), p = id => Math.max(10, Math.round(ITEMS[id].price * (1 - disc / 100)));
+      const doTalkFence = () => DialogueEngine.start('rat_fence', {
+        speakerX: 205, speakerY: 146,
+        onDone: () => EVENTS.find(e => e.id === 'rat_market').run()
+      });
+      const doLeave = () => { resetShopVisit(); SceneEngine.clear(); presentPathways('The rats extinguish their lanterns.'); };
+      const renderDockActions = () => setEventUI('The Rodent Black Market', `Secret Vendor • Discount ${disc}%`,
+        'Click the <strong>Rat Fence</strong> to haggle or ask about syndicate jobs, or click any <strong>rare item on the crate</strong> to view its full cards and buy.',
         [
-          ...(!state.flags.heist_unlocked ? [{ text: '🗺 Ask the Fence about the Contraband Pipe Heist', fn: doHeistTalk }] : []),
+          { text: '🐀 Talk to the Syndicate Rat Fence (Haggle / Jobs / Lore)', fn: doTalkFence },
           { text: '🚪 Leave Black Market', fn: doLeave }
         ], 'Rat with a Blunderbuss');
+
+      renderBlackMarketScene(p, doTalkFence, buyItem, doLeave, renderDockActions);
+      renderDockActions();
     }
   },
   {
@@ -317,38 +312,30 @@ const EVENTS = [
     }
   },
   {
-    id: 'paperwork', secrecy: 4, insightNote: 'Passing WIS/CHA checks unlocks the Forgotten Filing Sluice without a fight.', title: 'The Paperwork Blockade', cat: 'mystery', cue: 'seals', weight: 16,
+    id: 'paperwork', secrecy: 4, insightNote: 'Passing WIS/CHA dialogue branches unlocks the Forgotten Filing Sluice without a fight.', title: 'The Paperwork Blockade', cat: 'mystery', cue: 'seals', weight: 16,
     sensory: 'Furious quill scratching & heavy boots.',
     clue: 'Furious quill scratching, red wax seals, and heavy armored footsteps.',
     req: () => true,
     run: () => {
-      const flipDesk = () => { state.flags.filed_42b = true; SceneEngine.clear(); startCombat('clerk_blockade'); };
-      const citeClause = () => statCheck('wis', 3, () => { state.flags.filed_42b = true; gainXP(35); SceneEngine.clear(); awardNextLead(); presentPathways('Stamped in awe! They point you toward the Filing Sluice.'); }, () => { SceneEngine.clear(); startCombat('clerk_blockade'); });
+      const flipDesk = () => { state.flags.filed_42b = true; DialogueEngine.clear(); SceneEngine.clear(); startCombat('clerk_blockade'); };
+      const talkScribe = () => DialogueEngine.start('paperwork_scribe', { speakerX: 585, speakerY: 132 });
       renderActivityScene('paperwork', 'The Paperwork Blockade',
         `<g transform="translate(730, 224) scale(1.1)">${stripSvgWrap(svgEnemy('brute'))}</g>`,
         [
           {
-            id: 'pw_scribe', x: 585, y: 185, label: '👁 Cite Clause (WIS 3+)', labelX: 585, labelY: 122, color: '#38bdf8',
-            ttTitle: 'Bureaucratic Scribe', ttSub: 'Click to debate Form 42-B (WIS 3+)', ttBody: 'Pass to claim a Lead & unlock the Forgotten Filing Sluice.',
-            onClick: citeClause,
+            id: 'pw_scribe', x: 585, y: 185, label: '📜 Speak to Scribe', labelX: 585, labelY: 118, color: '#38bdf8',
+            ttTitle: 'Bureaucratic Scribe', ttBody: 'Argue Form 42-B clauses or bluff your way past.',
+            onClick: talkScribe,
             svg: `<g transform="translate(585, 198) scale(1.15)">${stripSvgWrap(svgEnemy('clerk'))}</g>`
           },
           {
-            id: 'pw_desk', x: 560, y: 262, label: '⚔ Flip Desk & Fight!', labelX: 560, labelY: 312, color: '#dc4c4c',
-            ttTitle: 'Stacked Form 42-B Desk', ttBody: 'Flip the table and fight the Scribe & Pipe-Sentry!',
+            id: 'pw_desk', x: 560, y: 262, label: '⚔ Flip Desk & Fight!', labelX: 560, labelY: 298, color: '#dc4c4c',
+            ttTitle: 'Stacked Form 42-B Desk', ttBody: 'Flip the table and launch straight into combat!',
             onClick: flipDesk,
             svg: `<rect x="495" y="242" width="130" height="44" rx="3" fill="#4f3520" stroke="#0b1017" stroke-width="2.5"/><rect x="512" y="220" width="32" height="22" fill="#e8dcc4" stroke="#0b1017" stroke-width="1.8"/><rect x="562" y="224" width="38" height="18" fill="#f5ebd6" stroke="#dc4c4c" stroke-width="1.8"/>`
           }
         ]);
-
-      setEventUI('The Paperwork Blockade', 'Chain 2 • Bureaucracy', 'A Bureaucratic Scribe and a Pipe-Sentry demand Form 42-B. Click the <strong>Scribe</strong> to argue clauses, click the <strong>Desk</strong> to flip it, or pick an option below.',
-        [
-          { text: '👁 [WIS 3+] Cite Sub-Clause 9 (Lead + Unlocks Filing Sluice)', fn: citeClause },
-          { text: '💬 [CHA 4+] Bluff lunch delivery (Unlocks Filing Sluice)', fn: () => statCheck('cha', 4, () => { state.flags.filed_42b = true; gainXP(30); SceneEngine.clear(); presentPathways('Waved past with a sluice key.'); }, () => { SceneEngine.clear(); startCombat('clerk_blockade'); }) },
-          { text: '⚔ Flip the desk & fight!', fn: flipDesk },
-          ...(state.hero.classId === 'rogue' ? [{ text: '🗝 [Rogue] Swipe the Sluice Key while the Scribe stamps (+35 XP)', fn: () => statCheck('dex', 3, () => { state.flags.filed_42b = true; state.scraps += 10; AudioEngine.sfx.coin(); gainXP(35); SceneEngine.clear(); presentPathways('Swiped the Sluice Key and 10 Scraps without a word!'); }, () => { SceneEngine.clear(); startCombat('clerk_blockade'); }) }] : []),
-          ...(state.hero.classId === 'bard' ? [{ text: '🎭 [Bard] Perform an improvised municipal audit chant (Lead + Sluice Key)', fn: () => statCheck('cha', 3, () => { state.flags.filed_42b = true; AudioEngine.sfx.frog(); gainXP(35); SceneEngine.clear(); awardNextLead(); presentPathways('The Scribe applauds in triplicate and hands over the Sluice Key!'); }, () => { SceneEngine.clear(); startCombat('clerk_blockade'); }) }] : [])
-        ]);
+      talkScribe();
     }
   },
   {
@@ -372,32 +359,25 @@ const EVENTS = [
     }
   },
   {
-    id: 'meet_gregory', secrecy: 3, insightNote: 'Debate theology or share moss to bond with Brother Gregory.', title: 'The Confused Confessional', cat: 'mystery', cue: 'barrel_monk', weight: 15,
+    id: 'meet_gregory', secrecy: 3, insightNote: 'Debate theology or share moss to advance Brother Gregory\'s story arc.', title: 'The Confused Confessional', cat: 'mystery', cue: 'barrel_monk', weight: 15,
     sensory: 'Earnest whispering & warm beeswax.',
     clue: 'Earnest, confused chanting echoing from an overturned barrel.',
-    req: () => !state.companions.gregory.bonded || !state.companions.gregory.romanced,
+    req: () => (state.companions.gregory.arcStage || 0) < 3,
     run: () => {
       const g = state.companions.gregory;
+      const startGregTalk = () => DialogueEngine.start('gregory_arc', {
+        inCamp: false, speakerX: 600, speakerY: 134,
+        onDone: () => { SceneEngine.clear(); presentPathways('Brother Gregory waves benedictions as you step back into the pipes.'); }
+      });
       renderActivityScene('meet_gregory', 'The Confused Confessional',
         `<ellipse cx="600" cy="248" rx="76" ry="38" fill="#5e3e26" stroke="#0b1017" stroke-width="3"/>`,
         [{
-          id: 'npc_greg', x: 600, y: 192, label: '✝ Talk to Brother Gregory', labelX: 600, labelY: 298, color: '#a774e8',
-          ttTitle: 'Brother Gregory', ttSub: `Bond: ${g.bond}/2`, ttBody: 'Click to speak with the tattered monk.',
-          onClick: () => SceneEngine.showBubble(600, 88, 'Brother Gregory', g.bonded ? COMPANIONS.gregory.romanceLine : '"Forgive me—is glowing wall-moss considered a vegetable, a relic, or a mild theological sin?"'),
+          id: 'npc_greg', x: 600, y: 192, label: '✝ Talk to Brother Gregory', labelX: 600, labelY: 294, color: '#a774e8',
+          ttTitle: 'Brother Gregory', ttSub: `Arc ${(g.arcStage||0)+1}/3 • Bond: ${g.bond}/2`, ttBody: 'Click to speak with the tattered monk.',
+          onClick: startGregTalk,
           svg: `<g transform="translate(600, 200) scale(1.38)">${stripSvgWrap(svgCompanion('gregory'))}</g>`
         }]);
-
-      if (!g.bonded) {
-        setEventUI('The Confused Confessional', `Bond: ${g.bond}/2`, 'A tattered monk peers out of an overturned barrel. Click Gregory to talk or choose below.',
-          [
-            { text: '👁 [WIS 3+] Theological debate (+1 Bond)', fn: () => statCheck('wis', 3, () => { state.flags.met_gregory = true; bondComp('gregory', 1); gainXP(25); SceneEngine.clear(); presentPathways(g.bonded ? 'Gregory is BONDED!' : 'Gregory scribbles notes (+1 Bond).'); }, () => { SceneEngine.clear(); presentPathways('Lost in turnip theology.'); }) },
-            { text: '🌿 Share 1 Blue Moss (+1 Bond)', disabled: state.mossBag.blue < 1, fn: () => { state.mossBag.blue--; state.flags.met_gregory = true; bondComp('gregory', 1); gainXP(20); SceneEngine.clear(); presentPathways(g.bonded ? 'Gregory is BONDED!' : 'Gregory thanks you (+1 Bond).'); } },
-            { text: 'Leave him', fn: () => { SceneEngine.clear(); presentPathways('He waves benedictions.'); } }
-          ]);
-      } else {
-        setEventUI('Gregory\'s Tea Time', 'Bonded', 'Gregory brews lukewarm moss-water in a tin cup.',
-          [{ text: '♥ Toast to surviving the chute', fn: () => { g.romanced = true; unlockAch('heartbreaker'); healHero(6, 6); SceneEngine.clear(); presentPathways(`Gregory: ${COMPANIONS.gregory.romanceLine}`); } }]);
-      }
+      startGregTalk();
     }
   },
   {
@@ -493,28 +473,22 @@ const EVENTS = [
     }
   },
   {
-    id: 'ogre_toll', secrecy: 2, insightNote: 'Frontline Ogre + Backline Sniper Rat; bluffable with CHA.', title: 'The Soup-Spoon Toll', cat: 'combat', cue: 'ogre', weight: 15,
+    id: 'ogre_toll', secrecy: 2, insightNote: 'Frontline Ogre + Backline Sniper Rat; talk, bluff, or gain a WIS combat opener.', title: 'The Soup-Spoon Toll', cat: 'combat', cue: 'ogre', weight: 15,
     sensory: 'Heavy metallic clanking & greasy stew smell.',
     clue: 'Heavy metallic clanking, greasy stew smell, and a rat reloading in the shadows.',
     req: () => true,
     run: () => {
-      const fightFn = () => { SceneEngine.clear(); startCombat('ogre_toll'); };
+      const fightFn = () => { DialogueEngine.clear(); SceneEngine.clear(); startCombat('ogre_toll'); };
+      const talkOgre = () => DialogueEngine.start('ogre_toll', { speakerX: 560, speakerY: 132 });
       renderActivityScene('ogre_toll', 'The Soup-Spoon Toll',
         `<g transform="translate(745, 224) scale(1.0)">${stripSvgWrap(svgEnemy('sniper'))}</g>`,
         [{
-          id: 'ogre_npc', x: 560, y: 205, label: '⚔ Confront Ogre', labelX: 560, labelY: 296, color: '#dc4c4c',
-          ttTitle: 'Soup-Spoon Ogre', ttBody: 'Click to fight, or talk/bribe/pickpocket below.',
+          id: 'ogre_npc', x: 560, y: 205, label: '⚔ Fight Ogre Now', labelX: 560, labelY: 294, color: '#dc4c4c',
+          ttTitle: 'Soup-Spoon Ogre', ttBody: 'Click to attack immediately, or talk below.',
           onClick: fightFn,
           svg: `<g transform="translate(560, 206) scale(1.42)">${stripSvgWrap(svgEnemy('ogre'))}</g>`
         }]);
-      setEventUI('The Soup-Spoon Toll', 'Multi-Enemy Dilemma', 'A Soup-Spoon Ogre blocks the valve while a Sewer Sniper Rat perches behind him.',
-        [
-          { text: '⚔ Fight the Ogre & Sniper Rat!', fn: fightFn },
-          { text: '💬 [CHA 4+] Bluff as Royal Soup Inspector (+35 XP)', fn: () => statCheck('cha', 4, () => { gainXP(35); SceneEngine.clear(); presentPathways('They panic about health codes and let you pass!'); }, fightFn) },
-          { text: '🪙 Pay 8 Scraps', disabled: state.scraps < 8, fn: () => { state.scraps -= 8; SceneEngine.clear(); presentPathways('Paid the toll.'); } },
-          ...(state.hero.classId === 'rogue' ? [{ text: '🥧 [Rogue] Pickpocket the Ogre\'s coin pouch & slip past (+14 Scraps, +30 XP)', fn: () => statCheck('dex', 3, () => { state.scraps += 14; AudioEngine.sfx.coin(); gainXP(30); SceneEngine.clear(); presentPathways('Lifted 14 Scraps right off his apron!'); }, fightFn) }] : []),
-          ...(state.hero.classId === 'bard' ? [{ text: '🐸 [Bard] Croak a tragic ballad about cold soup (+35 XP & Free Pass)', fn: () => statCheck('cha', 3, () => { AudioEngine.sfx.frog(); gainXP(35); SceneEngine.clear(); presentPathways('The Ogre wipes a tear and waves you through!'); }, fightFn) }] : [])
-        ]);
+      talkOgre();
     }
   },
   {
@@ -583,27 +557,24 @@ const EVENTS = [
     }
   },
   {
-    id: 'auditor_boss', secrecy: 5, insightNote: 'Chapter I Boss (Cunning 6) paired with a Pipe-Sentry frontline.', title: 'The Drainage Auditor', cat: 'combat', cue: 'seals', weight: 60,
+    id: 'auditor_boss', secrecy: 5, insightNote: 'Chapter I Boss (Cunning 6) — WIS/CHA dialogue can weaken his opening turn!', title: 'The Drainage Auditor', cat: 'combat', cue: 'seals', weight: 60,
     sensory: 'Cosmic ozone stillness & deep hum.',
     clue: 'Ancient geometric basalt arches humming with cosmic stillness and ozone.',
     req: () => state.leads >= 5,
     run: () => {
-      const fightFn = () => { SceneEngine.clear(); startCombat('auditor_boss'); };
+      const fightFn = () => { DialogueEngine.clear(); SceneEngine.clear(); startCombat('auditor_boss'); };
+      const talkBoss = () => DialogueEngine.start('auditor_boss', { speakerX: 645, speakerY: 112 });
       renderActivityScene('auditor_boss', 'Chamber of The Drainage Auditor',
         `<circle cx="620" cy="182" r="110" fill="#a774e8" opacity="0.09"/>
          <g transform="translate(495, 224) scale(1.1)">${stripSvgWrap(svgEnemy('brute'))}</g>`,
         [{
-          id: 'boss_auditor', x: 645, y: 185, label: '⚔ Confront The Auditor', labelX: 645, labelY: 298, color: '#dc4c4c',
+          id: 'boss_auditor', x: 645, y: 185, label: '⚔ Attack Auditor', labelX: 645, labelY: 294, color: '#dc4c4c',
           ttTitle: 'The Drainage Auditor (BOSS)', ttSub: 'Cunning 6 • Chapter I Finale',
-          ttBody: 'Click to confront the Auditor and clear Chapter I!',
+          ttBody: 'Click to skip tribunal and fight immediately.',
           onClick: fightFn,
           svg: `<g transform="translate(645, 195) scale(1.65)">${stripSvgWrap(svgEnemy('auditor'))}</g>`
         }]);
-      setEventUI('Chamber of The Drainage Auditor', 'Chapter I Boss', 'A towering blindfolded Auditor raises a brass ledger-staff and giant red Stamp behind a Pipe-Sentry: "YOUR MOSS TAXES ARE OVERDUE."',
-        [
-          { text: '⚔ Confront The Drainage Auditor!', fn: fightFn },
-          { text: 'Retreat to prepare', fn: () => { SceneEngine.clear(); presentPathways('You step back from the basalt arch.'); } }
-        ]);
+      talkBoss();
     }
   }
 ];
@@ -634,6 +605,8 @@ function setEventUI(title, tag, body, choices, linkedTo = null) {
   setDockMode('explore');
   document.getElementById('ui-room-title').textContent = title;
   document.getElementById('ui-room-tag').textContent = tag;
+  const rHead = document.getElementById('ui-right-head');
+  if (rHead) rHead.textContent = 'ACTIONS & PATHWAYS';
   document.getElementById('ui-event-body').innerHTML = `${linkedTo ? `<div class="linked-badge">🔗 LINKED TO: ${linkedTo}</div>` : ''}<p>${body}</p>`;
   const list = document.getElementById('ui-choices-list'); list.innerHTML = '';
   choices.forEach(ch => {
@@ -648,6 +621,7 @@ function setEventUI(title, tag, body, choices, linkedTo = null) {
 
 function presentPathways(intro) {
   state.inSanctuary = false;
+  if (typeof resetShopVisit === 'function') resetShopVisit();
   if (typeof SceneEngine !== 'undefined') SceneEngine.clear();
 
   let pool = EVENTS.filter(e => e.req() && !state.recentEvents.includes(e.id));

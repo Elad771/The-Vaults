@@ -3,14 +3,15 @@
    ============================================================================ */
 const SceneEngine = (() => {
   let handlers = {};
-  let activeShopPreview = null;
+  let activeShopInspect = null; // { shopId, slotKey, itemId, price, onBuy, restoreActionsFn }
+  let buyingLock = false;
 
   function clear() {
     handlers = {};
-    activeShopPreview = null;
+    activeShopInspect = null;
+    buyingLock = false;
     const layer = document.getElementById('scene-layer');
     if (layer) { layer.classList.remove('active'); layer.innerHTML = ''; }
-    hideShopPreview();
   }
 
   function register(id, fn) {
@@ -26,73 +27,147 @@ const SceneEngine = (() => {
     }
   }
 
+  function getSelectedShopSlot() {
+    return activeShopInspect ? activeShopInspect.slotKey : null;
+  }
+
+  function mapSvgToLayer(x, y) {
+    const layer = document.getElementById('scene-layer');
+    const svgEl = layer?.querySelector('svg.scene-svg');
+    if (!layer || !svgEl || !svgEl.getScreenCTM) {
+      return { px: (x / 960) * (layer?.clientWidth || 960), py: (y / 360) * (layer?.clientHeight || 360), w: layer?.clientWidth || 960, h: layer?.clientHeight || 360 };
+    }
+    const ctm = svgEl.getScreenCTM();
+    const pt = svgEl.createSVGPoint();
+    pt.x = x; pt.y = y;
+    const sp = pt.matrixTransform(ctm);
+    const lr = layer.getBoundingClientRect();
+    return { px: sp.x - lr.left, py: sp.y - lr.top, w: lr.width, h: lr.height };
+  }
+
+  // Anchors bottom edge of speech bubble ABOVE (x, y) so it never covers the speaker's face
   function showBubble(x, y, speaker, text) {
     const bEl = document.getElementById('scene-speech-bubble');
     if (!bEl) return;
     bEl.innerHTML = `<strong style="color:var(--gold);">${speaker}:</strong> ${text}`;
-    bEl.style.left = Math.max(14, Math.min(84, (x / 960) * 100)) + '%';
-    bEl.style.top = Math.max(10, Math.min(62, (y / 360) * 100)) + '%';
     bEl.classList.add('active');
+    const { px, py, w } = mapSvgToLayer(x, y);
+    const bw = Math.min(310, Math.max(180, bEl.offsetWidth || 260));
+    const clampedX = Math.max(bw / 2 + 8, Math.min(w - bw / 2 - 8, px));
+    const clampedY = Math.max(bEl.offsetHeight + 10, py);
+    bEl.style.left = clampedX + 'px';
+    bEl.style.top = clampedY + 'px';
     clearTimeout(bEl._t);
-    bEl._t = setTimeout(() => bEl.classList.remove('active'), 4800);
   }
 
-  function hideShopPreview() {
-    activeShopPreview = null;
-    const pop = document.getElementById('scene-shop-popover');
-    if (pop) { pop.classList.remove('active'); pop.innerHTML = ''; }
+  function hideBubble() {
+    const bEl = document.getElementById('scene-speech-bubble');
+    if (bEl) bEl.classList.remove('active');
   }
 
-  function openShopPreview(itemId, price, onBuy) {
+  function closeShopInspect(restoreDock = true) {
+    const restoreFn = activeShopInspect?.restoreActionsFn;
+    activeShopInspect = null;
+    document.querySelectorAll('.scene-hotspot.hs-selected').forEach(n => n.classList.remove('hs-selected'));
+    if (restoreDock && typeof restoreFn === 'function') restoreFn();
+  }
+
+  // Renders full visual item cards + Buy button cleanly inside the Bottom Dock Right Panel (never covers merchandise!)
+  function openShopInspect({ shopId, slotKey, itemId, price, onBuy, restoreActionsFn }) {
     const it = ITEMS[itemId];
     if (!it) return;
-    activeShopPreview = { itemId, price, onBuy };
-    const pop = document.getElementById('scene-shop-popover');
-    if (!pop) return;
+    if (isShopSlotSold(shopId, slotKey)) {
+      showToast('Already sold out for this visit!');
+      return;
+    }
+
+    activeShopInspect = { shopId, slotKey, itemId, price, onBuy, restoreActionsFn };
+    document.querySelectorAll('.scene-hotspot.hs-selected').forEach(n => n.classList.remove('hs-selected'));
+    const hsEl = document.querySelector(`.scene-hotspot[data-hid="${slotKey}"]`);
+    if (hsEl) hsEl.classList.add('hs-selected');
+
+    const headEl = document.getElementById('ui-right-head');
+    const listEl = document.getElementById('ui-choices-list');
+    if (!listEl) return;
+    if (headEl) headEl.textContent = `SHOP PREVIEW • ${it.name.toUpperCase()}`;
 
     const canAfford = state.scraps >= price;
+    const reqCheck = canEquip(itemId);
     const bonusesTxt = formatBonusesShort(it.bonuses);
     const reqTxt = it.req ? Object.entries(it.req).map(([k, v]) => `${k.toUpperCase()} ${v}`).join(', ') : '';
     const diff = (typeof getEquipCardDiff === 'function') ? getEquipCardDiff(itemId) : null;
 
-    let cardsHtml = '';
+    let bodyHtml = '';
     if (diff && diff.adds?.length) {
-      const addChips = diff.adds.map(c => `<span class="diff-chip add">+ ${c.name} (${c.ap}AP)</span>`).join(' ');
-      const repChips = diff.replaces.map(c => `<span class="diff-chip rep">− ${c.name}</span>`).join(' ');
-      cardsHtml = `
-        <div class="ssp-diff">
-          <div><span class="diff-lbl add">ADDS:</span> ${addChips}</div>
-          ${diff.replaces.length ? `<div><span class="diff-lbl">SWAPS:</span> ${repChips}</div>` : ''}
-        </div>`;
-    } else if (it.synergy) {
-      cardsHtml = `<div class="ssp-passive">★ ${it.desc}</div>`;
+      const cardsGrid = diff.adds.map(c => renderMiniDeckCard(c, {
+        stateClass: 'diff-added',
+        tagHtml: '<span class="mdc-diff-tag add">+ CARD</span>',
+        clickable: false
+      })).join('');
+      const repRow = diff.replaces?.length
+        ? `<div class="shop-rep-line"><span class="diff-lbl">REPLACES IF EQUIPPED:</span> ${diff.replaces.map(c => `<span class="diff-chip rep">${c.name}</span>`).join(' ')}</div>`
+        : '';
+      bodyHtml = `
+        <div class="shop-cards-grid">${cardsGrid}</div>
+        ${repRow}
+      `;
+    } else if (isRingItem(it) || it.slot === 'amulet') {
+      bodyHtml = `
+        <div class="jewelry-detail-box" style="margin-top:4px;">
+          ${it.synergy ? `<div class="jewelry-ability-callout">★ PASSIVE: ${it.desc}</div>` : `<div style="font-size:12px; color:var(--muted); font-style:italic;">${it.desc}</div>`}
+        </div>
+      `;
     } else {
-      cardsHtml = `<div class="ssp-desc">${it.desc}</div>`;
+      bodyHtml = `<div style="font-size:12px; color:var(--text); padding:4px 2px;">${it.desc}</div>`;
     }
 
-    pop.innerHTML = `
-      <div class="ssp-top">
-        <div class="ssp-ico">${svgIcon(it.icon)}</div>
-        <div class="ssp-meta">
-          <div class="ssp-name">${it.name}${it.twoHanded ? ' <span class="pill" style="border-color:var(--amber);color:var(--amber);">2H</span>' : (it.light ? ' <span class="pill" style="border-color:var(--emerald);color:#bff2d2;">LT</span>' : '')}</div>
-          <div class="ssp-sub">${itemSlotLabel(it)} • ${it.rarity.toUpperCase()}${reqTxt ? ` • Req: ${reqTxt}` : ''}${bonusesTxt ? ` • <strong style="color:var(--gold);">${bonusesTxt}</strong>` : ''}</div>
+    listEl.innerHTML = `
+      <div class="shop-dock-inspector">
+        <div class="sdi-head">
+          <div class="sdi-ico">${svgIcon(it.icon)}</div>
+          <div class="sdi-meta">
+            <div class="sdi-title">
+              <span>${it.name}</span>
+              ${it.twoHanded ? '<span class="pill" style="border-color:var(--amber);color:var(--amber);">2H</span>' : (it.light ? '<span class="pill" style="border-color:var(--emerald);color:#bff2d2;">LT</span>' : '')}
+              ${!reqCheck.ok ? `<span class="pill" style="border-color:var(--crimson);color:#fecaca;">Needs ${reqCheck.reason}</span>` : ''}
+            </div>
+            <div class="sdi-sub">
+              ${slotBadgeIcon(it.slot, 12)} <span>${itemSlotLabel(it)}</span> • <span>${it.rarity.toUpperCase()}</span>${reqTxt ? ` • Req: ${reqTxt}` : ''}${bonusesTxt ? ` • <strong style="color:var(--gold);">${bonusesTxt}</strong>` : ''}
+            </div>
+          </div>
+          <div class="sdi-actions">
+            <button id="btn-shop-confirm-buy" class="btn btn-sm ${canAfford ? 'btn-gold' : ''}" ${canAfford ? '' : 'disabled'} onclick="SceneEngine.confirmShopBuy()">🪙 Buy (${price})</button>
+            <button class="btn btn-sm" onclick="SceneEngine.closeShopInspect(true)">← Back</button>
+          </div>
         </div>
-        <div class="ssp-actions">
-          <button class="btn btn-sm ${canAfford ? 'btn-gold' : ''}" ${canAfford ? '' : 'disabled'} onclick="SceneEngine.confirmShopBuy()">🪙 Buy (${price})</button>
-          <button class="btn btn-sm" onclick="SceneEngine.hideShopPreview()">✕</button>
-        </div>
+        ${bodyHtml}
       </div>
-      ${cardsHtml}
     `;
-    pop.classList.add('active');
   }
 
   function confirmShopBuy() {
-    if (!activeShopPreview) return;
-    const { itemId, price, onBuy } = activeShopPreview;
-    if (state.scraps < price) { showToast('Not enough Scraps!'); return; }
-    hideShopPreview();
-    if (onBuy) onBuy(itemId, price);
+    if (buyingLock || !activeShopInspect) return;
+    const { shopId, slotKey, itemId, price, onBuy } = activeShopInspect;
+    if (isShopSlotSold(shopId, slotKey)) {
+      showToast('Already sold out for this visit!');
+      closeShopInspect(true);
+      return;
+    }
+    if (state.scraps < price) {
+      showToast('Not enough Scraps!');
+      return;
+    }
+    buyingLock = true;
+    const btn = document.getElementById('btn-shop-confirm-buy');
+    if (btn) btn.disabled = true;
+
+    markShopSlotSold(shopId, slotKey);
+    activeShopInspect = null;
+    try {
+      if (onBuy) onBuy(itemId, price);
+    } finally {
+      buyingLock = false;
+    }
   }
 
   function escAttr(str) {
@@ -102,28 +177,29 @@ const SceneEngine = (() => {
   function render({ sceneId, title, bgSvg, hotspots = [] }) {
     renderVisualIntersection([]);
     handlers = {};
-    hideShopPreview();
     const layer = document.getElementById('scene-layer');
     if (!layer) return;
 
     const hsMarkup = hotspots.map((h, i) => {
-      const hid = register(h.id || `hs_${i}`, h.onClick);
+      const hid = h.id || `hs_${i}`;
+      if (!h.disabled && h.onClick) register(hid, h.onClick);
       const ttTitle = escAttr(h.ttTitle || h.label);
       const ttSub = escAttr(h.ttSub);
       const ttBody = escAttr(h.ttBody);
       const lx = h.labelX ?? h.x;
-      const ly = h.labelY ?? (h.y + 42);
-      const pillW = Math.max(76, Math.min(185, (h.label || '').length * 7.1 + 18));
+      const ly = h.labelY ?? (h.y + 40);
+      const pillW = Math.max(72, Math.min(180, (h.label || '').length * 7.0 + 18));
       const strokeCol = h.color || '#38bdf8';
 
       return `
-        <g class="scene-hotspot ${h.disabled ? 'hs-disabled' : ''}"
+        <g class="scene-hotspot ${h.disabled ? 'hs-disabled' : ''} ${h.selected ? 'hs-selected' : ''}"
+           data-hid="${hid}"
            ${h.disabled ? '' : `onclick="SceneEngine.invoke('${hid}')"`}
            data-tt-title="${ttTitle}" data-tt-sub="${ttSub}" data-tt-body="${ttBody}">
           ${h.svg}
           ${h.label ? `
             <g class="hs-label-pill">
-              <rect x="${lx - pillW/2}" y="${ly - 10}" width="${pillW}" height="20" rx="4" fill="rgba(14,20,29,0.92)" stroke="${strokeCol}" stroke-width="1.4"/>
+              <rect x="${lx - pillW/2}" y="${ly - 10}" width="${pillW}" height="20" rx="4" fill="rgba(14,20,29,0.94)" stroke="${strokeCol}" stroke-width="1.4"/>
               <text x="${lx}" y="${ly + 3.5}" text-anchor="middle" fill="${h.labelColor || '#e8e2d5'}" font-family="Inter,sans-serif" font-size="10.5" font-weight="700">${h.label}</text>
             </g>
           ` : ''}
@@ -131,88 +207,186 @@ const SceneEngine = (() => {
     }).join('');
 
     layer.innerHTML = `
-      <svg viewBox="0 0 960 360" preserveAspectRatio="xMidYMid slice" width="100%" height="100%" class="scene-svg">
+      <svg viewBox="0 0 960 360" preserveAspectRatio="xMidYMid meet" width="100%" height="100%" class="scene-svg" style="overflow:visible;">
         ${bgSvg}
         ${sceneId ? `<image href="assets/art/scenes/${sceneId}.png" x="0" y="0" width="960" height="360" preserveAspectRatio="xMidYMid slice" onerror="this.remove()"/>` : ''}
         ${title ? `
-          <rect x="355" y="8" width="250" height="24" rx="4" fill="rgba(14,19,27,0.88)" stroke="#33455c" stroke-width="1.5"/>
-          <text x="480" y="24" text-anchor="middle" fill="#e0a84b" font-family="Cinzel,serif" font-size="11.5" font-weight="700">${title}</text>
+          <rect x="355" y="6" width="250" height="23" rx="4" fill="rgba(14,19,27,0.9)" stroke="#33455c" stroke-width="1.5"/>
+          <text x="480" y="21.5" text-anchor="middle" fill="#e0a84b" font-family="Cinzel,serif" font-size="11.5" font-weight="700">${title}</text>
         ` : ''}
         ${hsMarkup}
       </svg>
-      <div id="scene-speech-bubble" class="scene-speech-bubble"></div>
-      <div id="scene-shop-popover" class="scene-shop-popover"></div>
+      <div id="scene-speech-bubble" class="scene-speech-bubble" onclick="SceneEngine.hideBubble()"></div>
     `;
     layer.classList.add('active');
   }
 
-  return { render, clear, invoke, showBubble, openShopPreview, hideShopPreview, confirmShopBuy };
+  function openStashPanel(restoreActionsFn, refreshSceneFn) {
+    activeShopInspect = { restoreActionsFn };
+    const headEl = document.getElementById('ui-right-head');
+    const listEl = document.getElementById('ui-choices-list');
+    if (!listEl) return;
+    if (headEl) headEl.textContent = 'VAULT STASH CHEST • SAFE FROM STRIKES';
+
+    const carried = state.scraps || 0;
+    const banked = state.stashedScraps || 0;
+    const depHalf = carried > 0 ? Math.max(1, Math.floor(carried / 2)) : 0;
+    const depTen = Math.min(10, carried);
+    const wdHalf = banked > 0 ? Math.max(1, Math.floor(banked / 2)) : 0;
+    const wdTen = Math.min(10, banked);
+
+    const doTransfer = (delta) => {
+      // delta > 0: deposit from carried -> banked; delta < 0: withdraw from banked -> carried
+      if (delta > 0) {
+        const amt = Math.min(state.scraps, delta);
+        if (amt <= 0) { showToast('No carried Scraps to deposit.'); return; }
+        state.scraps -= amt;
+        state.stashedScraps += amt;
+        AudioEngine.sfx.coin();
+        showToast(`📦 Deposited ${amt} Scraps (Banked: ${state.stashedScraps}).`);
+      } else {
+        const amt = Math.min(state.stashedScraps, -delta);
+        if (amt <= 0) { showToast('No banked Scraps to withdraw.'); return; }
+        state.stashedScraps -= amt;
+        state.scraps += amt;
+        AudioEngine.sfx.coin();
+        showToast(`🪙 Withdrew ${amt} Scraps (Carried: ${state.scraps}).`);
+      }
+      saveCampaign(true);
+      updateHUD();
+      if (typeof refreshSceneFn === 'function') refreshSceneFn();
+      openStashPanel(restoreActionsFn, refreshSceneFn);
+    };
+
+    SceneEngine._stashTransfer = doTransfer;
+    listEl.innerHTML = `
+      <div class="shop-dock-inspector">
+        <div class="stash-balance-row">
+          <span class="pill" style="border-color:var(--gold); color:var(--gold);">🪙 Carried: <strong>${carried}</strong></span>
+          <span class="pill" style="border-color:var(--moss); color:var(--moss);">📦 Banked (Safe): <strong>${banked}</strong></span>
+          <button class="btn btn-sm" style="margin-left:auto;" onclick="SceneEngine.closeShopInspect(true)">← Back to Camp</button>
+        </div>
+        <div class="stash-btn-grid">
+          <button class="btn btn-sm btn-moss" ${carried < 1 ? 'disabled' : ''} onclick="SceneEngine._stashTransfer(${depTen})">⬇ Deposit ${depTen || 10}</button>
+          <button class="btn btn-sm btn-moss" ${carried < 1 ? 'disabled' : ''} onclick="SceneEngine._stashTransfer(${depHalf})">⬇ Deposit Half (${depHalf})</button>
+          <button class="btn btn-sm btn-moss" ${carried < 1 ? 'disabled' : ''} onclick="SceneEngine._stashTransfer(${carried})">⬇ Deposit All (${carried})</button>
+          <button class="btn btn-sm btn-gold" ${banked < 1 ? 'disabled' : ''} onclick="SceneEngine._stashTransfer(${-wdTen})">⬆ Withdraw ${wdTen || 10}</button>
+          <button class="btn btn-sm btn-gold" ${banked < 1 ? 'disabled' : ''} onclick="SceneEngine._stashTransfer(${-wdHalf})">⬆ Withdraw Half (${wdHalf})</button>
+          <button class="btn btn-sm btn-gold" ${banked < 1 ? 'disabled' : ''} onclick="SceneEngine._stashTransfer(${-banked})">⬆ Withdraw All (${banked})</button>
+        </div>
+        <div style="font-size:11.5px; color:var(--muted);">Banked Scraps survive Strikes and Chapter Resets. Withdraw anytime at Pipe-Hole Settlement to buy gear.</div>
+      </div>
+    `;
+  }
+
+  return {
+    render, clear, invoke, showBubble, hideBubble,
+    openShopInspect, closeShopInspect, confirmShopBuy, getSelectedShopSlot,
+    openStashPanel
+  };
 })();
+
+/* ============================================================================
+   PER-VISIT SHOP STOCK TRACKING
+   ============================================================================ */
+function ensureShopVisit(shopId) {
+  if (!state.shopVisit || state.shopVisit.shopId !== shopId) {
+    state.shopVisit = { shopId, soldSlots: [] };
+  }
+  return state.shopVisit;
+}
+function resetShopVisit() {
+  if (state) state.shopVisit = null;
+}
+function isShopSlotSold(shopId, slotKey) {
+  return !!(state?.shopVisit && state.shopVisit.shopId === shopId && state.shopVisit.soldSlots.includes(slotKey));
+}
+function markShopSlotSold(shopId, slotKey) {
+  const v = ensureShopVisit(shopId);
+  if (!v.soldSlots.includes(slotKey)) v.soldSlots.push(slotKey);
+}
 
 /* ============================================================================
    SCENE BUILDERS FOR CHAPTER I ACTIVITIES, WALL-MOSS & PHYSICAL TRAPS
    ============================================================================ */
 function basePipeRoomBg(tint = '#0d131c', floor = '#16202e') {
   return `
-    <rect width="960" height="360" fill="${tint}"/>
+    <rect x="-1200" y="-400" width="3360" height="1160" fill="${tint}"/>
     <path d="M55 288 L55 110 Q180 28 305 110 L305 288 Z" fill="#090e15" stroke="#223144" stroke-width="4"/>
     <path d="M350 288 L350 96 Q480 12 610 96 L610 288 Z" fill="#080c12" stroke="#2d4057" stroke-width="5"/>
     <path d="M655 288 L655 110 Q780 28 905 110 L905 288 Z" fill="#090e15" stroke="#223144" stroke-width="4"/>
-    <rect x="0" y="284" width="960" height="76" fill="${floor}" stroke="#0b1017" stroke-width="3"/>
+    <rect x="-1200" y="284" width="3360" height="480" fill="${floor}" stroke="#0b1017" stroke-width="3"/>
   `;
 }
 
 // 1. SANCTUARY CAMP SCENE (Campfire, Stash Chest, Merchandise Blanket, Bonded Companions)
-function renderSanctuaryScene(priceFn, onRest, onStash, onBuy, onLeave) {
+function renderSanctuaryScene(priceFn, onRest, onStash, onBuy, onLeave, restoreActionsFn) {
+  ensureShopVisit('sanctuary');
   const stockIds = ['stale_hardtack', 'pocket_sand', 'bakers_apron', 'damp_greaves', 'patchwork_mail', 'brawn_band', 'nimble_loop'];
   const hotspots = [
     {
-      id: 'campfire', x: 250, y: 248, label: '🔥 Rest at Fire', labelX: 250, labelY: 314, color: '#f97316',
+      id: 'campfire', x: 250, y: 244, label: '🔥 Rest at Fire', labelX: 250, labelY: 296, color: '#f97316',
       ttTitle: 'Burning Tax-Ledger Campfire', ttSub: 'Rest & Recover',
       ttBody: `Restores +${8 + Math.floor(getStat('str')/2)*2} HP & +${8 + Math.floor(getStat('wis')/2)*2} Manergy (-1 Satiety).`,
       onClick: onRest,
       svg: `
-        <ellipse cx="250" cy="272" rx="68" ry="20" fill="#f97316" opacity="0.18"/>
-        <path d="M214 276 L242 256 L286 276 Z" fill="#5e3a24" stroke="#0b1017" stroke-width="2.5"/>
-        <rect x="228" y="264" width="44" height="10" rx="2" fill="#e8dcc4" opacity="0.7" transform="rotate(-6 250 269)"/>
-        <path class="scene-flicker" d="M232 268 Q232 222 250 202 Q270 224 268 268 Z" fill="#f97316"/>
-        <path class="scene-flicker" d="M241 266 Q250 232 259 266 Z" fill="#fde047"/>`
+        <ellipse cx="250" cy="270" rx="64" ry="18" fill="#f97316" opacity="0.18"/>
+        <path d="M214 274 L242 254 L286 274 Z" fill="#5e3a24" stroke="#0b1017" stroke-width="2.5"/>
+        <rect x="228" y="262" width="44" height="10" rx="2" fill="#e8dcc4" opacity="0.7" transform="rotate(-6 250 267)"/>
+        <path class="scene-flicker" d="M232 266 Q232 222 250 202 Q270 224 268 266 Z" fill="#f97316"/>
+        <path class="scene-flicker" d="M241 264 Q250 232 259 264 Z" fill="#fde047"/>`
     },
     {
-      id: 'stash', x: 112, y: 246, label: `📦 Stash (${state.stashedScraps})`, labelX: 112, labelY: 314, color: '#e0a84b',
+      id: 'stash', x: 104, y: 244, label: `📦 Stash (${state.stashedScraps})`, labelX: 104, labelY: 296, color: '#e0a84b',
       ttTitle: 'Rusted Iron Stash Chest', ttSub: `Banked: ${state.stashedScraps} Scraps`,
       ttBody: 'Stash half your carried Scraps safely so Strikes never take them.',
       onClick: onStash,
       svg: `
-        <rect x="78" y="232" width="68" height="46" rx="4" fill="#4a3828" stroke="#0b1017" stroke-width="2.5"/>
-        <rect x="78" y="246" width="68" height="7" fill="#64748b" stroke="#0b1017" stroke-width="2"/>
-        <rect x="105" y="242" width="14" height="16" rx="2" fill="#e0a84b" stroke="#0b1017" stroke-width="2"/>`
+        <rect x="70" y="230" width="68" height="46" rx="4" fill="#4a3828" stroke="#0b1017" stroke-width="2.5"/>
+        <rect x="70" y="244" width="68" height="7" fill="#64748b" stroke="#0b1017" stroke-width="2"/>
+        <rect x="97" y="240" width="14" height="16" rx="2" fill="#e0a84b" stroke="#0b1017" stroke-width="2"/>`
     },
     {
-      id: 'leave_sanc', x: 878, y: 185, label: '🚪 Explore Pipes', labelX: 874, labelY: 286, color: '#38bdf8',
+      id: 'leave_sanc', x: 886, y: 192, label: '🚪 Explore Pipes', labelX: 884, labelY: 292, color: '#38bdf8',
       ttTitle: 'Leave Settlement', ttBody: 'Step back out into The Moss-Choked Pipes.',
       onClick: onLeave,
       svg: `
-        <path d="M832 276 L832 142 Q876 92 920 142 L920 276 Z" fill="#080c12" stroke="#38bdf8" stroke-width="3"/>
-        <path d="M862 192 L890 192 M880 180 L892 192 L880 204" stroke="#38bdf8" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`
+        <path d="M844 274 L844 142 Q886 96 928 142 L928 274 Z" fill="#080c12" stroke="#38bdf8" stroke-width="3"/>
+        <path d="M872 194 L900 194 M890 182 L902 194 L890 206" stroke="#38bdf8" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`
     }
   ];
 
+  // Camp Vendor Blanket (safe y=148..286, well above bottom dock!)
   stockIds.forEach((id, idx) => {
     const it = ITEMS[id], cost = priceFn(id);
+    const slotKey = `sanc_slot_${idx}_${id}`;
+    const sold = isShopSlotSold('sanctuary', slotKey);
     const col = idx % 4, row = Math.floor(idx / 4);
-    const ix = 445 + col * 86, iy = 204 + row * 68;
+    const ix = 478 + col * 92, iy = 152 + row * 92;
     const canAfford = state.scraps >= cost;
+
+    if (sold) {
+      hotspots.push({
+        id: slotKey, x: ix, y: iy, disabled: true,
+        label: '✓ SOLD', labelX: ix, labelY: iy + 34, color: '#33455c', labelColor: '#64748b',
+        svg: `<rect x="${ix-28}" y="${iy-22}" width="56" height="44" rx="6" fill="rgba(12,17,24,0.65)" stroke="#2b3b4e" stroke-width="1.5" stroke-dasharray="4 3"/>`
+      });
+      return;
+    }
+
     hotspots.push({
-      id: `sanc_item_${id}`, x: ix, y: iy, label: `🪙 ${cost}`, labelX: ix, labelY: iy + 32,
+      id: slotKey, x: ix, y: iy, label: `🪙 ${cost}`, labelX: ix, labelY: iy + 34,
       color: canAfford ? '#e0a84b' : '#475569',
       labelColor: canAfford ? '#fef08a' : '#94a3b8',
       ttTitle: `${it.name} (${cost} Scraps)`,
-      ttSub: `${itemSlotLabel(it)} • Click to inspect cards & buy`,
+      ttSub: `${itemSlotLabel(it)} • Click to view cards & buy`,
       ttBody: `${formatBonusesShort(it.bonuses) ? formatBonusesShort(it.bonuses) + ' — ' : ''}${it.desc}`,
-      onClick: () => SceneEngine.openShopPreview(id, cost, (buyId, buyPrice) => {
-        buyItem(buyId, buyPrice);
-        EVENTS.find(e => e.id === 'sanctuary').run();
+      onClick: () => SceneEngine.openShopInspect({
+        shopId: 'sanctuary', slotKey, itemId: id, price: cost, restoreActionsFn,
+        onBuy: (buyId, buyPrice) => {
+          buyItem(buyId, buyPrice);
+          EVENTS.find(e => e.id === 'sanctuary').run();
+        }
       }),
       svg: `
         <rect x="${ix-28}" y="${iy-22}" width="56" height="44" rx="6" fill="#182230" stroke="${canAfford ? '#e0a84b' : '#33455c'}" stroke-width="2"/>
@@ -220,98 +394,108 @@ function renderSanctuaryScene(priceFn, onRest, onStash, onBuy, onLeave) {
     });
   });
 
+  // Bonded Companions sitting by the campfire!
   const bondedComps = Object.keys(COMPANIONS).filter(cid => state.companions[cid]?.bonded);
   bondedComps.forEach((cid, idx) => {
     const cd = COMPANIONS[cid], isAct = state.activeCompanion === cid;
-    const cx = 335 + idx * 72, cy = 192;
+    const cx = 332 + idx * 62, cy = 198;
     hotspots.push({
       id: `camp_comp_${cid}`, x: cx, y: cy,
-      label: isAct ? `★ ${cd.name}` : `Swap ${cd.name}`,
-      labelX: cx, labelY: cy + 58, color: isAct ? '#e0a84b' : '#38bdf8',
+      label: ((state.companions[cid].arcStage || 0) < 3 ? '💬 ' : (isAct ? '★ ' : '')) + cd.name,
+      labelX: cx, labelY: cy + 56, color: isAct ? '#e0a84b' : '#38bdf8',
       ttTitle: `${cd.name} (${isAct ? 'Active Companion' : 'Resting at Camp'})`,
       ttSub: isAct ? 'Click to chat' : 'Click to make Active Companion',
       ttBody: cd.perk,
       onClick: () => {
-        if (!isAct) {
-          state.activeCompanion = cid;
-          AudioEngine.sfx.equip();
-          showToast(`★ ${cd.name} is now your active companion!`);
-          EVENTS.find(e => e.id === 'sanctuary').run();
-          SceneEngine.showBubble(cx, cy - 35, cd.name, cid === 'ted' ? '"Locked and loaded, boss. Lead the way."' : '"My pack is strapped—may Saint Soggy watch our boots."');
-        } else {
-          const line = state.companions[cid].romanced
-            ? cd.romanceLine
-            : (cid === 'ted' ? '"Keep your scraps stashed, boss. Pipes get meaner past Sub-Level 1."' : '"Burning tax forms gives off a surprisingly holy warmth, does it not?"');
-          SceneEngine.showBubble(cx, cy - 35, cd.name, line);
-        }
+        DialogueEngine.start(cid === 'ted' ? 'ted_arc' : 'gregory_arc', {
+          inCamp: true,
+          speakerX: cx, speakerY: cy - 36,
+          onDone: () => EVENTS.find(e => e.id === 'sanctuary').run()
+        });
       },
-      svg: `<g transform="translate(${cx}, ${cy}) scale(0.95)">${stripSvgWrap(svgCompanion(cid))}</g>`
+      svg: `<g transform="translate(${cx}, ${cy}) scale(0.9)">${stripSvgWrap(svgCompanion(cid))}</g>`
     });
   });
 
   const bgSvg = `
     ${basePipeRoomBg('#101722', '#1a2330')}
     <ellipse cx="250" cy="240" rx="180" ry="120" fill="#f97316" opacity="0.09"/>
-    <polygon points="395,296 420,168 755,168 776,296" fill="#231c2b" stroke="#5e4414" stroke-width="2.5"/>
-    <text x="585" y="160" text-anchor="middle" fill="#e0a84b" font-family="Cinzel,serif" font-size="11" font-weight="700">SETTLEMENT MERCHANDISE (CLICK TO PREVIEW &amp; BUY)</text>
-    <g transform="translate(182, 222) scale(0.92)">${stripSvgWrap(svgHero(state.hero.classId, state.hero.raceId, state.hero.equip))}</g>
+    <rect x="424" y="106" width="388" height="206" rx="8" fill="#231c2b" stroke="#5e4414" stroke-width="2.5"/>
+    <text x="618" y="96" text-anchor="middle" fill="#e0a84b" font-family="Cinzel,serif" font-size="11" font-weight="700">SETTLEMENT MERCHANDISE (CLICK TO VIEW CARDS &amp; BUY)</text>
+    <g transform="translate(178, 218) scale(0.9)">${stripSvgWrap(svgHero(state.hero.classId, state.hero.raceId, state.hero.equip))}</g>
   `;
 
   SceneEngine.render({ sceneId: 'sanctuary', title: 'THE PIPE-HOLE SETTLEMENT', bgSvg, hotspots });
 }
 
-// 2. RODENT BLACK MARKET COUNTER SCENE
-function renderBlackMarketScene(priceFn, onHeistTalk, onBuy, onLeave) {
+// 2. RODENT BLACK MARKET COUNTER SCENE (Zero clipping, bubble sits cleanly ABOVE Rat Fence's head!)
+function renderBlackMarketScene(priceFn, onHeistTalk, onBuy, onLeave, restoreActionsFn) {
+  ensureShopVisit('rat_market');
   const wares = ['martyr_ring', 'pastry_knife', 'parrying_cleaver', 'fungal_hood', 'drain_halberd', 'echo_mandolin'];
   const hotspots = [
     {
-      id: 'rat_fence', x: 245, y: 170,
+      id: 'rat_fence', x: 205, y: 215,
       label: state.flags.heist_unlocked ? '🐀 Talk to Fence' : '🗺 Ask About Heist',
-      labelX: 245, labelY: 256, color: '#a774e8',
+      labelX: 205, labelY: 296, color: '#a774e8',
       ttTitle: 'Syndicate Rat Fence',
       ttSub: state.flags.heist_unlocked ? 'Heist Map Acquired' : 'Click to unlock Contraband Pipe Heist',
       ttBody: 'Ted\'s underground syndicate broker dealing in seized palace goods.',
       onClick: () => {
-        if (!state.flags.heist_unlocked) {
-          onHeistTalk();
-        } else {
-          SceneEngine.showBubble(245, 76, 'Rat Fence', '"You\'ve got the heist map, friend. Look for the guarded brass crate down the pipes!"');
-        }
+        DialogueEngine.start('rat_fence', {
+          speakerX: 205, speakerY: 146,
+          onDone: () => EVENTS.find(e => e.id === 'rat_market').run()
+        });
       },
       svg: `
         <g stroke="#0b1017" stroke-width="2.4">
-          <path d="M210 236 L220 156 Q245 138 270 156 L280 236 Z" fill="#281d38"/>
-          <ellipse cx="245" cy="142" rx="22" ry="18" fill="#8f7e70"/>
-          <circle cx="227" cy="126" r="8" fill="#d4a3a3"/><circle cx="263" cy="126" r="8" fill="#d4a3a3"/>
-          <circle cx="238" cy="140" r="3" fill="#fde047" stroke="none"/><circle cx="252" cy="140" r="3" fill="#fde047" stroke="none"/>
-          <path d="M222 132 Q245 112 268 132 Z" fill="#181224"/>
+          <path d="M170 278 L180 202 Q205 186 230 202 L240 278 Z" fill="#281d38"/>
+          <ellipse cx="205" cy="188" rx="22" ry="18" fill="#8f7e70"/>
+          <circle cx="187" cy="172" r="8" fill="#d4a3a3"/><circle cx="223" cy="172" r="8" fill="#d4a3a3"/>
+          <circle cx="198" cy="186" r="3" fill="#fde047" stroke="none"/><circle cx="212" cy="186" r="3" fill="#fde047" stroke="none"/>
+          <path d="M182 178 Q205 158 228 178 Z" fill="#181224"/>
         </g>`
     },
     {
-      id: 'bm_leave', x: 892, y: 175, label: '🚪 Slip Out', labelX: 888, labelY: 266, color: '#38bdf8',
+      id: 'bm_leave', x: 892, y: 196, label: '🚪 Slip Out', labelX: 890, labelY: 292, color: '#38bdf8',
       ttTitle: 'Leave Black Market', ttBody: 'Step back into the pipes.',
       onClick: onLeave,
-      svg: `<rect x="854" y="128" width="70" height="120" rx="4" fill="#080c12" stroke="#33455c" stroke-width="3"/><path d="M876 188 L902 188 M892 178 L904 188 L892 198" stroke="#38bdf8" stroke-width="3" fill="none"/>`
+      svg: `<rect x="854" y="136" width="72" height="136" rx="4" fill="#080c12" stroke="#33455c" stroke-width="3"/><path d="M876 204 L902 204 M892 194 L904 204 L892 214" stroke="#38bdf8" stroke-width="3" fill="none"/>`
     }
   ];
 
+  // 6 rare contraband items inside y=144..288 (leaves 72px clear margin above bottom dock!)
   wares.forEach((id, idx) => {
     const it = ITEMS[id], cost = priceFn(id);
+    const slotKey = `bm_slot_${idx}_${id}`;
+    const sold = isShopSlotSold('rat_market', slotKey);
     const col = idx % 3, row = Math.floor(idx / 3);
-    const ix = 430 + col * 145, iy = 188 + row * 82;
+    const ix = 425 + col * 155, iy = 148 + row * 98;
     const canAfford = state.scraps >= cost;
     const rCol = it.rarity === 'rare' ? '#e0a84b' : '#38bdf8';
+
+    if (sold) {
+      hotspots.push({
+        id: slotKey, x: ix, y: iy, disabled: true,
+        label: '✓ SOLD', labelX: ix, labelY: iy + 36, color: '#33455c', labelColor: '#64748b',
+        svg: `<rect x="${ix-36}" y="${iy-24}" width="72" height="48" rx="7" fill="rgba(12,17,24,0.6)" stroke="#2b3b4e" stroke-width="1.6" stroke-dasharray="4 3"/>`
+      });
+      return;
+    }
+
     hotspots.push({
-      id: `bm_item_${id}`, x: ix, y: iy,
+      id: slotKey, x: ix, y: iy,
       label: `${it.name.split(' ')[0]} • 🪙${cost}`, labelX: ix, labelY: iy + 36,
       color: canAfford ? rCol : '#475569',
       labelColor: canAfford ? '#fef08a' : '#94a3b8',
       ttTitle: `${it.name} (${cost} Scraps)`,
-      ttSub: `${it.rarity.toUpperCase()} • ${itemSlotLabel(it)} • Click to preview deck swap & buy`,
+      ttSub: `${it.rarity.toUpperCase()} • ${itemSlotLabel(it)} • Click to view cards & buy`,
       ttBody: `${formatBonusesShort(it.bonuses) ? formatBonusesShort(it.bonuses) + ' — ' : ''}${it.desc}`,
-      onClick: () => SceneEngine.openShopPreview(id, cost, (buyId, buyPrice) => {
-        buyItem(buyId, buyPrice);
-        EVENTS.find(e => e.id === 'rat_market').run();
+      onClick: () => SceneEngine.openShopInspect({
+        shopId: 'rat_market', slotKey, itemId: id, price: cost, restoreActionsFn,
+        onBuy: (buyId, buyPrice) => {
+          buyItem(buyId, buyPrice);
+          EVENTS.find(e => e.id === 'rat_market').run();
+        }
       }),
       svg: `
         <rect x="${ix-36}" y="${iy-24}" width="72" height="48" rx="7" fill="#171326" stroke="${canAfford ? rCol : '#33455c'}" stroke-width="2.2"/>
@@ -320,20 +504,20 @@ function renderBlackMarketScene(priceFn, onHeistTalk, onBuy, onLeave) {
   });
 
   const bgSvg = `
-    <rect width="960" height="360" fill="#0b0c16"/>
+    <rect x="-1200" y="-400" width="3360" height="1160" fill="#0b0c16"/>
     <g stroke="#252c42" stroke-width="4">
-      <line x1="100" y1="0" x2="100" y2="284"/><line x1="160" y1="0" x2="160" y2="284"/>
-      <line x1="220" y1="0" x2="220" y2="284"/><line x1="280" y1="0" x2="280" y2="284"/>
+      <line x1="80" y1="-200" x2="80" y2="284"/><line x1="140" y1="-200" x2="140" y2="284"/>
+      <line x1="200" y1="-200" x2="200" y2="284"/><line x1="260" y1="-200" x2="260" y2="284"/>
     </g>
-    <circle cx="380" cy="82" r="34" fill="#fde047" opacity="0.12"/>
-    <line x1="380" y1="0" x2="380" y2="68" stroke="#475569" stroke-width="2"/>
-    <rect x="372" y="68" width="16" height="22" rx="3" fill="#e0a84b" stroke="#0b1017" stroke-width="2"/>
-    <circle cx="715" cy="78" r="36" fill="#a774e8" opacity="0.14"/>
-    <line x1="715" y1="0" x2="715" y2="64" stroke="#475569" stroke-width="2"/>
-    <rect x="707" y="64" width="16" height="22" rx="3" fill="#a774e8" stroke="#0b1017" stroke-width="2"/>
-    <rect x="0" y="284" width="960" height="76" fill="#141824" stroke="#0b1017" stroke-width="3"/>
-    <rect x="348" y="142" width="465" height="172" rx="8" fill="#24152e" stroke="#a774e8" stroke-width="2.5"/>
-    <text x="580" y="132" text-anchor="middle" fill="#e0a84b" font-family="Cinzel,serif" font-size="11" font-weight="700">CONTRABAND CRATE (CLICK MERCHANDISE TO PREVIEW CARDS)</text>
+    <circle cx="372" cy="54" r="28" fill="#fde047" opacity="0.12"/>
+    <line x1="372" y1="-100" x2="372" y2="42" stroke="#475569" stroke-width="2"/>
+    <rect x="364" y="42" width="16" height="20" rx="3" fill="#e0a84b" stroke="#0b1017" stroke-width="2"/>
+    <circle cx="788" cy="54" r="28" fill="#a774e8" opacity="0.14"/>
+    <line x1="788" y1="-100" x2="788" y2="42" stroke="#475569" stroke-width="2"/>
+    <rect x="780" y="42" width="16" height="20" rx="3" fill="#a774e8" stroke="#0b1017" stroke-width="2"/>
+    <rect x="-1200" y="284" width="3360" height="480" fill="#141824" stroke="#0b1017" stroke-width="3"/>
+    <rect x="336" y="96" width="488" height="218" rx="8" fill="#24152e" stroke="#a774e8" stroke-width="2.5"/>
+    <text x="580" y="86" text-anchor="middle" fill="#e0a84b" font-family="Cinzel,serif" font-size="11" font-weight="700">CONTRABAND CRATE (CLICK MERCHANDISE TO VIEW CARDS)</text>
   `;
 
   SceneEngine.render({ sceneId: 'black_market', title: 'THE RODENT BLACK MARKET', bgSvg, hotspots });
@@ -373,7 +557,7 @@ function renderWallMossScene(roomTitle, roomTheme, patches, picksLeft, selectedP
   });
 
   hotspots.push({
-    id: 'moss_leave', x: 878, y: 215, label: '🚪 Move On', labelX: 874, labelY: 298, color: '#38bdf8',
+    id: 'moss_leave', x: 878, y: 215, label: '🚪 Move On', labelX: 874, labelY: 296, color: '#38bdf8',
     ttTitle: 'Leave Alcove', ttBody: 'Step back out into the corridors.',
     onClick: onLeave,
     svg: `<path d="M836 286 L836 160 Q878 118 920 160 L920 286 Z" fill="#080c12" stroke="#38bdf8" stroke-width="2.5"/><path d="M866 218 L894 218 M884 208 L894 218 L884 228" stroke="#38bdf8" stroke-width="3" fill="none"/>`
@@ -384,19 +568,19 @@ function renderWallMossScene(roomTitle, roomTheme, patches, picksLeft, selectedP
     : `<ellipse cx="480" cy="318" rx="250" ry="18" fill="#38bdf8" opacity="0.1"/>`;
 
   const bgSvg = `
-    <rect width="960" height="360" fill="${roomTheme === 'sump' ? '#0f0e1a' : '#0b141e'}"/>
+    <rect x="-1200" y="-400" width="3360" height="1160" fill="${roomTheme === 'sump' ? '#0f0e1a' : '#0b141e'}"/>
     <g stroke="#1a293a" stroke-width="2">
-      <line x1="0" y1="80" x2="960" y2="80"/><line x1="0" y1="145" x2="960" y2="145"/>
-      <line x1="0" y1="215" x2="960" y2="215"/>
+      <line x1="-1200" y1="80" x2="2160" y2="80"/><line x1="-1200" y1="145" x2="2160" y2="145"/>
+      <line x1="-1200" y1="215" x2="2160" y2="215"/>
       <line x1="160" y1="80" x2="160" y2="145"/><line x1="420" y1="80" x2="420" y2="145"/><line x1="690" y1="80" x2="690" y2="145"/>
       <line x1="280" y1="145" x2="280" y2="215"/><line x1="560" y1="145" x2="560" y2="215"/>
     </g>
-    <rect x="0" y="54" width="960" height="16" fill="#243447" stroke="#0b1017" stroke-width="2.5"/>
-    <rect x="0" y="284" width="960" height="76" fill="#141e2b" stroke="#0b1017" stroke-width="3"/>
+    <rect x="-1200" y="54" width="3360" height="16" fill="#243447" stroke="#0b1017" stroke-width="2.5"/>
+    <rect x="-1200" y="284" width="3360" height="480" fill="#141e2b" stroke="#0b1017" stroke-width="3"/>
     ${sumpBg}
     <g transform="translate(110, 232) scale(0.95)">${stripSvgWrap(svgHero(state.hero.classId, state.hero.raceId, state.hero.equip))}</g>
-    <rect x="358" y="328" width="244" height="22" rx="4" fill="rgba(14,20,29,0.88)" stroke="#38bdf8" stroke-width="1.2"/>
-    <text x="480" y="343" text-anchor="middle" fill="#cef1ff" font-family="Inter,sans-serif" font-size="11" font-weight="700">CLICK WALL MOSS PATCHES • PICKS LEFT: ${picksLeft}</text>
+    <rect x="358" y="324" width="244" height="22" rx="4" fill="rgba(14,20,29,0.88)" stroke="#38bdf8" stroke-width="1.2"/>
+    <text x="480" y="339" text-anchor="middle" fill="#cef1ff" font-family="Inter,sans-serif" font-size="11" font-weight="700">CLICK WALL MOSS PATCHES • PICKS LEFT: ${picksLeft}</text>
   `;
 
   SceneEngine.render({ sceneId: roomTheme === 'sump' ? 'weeping_sump' : 'blue_alcove', title: roomTitle.toUpperCase(), bgSvg, hotspots });

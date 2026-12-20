@@ -205,8 +205,8 @@ function startNewRun() {
     vialCharges: { holy_grease: 1 },
     humanReroll: race.id === 'human',
     companions: {
-      ted: { bond: cls.id === 'knight' ? 1 : 0, bonded: false, gear: null, romanced: false },
-      gregory: { bond: cls.id === 'knight' ? 1 : 0, bonded: false, gear: null, romanced: false }
+      ted: { bond: cls.id === 'knight' ? 1 : 0, bonded: false, gear: null, romanced: false, arcStage: 0 },
+      gregory: { bond: cls.id === 'knight' ? 1 : 0, bonded: false, gear: null, romanced: false, arcStage: 0 }
     },
     activeCompanion: null, flags: {},
     recentEvents: [], eventVisits: {}, enemyEncounters: {},
