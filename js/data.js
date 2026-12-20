@@ -109,11 +109,60 @@ const RACES = {
 };
 
 const MOSSES = {
-  blue: { id: 'blue', name: 'Blue Wall-Moss', color: '#38bdf8', unknown: 'Glowing damp fuzz.', known: '+2 Satiety, +4 HP, +4 Manergy. Safe staple.', satiety: 2, hp: 4, mn: 4 },
-  sludge: { id: 'sludge', name: 'Sludge-Coat Moss', color: '#45b572', unknown: 'Thick oily pipe moss.', known: '+2 Satiety, pauses hunger for 3 rooms.', satiety: 2, hp: 2, mn: 0, slowHunger: 3 },
-  gorge: { id: 'gorge', name: 'Gorge-Spore Moss', color: '#df8538', unknown: 'Swollen amber moss.', known: 'Full 10/10 Satiety, costs 20% Max HP.', satiety: 10, hpPctCost: 0.2, mn: 0 },
-  neon: { id: 'neon', name: 'Weeping Neon Moss', color: '#a774e8', unknown: 'Humming violet-cyan moss.', known: '+3 Satiety, +10 MN, True Sight (3 rooms), Hallucinating.', satiety: 3, hp: 0, mn: 10, trueSight: 3, hallucinate: 2 }
+  blue: { id: 'blue', name: 'Blue Wall-Moss', rarity: 1, color: '#38bdf8', unknown: 'Glowing damp blue fuzz.', known: '+2 Satiety, +4 HP, +4 Manergy. Safe staple.', satiety: 2, hp: 4, mn: 4 },
+  sludge: { id: 'sludge', name: 'Sludge-Coat Moss', rarity: 3, color: '#45b572', unknown: 'Thick oily pipe moss.', known: '+2 Satiety, +2 HP, pauses hunger for 3 rooms.', satiety: 2, hp: 2, mn: 0, slowHunger: 3 },
+  gorge: { id: 'gorge', name: 'Gorge-Spore Moss', rarity: 4, color: '#df8538', unknown: 'Swollen amber spore-bulb.', known: 'Full 10/10 Satiety, costs 20% Max HP.', satiety: 10, hpPctCost: 0.2, mn: 0 },
+  neon: { id: 'neon', name: 'Weeping Neon Moss', rarity: 4, color: '#a774e8', unknown: 'Humming violet-cyan tendrils.', known: '+3 Satiety, +10 MN, True Sight (3 rooms), Hallucinating.', satiety: 3, hp: 0, mn: 10, trueSight: 3, hallucinate: 2 }
 };
+
+// Physical Trap Hazards (scaled against Relative WIS vs Trap Secrecy)
+const TRAPS = {
+  rust_snare: {
+    id: 'rust_snare', name: 'Rusted Rat-Catcher Snare', secrecy: 3, kind: 'snare',
+    spotHint: 'Jagged iron jaws half-buried under damp blue moss.',
+    caughtText: 'CLANG! A rusted iron rat-catcher snaps shut around your boot, pinning you to the wet cobblestones!',
+    disarmStat: 'dex', disarmDc: 3, disarmReward: { scraps: 10, item: 'rusted_shiv', xp: 20 },
+    escapes: [
+      { stat: 'str', dc: 3, label: '💪 [STR 3+] Pry the iron jaws open', ok: 'You wrench the rusted spring apart cleanly!', failDmg: 5, failMsg: 'The jaws bite deeper as you tear free (-5 HP).' },
+      { stat: 'dex', dc: 3, label: '⚡ [DEX 3+] Pick the release latch', ok: 'Click! You unhook the latch and pocket a rusted shiv.', okItem: 'rusted_shiv', failDmg: 4, failMsg: 'Your fingers slip on the wet spring (-4 HP).' }
+    ],
+    forceDmg: 5, forceSat: 1, forceMsg: 'You yank your boot free, bruising your ankle (-5 HP, -1 Satiety).'
+  },
+  steam_vent: {
+    id: 'steam_vent', name: 'Pressurized Gravy-Steam Vent', secrecy: 4, kind: 'steam',
+    spotHint: 'A hairline crack in an overhead brass pipe hissing dangerously.',
+    caughtText: 'HISS! A pressurized kitchen pipe bursts across the corridor, pinning you behind scalding gravy-steam!',
+    disarmStat: 'wis', disarmDc: 3, disarmReward: { scraps: 12, xp: 22 },
+    escapes: [
+      { stat: 'dex', dc: 3, label: '⚡ [DEX 3+] Dive under the scalding jet', ok: 'You slide cleanly beneath the steam plume!', failDmg: 6, failMsg: 'Hot vapor singes your shoulder (-6 HP).' },
+      { stat: 'wis', dc: 3, label: '👁 [WIS 3+] Crank the relief valve shut', ok: 'You vent the pressure safely and spot 10 loose Scraps!', okScraps: 10, failDmg: 4, failMsg: 'Wrong turn—a quick burst scalds your hand (-4 HP).' }
+    ],
+    forceDmg: 6, forceSat: 0, forceMsg: 'You shield your face and sprint straight through the scalding mist (-6 HP).'
+  },
+  grease_grate: {
+    id: 'grease_grate', name: 'Slippery Royal Grease Chute', secrecy: 3, kind: 'grate',
+    spotHint: 'Loose floor grate coated in glistening palace duck fat.',
+    caughtText: 'WHOOSH! The greased iron floor grate swings open beneath your feet—you grab the slick rim just above a runoff drop!',
+    disarmStat: 'str', disarmDc: 3, disarmReward: { scraps: 14, xp: 20 },
+    escapes: [
+      { stat: 'str', dc: 3, label: '💪 [STR 3+] Haul yourself back onto dry stone', ok: 'You heave yourself up with zero scrapes!', failDmg: 4, failScraps: 6, failMsg: 'You slip halfway before climbing out (-4 HP, dropped 6 Scraps).' },
+      { stat: 'dex', dc: 3, label: '⚡ [DEX 3+] Swing onto the dry masonry ledge', ok: 'Clean vault! You even snag a pouch wedged in the grate (+8 Scraps).', okScraps: 8, failDmg: 5, failMsg: 'Your boot skids on duck fat (-5 HP).' }
+    ],
+    forceDmg: 4, forceSat: 1, forceScraps: 6, forceMsg: 'You scramble up covered in cold gravy (-4 HP, -1 Satiety, lost 6 Scraps).'
+  },
+  tripwire_bell: {
+    id: 'tripwire_bell', name: 'Bureaucratic Tripwire Alarm', secrecy: 4, kind: 'wire',
+    spotHint: 'A taut copper wire strung ankle-high to an overhead brass bell.',
+    caughtText: 'TING-A-LING! Your shin catches a taut copper wire—an overhead alarm bell swings down as a heavy audit-weight drops!',
+    disarmStat: 'dex', disarmDc: 3, disarmReward: { scraps: 12, item: 'pocket_sand', xp: 24 },
+    escapes: [
+      { stat: 'dex', dc: 3, label: '⚡ [DEX 3+] Snip the wire & catch the weight', ok: 'Silent catch! You salvage Pocket Sand from the counterweight.', okItem: 'pocket_sand', failDmg: 5, failMn: 4, failMsg: 'The brass weight clips your helmet as the bell tolls (-5 HP, -4 MN).' },
+      { stat: 'cha', dc: 3, label: '💬 [CHA 3+] Yell "ROUTINE DRILL!" into the vent', ok: 'A muffled guard mutters "oh, carry on" and resets the latch!', failDmg: 4, failMn: 5, failMsg: 'Nobody buys it—the screeching alarm rattles your nerves (-4 HP, -5 MN).' }
+    ],
+    forceDmg: 4, forceMn: 5, forceMsg: 'You tear through the tangled wire while the bell clangs wildly (-4 HP, -5 MN).'
+  }
+};
+const TRAP_KEYS = Object.keys(TRAPS);
 
 /* Strict Slot-to-Role Gear Rules:
    - Main Hand (1H): 2 cards + secondary stats (Crit/Dodge/Def/Guard)

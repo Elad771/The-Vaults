@@ -443,21 +443,127 @@ function renderStageBg() {
 }
 
 // Renders dynamic 1-path (Vault Door/Stairs), 2-path (T-Junction), or 3-path (X-Junction) SVG Intersection
+function stripSvgWrap(svgStr) {
+  if (!svgStr) return '';
+  const openEnd = svgStr.indexOf('>');
+  const closeStart = svgStr.lastIndexOf('</svg>');
+  if (openEnd === -1 || closeStart === -1) return svgStr;
+  return svgStr.slice(openEnd + 1, closeStart);
+}
+
 function renderVisualIntersection(picked) {
   const layer = document.getElementById('intersection-layer');
   if (!picked || !picked.length) { layer.classList.remove('active'); layer.innerHTML = ''; return; }
+  if (typeof SceneEngine !== 'undefined') SceneEngine.clear();
   layer.classList.add('active');
 
   const catColors = { combat: '#dc4c4c', salvage: '#38bdf8', safe: '#e0a84b', mystery: '#a774e8' };
   const catNames = { combat: 'DANGER', salvage: 'SALVAGE', safe: 'SANCTUARY', mystery: 'MYSTERY' };
 
   const cueArt = (cue, cx, cy) => {
-    if (cue === 'moss') return `<path d="M${cx-42} ${cy+68} Q${cx-18} ${cy+42} ${cx+10} ${cy+56} Q${cx+30} ${cy+44} ${cx+46} ${cy+68} Z" fill="#38bdf8" opacity="0.8"/>`;
-    if (cue === 'smoke') return `<path d="M${cx-12} ${cy+65} Q${cx-24} ${cy+35} ${cx-4} ${cy+15} Q${cx+14} ${cy-5} ${cx} ${cy-28}" stroke="#94a3b8" stroke-width="6" fill="none" opacity="0.45" stroke-linecap="round"/><circle cx="${cx}" cy="${cy+62}" r="10" fill="#df8538" opacity="0.75"/>`;
-    if (cue === 'pipes') return `<rect x="${cx-44}" y="${cy-20}" width="88" height="10" rx="3" fill="#475569"/><rect x="${cx-34}" y="${cy+18}" width="12" height="50" fill="#64748b"/>`;
-    if (cue === 'seals') return `<circle cx="${cx}" cy="${cy+22}" r="16" fill="#dc4c4c" opacity="0.8" stroke="#e0a84b" stroke-width="2.5"/><rect x="${cx-24}" y="${cy-14}" width="48" height="24" rx="2" fill="#e8dcc4" opacity="0.75"/>`;
-    if (cue === 'candles') return `<rect x="${cx-20}" y="${cy+46}" width="8" height="22" fill="#e8dcc4"/><circle cx="${cx-16}" cy="${cy+40}" r="6" fill="#fde047" opacity="0.9"/><rect x="${cx+14}" y="${cy+50}" width="8" height="18" fill="#e8dcc4"/><circle cx="${cx+18}" cy="${cy+44}" r="5" fill="#fde047" opacity="0.9"/>`;
-    return `<path d="M${cx-26} ${cy+6} L${cx-8} ${cy+44} M${cx-6} ${cy+2} L${cx+12} ${cy+40} M${cx+14} ${cy+8} L${cx+28} ${cy+44}" stroke="#dc4c4c" stroke-width="4" stroke-linecap="round" opacity="0.8"/>`;
+    if (cue === 'campfire') {
+      return `
+        <ellipse cx="${cx}" cy="${cy+60}" rx="46" ry="18" fill="#df8538" opacity="0.22"/>
+        <path d="M${cx-24} ${cy+66} L${cx-6} ${cy+54} L${cx+16} ${cy+66} Z" fill="#5e3a24" stroke="#0b1017" stroke-width="2"/>
+        <path d="M${cx-14} ${cy+62} Q${cx-12} ${cy+36} ${cx} ${cy+26} Q${cx+14} ${cy+38} ${cx+12} ${cy+62} Z" fill="#f97316"/>
+        <path d="M${cx-6} ${cy+60} Q${cx} ${cy+40} ${cx+6} ${cy+60} Z" fill="#fde047"/>
+        <path d="M${cx-6} ${cy+20} Q${cx-16} ${cy-2} ${cx+2} ${cy-22} Q${cx+14} ${cy-36} ${cx+4} ${cy-52}" stroke="#94a3b8" stroke-width="5" fill="none" opacity="0.4" stroke-linecap="round"/>
+        <circle cx="${cx+10}" cy="${cy+8}" r="2.2" fill="#fde047" opacity="0.85"/><circle cx="${cx-12}" cy="${cy-6}" r="1.8" fill="#f97316" opacity="0.8"/>`;
+    }
+    if (cue === 'blackmarket') {
+      return `
+        <rect x="${cx-44}" y="${cy-8}" width="88" height="74" fill="none" stroke="#33455c" stroke-width="3"/>
+        <line x1="${cx-22}" y1="${cy-8}" x2="${cx-22}" y2="${cy+66}" stroke="#33455c" stroke-width="3"/>
+        <line x1="${cx}" y1="${cy-8}" x2="${cx}" y2="${cy+66}" stroke="#33455c" stroke-width="3"/>
+        <line x1="${cx+22}" y1="${cy-8}" x2="${cx+22}" y2="${cy+66}" stroke="#33455c" stroke-width="3"/>
+        <circle cx="${cx-28}" cy="${cy+12}" r="10" fill="#fde047" opacity="0.22"/>
+        <rect x="${cx-33}" y="${cy+4}" width="10" height="14" rx="2" fill="#e0a84b" stroke="#0b1017" stroke-width="1.8"/>
+        <circle cx="${cx+26}" cy="${cy+20}" r="10" fill="#a774e8" opacity="0.25"/>
+        <rect x="${cx+21}" y="${cy+12}" width="10" height="14" rx="2" fill="#a774e8" stroke="#0b1017" stroke-width="1.8"/>
+        <ellipse cx="${cx}" cy="${cy+58}" rx="28" ry="8" fill="#5e2a4a" stroke="#e0a84b" stroke-width="1.5"/>
+        <circle cx="${cx-8}" cy="${cy+56}" r="3" fill="#fde047"/><circle cx="${cx+6}" cy="${cy+58}" r="2.5" fill="#fde047"/>`;
+    }
+    if (cue === 'blunderbuss') {
+      return `
+        <rect x="${cx-38}" y="${cy+10}" width="76" height="56" rx="3" fill="#0d141f" stroke="#33455c" stroke-width="3"/>
+        <line x1="${cx-14}" y1="${cy+10}" x2="${cx-14}" y2="${cy+66}" stroke="#2a3a4f" stroke-width="3"/>
+        <line x1="${cx+14}" y1="${cy+10}" x2="${cx+14}" y2="${cy+66}" stroke="#2a3a4f" stroke-width="3"/>
+        <circle cx="${cx-24}" cy="${cy+30}" r="3.5" fill="#fde047"/><circle cx="${cx-12}" cy="${cy+30}" r="3.5" fill="#fde047"/>
+        <rect x="${cx-4}" y="${cy+36}" width="32" height="7" rx="1.5" fill="#475569" stroke="#0b1017" stroke-width="2"/>
+        <polygon points="${cx+26},${cy+32} ${cx+40},${cy+27} ${cx+40},${cy+50} ${cx+26},${cy+45}" fill="#e0a84b" stroke="#0b1017" stroke-width="2"/>
+        <path d="M${cx+43} ${cy+36} Q${cx+52} ${cy+22} ${cx+44} ${cy+10}" stroke="#94a3b8" stroke-width="3.5" fill="none" opacity="0.55" stroke-linecap="round"/>`;
+    }
+    if (cue === 'barrel_monk') {
+      return `
+        <ellipse cx="${cx-6}" cy="${cy+46}" rx="34" ry="22" fill="#5e3e26" stroke="#0b1017" stroke-width="2.5"/>
+        <line x1="${cx-20}" y1="${cy+26}" x2="${cx-20}" y2="${cy+66}" stroke="#33455c" stroke-width="3"/>
+        <line x1="${cx+8}" y1="${cy+26}" x2="${cx+8}" y2="${cy+66}" stroke="#33455c" stroke-width="3"/>
+        <circle cx="${cx+22}" cy="${cy+44}" r="11" fill="#0a0f16"/>
+        <circle cx="${cx+19}" cy="${cy+42}" r="2.2" fill="#e8e2d5"/><circle cx="${cx+26}" cy="${cy+42}" r="2.2" fill="#e8e2d5"/>
+        <rect x="${cx-42}" y="${cy+48}" width="7" height="18" fill="#e8dcc4"/><circle cx="${cx-38}" cy="${cy+43}" r="5.5" fill="#fde047"/>`;
+    }
+    if (cue === 'shrine') {
+      return `
+        <ellipse cx="${cx}" cy="${cy+60}" rx="38" ry="10" fill="#16485e" stroke="#38bdf8" stroke-width="2"/>
+        <path d="M${cx-14} ${cy+54} L${cx-10} ${cy+12} Q${cx} ${cy-2} ${cx+10} ${cy+12} L${cx+14} ${cy+54} Z" fill="#64748b" stroke="#0b1017" stroke-width="2"/>
+        <circle cx="${cx}" cy="${cy+2}" r="10" fill="#7c8ea3" stroke="#0b1017" stroke-width="2"/>
+        <circle cx="${cx}" cy="${cy+2}" r="16" fill="none" stroke="#e0a84b" stroke-width="1.8" stroke-dasharray="3 3"/>
+        <rect x="${cx-34}" y="${cy+42}" width="7" height="18" fill="#e8dcc4"/><circle cx="${cx-30}" cy="${cy+37}" r="5" fill="#fde047"/>
+        <rect x="${cx+27}" y="${cy+44}" width="7" height="16" fill="#e8dcc4"/><circle cx="${cx+30}" cy="${cy+39}" r="5" fill="#fde047"/>`;
+    }
+    if (cue === 'moss_blue') {
+      return `
+        <path d="M${cx-48} ${cy+68} Q${cx-32} ${cy+28} ${cx-8} ${cy+44} Q${cx+14} ${cy+20} ${cx+36} ${cy+42} L${cx+48} ${cy+68} Z" fill="#38bdf8" opacity="0.82"/>
+        <path d="M${cx-36} ${cy+10} Q${cx-10} ${cy-6} ${cx+8} ${cy+14} Q${cx-8} ${cy+22} ${cx-36} ${cy+10} Z" fill="#45b572" opacity="0.88"/>
+        <circle cx="${cx-18}" cy="${cy+52}" r="4" fill="#e0f7ff" opacity="0.7"/><circle cx="${cx+18}" cy="${cy+46}" r="3.5" fill="#e0f7ff" opacity="0.7"/>`;
+    }
+    if (cue === 'moss_sump') {
+      return `
+        <ellipse cx="${cx}" cy="${cy+62}" rx="44" ry="11" fill="#1f1636" stroke="#a774e8" stroke-width="2"/>
+        <path d="M${cx-42} ${cy+24} Q${cx-26} ${cy+2} ${cx-10} ${cy+26} Q${cx-26} ${cy+34} ${cx-42} ${cy+24} Z" fill="#df8538" opacity="0.9"/>
+        <path d="M${cx+10} ${cy+48} C${cx+16} ${cy+16} ${cx+34} ${cy+12} ${cx+42} ${cy+46}" fill="none" stroke="#a774e8" stroke-width="5" stroke-linecap="round"/>
+        <circle cx="${cx+24}" cy="${cy+22}" r="5" fill="#c084fc"/><circle cx="${cx+36}" cy="${cy+30}" r="3.5" fill="#38bdf8"/>`;
+    }
+    if (cue === 'pantry') {
+      return `
+        <rect x="${cx-36}" y="${cy-4}" width="72" height="72" rx="4" fill="#1e293b" stroke="#475569" stroke-width="3"/>
+        <circle cx="${cx}" cy="${cy+32}" r="22" fill="none" stroke="#e0a84b" stroke-width="5"/>
+        <line x1="${cx-20}" y1="${cy+32}" x2="${cx+20}" y2="${cy+32}" stroke="#e0a84b" stroke-width="4"/>
+        <line x1="${cx}" y1="${cy+12}" x2="${cx}" y2="${cy+52}" stroke="#e0a84b" stroke-width="4"/>
+        <circle cx="${cx}" cy="${cy+32}" r="6" fill="#5e4414" stroke="#e0a84b" stroke-width="2"/>`;
+    }
+    if (cue === 'seals') {
+      return `
+        <rect x="${cx-34}" y="${cy+2}" width="38" height="48" rx="2" fill="#e8dcc4" opacity="0.82" transform="rotate(-8 ${cx-15} ${cy+26})"/>
+        <rect x="${cx-4}" y="${cy+12}" width="38" height="46" rx="2" fill="#f5ebd6" opacity="0.9" transform="rotate(6 ${cx+15} ${cy+35})"/>
+        <circle cx="${cx+12}" cy="${cy+38}" r="14" fill="#dc4c4c" stroke="#e0a84b" stroke-width="2.5"/>
+        <circle cx="${cx+12}" cy="${cy+38}" r="6" fill="none" stroke="#fde047" stroke-width="1.5"/>`;
+    }
+    if (cue === 'ogre') {
+      return `
+        <line x1="${cx-32}" y1="${cy+62}" x2="${cx+20}" y2="${cy-4}" stroke="#64748b" stroke-width="6" stroke-linecap="round"/>
+        <ellipse cx="${cx+24}" cy="${cy-6}" rx="15" ry="9" transform="rotate(-35 ${cx+24} ${cy-6})" fill="#94a3b8" stroke="#0b1017" stroke-width="2"/>
+        <path d="M${cx-28} ${cy+66} Q${cx} ${cy+42} ${cx+28} ${cy+66} Z" fill="#334155" stroke="#0b1017" stroke-width="2"/>
+        <circle cx="${cx-18}" cy="${cy+20}" r="3" fill="#dc4c4c"/><circle cx="${cx-8}" cy="${cy+20}" r="3" fill="#dc4c4c"/>`;
+    }
+    if (cue === 'heist') {
+      return `
+        <rect x="${cx-28}" y="${cy+24}" width="56" height="42" rx="3" fill="#5e3e26" stroke="#e0a84b" stroke-width="2.5"/>
+        <line x1="${cx-28}" y1="${cy+44}" x2="${cx+28}" y2="${cy+44}" stroke="#e0a84b" stroke-width="3"/>
+        <line x1="${cx-40}" y1="${cy-10}" x2="${cx+36}" y2="${cy+66}" stroke="#94a3b8" stroke-width="3.5"/>
+        <line x1="${cx+40}" y1="${cy-10}" x2="${cx-36}" y2="${cy+66}" stroke="#94a3b8" stroke-width="3.5"/>`;
+    }
+    if (cue === 'reliquary') {
+      return `
+        <line x1="${cx}" y1="${cy-18}" x2="${cx}" y2="${cy+20}" stroke="#e0a84b" stroke-width="2.5" stroke-dasharray="3 2"/>
+        <polygon points="${cx-16},${cy+20} ${cx+16},${cy+20} ${cx+11},${cy+42} ${cx-11},${cy+42}" fill="#4a3d59" stroke="#0b1017" stroke-width="2.5"/>
+        <circle cx="${cx}" cy="${cy+31}" r="6" fill="#dc4c4c"/>
+        <path d="M${cx-26} ${cy+62} Q${cx} ${cy+44} ${cx+26} ${cy+62}" fill="none" stroke="#a774e8" stroke-width="4" opacity="0.55"/>`;
+    }
+    return `
+      <path d="M${cx-30} ${cy+4} L${cx-10} ${cy+48} M${cx-8} ${cy} L${cx+12} ${cy+44} M${cx+14} ${cy+6} L${cx+30} ${cy+48}" stroke="#dc4c4c" stroke-width="4.5" stroke-linecap="round" opacity="0.85"/>
+      <circle cx="${cx-24}" cy="${cy-12}" r="3" fill="#fde047"/><circle cx="${cx-14}" cy="${cy-12}" r="3" fill="#fde047"/>
+      <circle cx="${cx+22}" cy="${cy+56}" r="4.5" fill="#a774e8" opacity="0.8"/>`;
   };
 
   let layoutTitle = picked.length === 1 ? 'SINGLE VAULT GATE' : (picked.length === 2 ? 'T-JUNCTION CORRIDOR' : 'X-JUNCTION CROSSROADS');
@@ -471,24 +577,35 @@ function renderVisualIntersection(picked) {
     const showInsight = intel.tier >= 3;
     const showExact = intel.tier >= 2;
     const showCat = intel.tier >= 1;
+    const trapSpotted = ev._trap && canSpotTrap(ev._trap);
+
     const strokeCol = showCat ? catColors[ev.cat] : '#3a4f69';
     const labelTop = showExact ? (showInsight ? `★ ${ev.title}` : ev.title) : (showCat ? catNames[ev.cat] : `PATH ${s.arr}`);
-    const ttTitle = showExact ? ev.title : (showCat ? `${catNames[ev.cat]} Corridor` : 'Unknown Corridor');
+    const ttTitle = showExact ? ev.title : (showCat ? `${catNames[ev.cat]} Corridor` : `Uncharted Path ${s.arr}`);
     const ttSub = showInsight
-      ? `★ WIS Insight (WIS ${intel.effWis} vs Secrecy ${intel.secrecy} • +15% XP)`
+      ? `★ WIS Insight (WIS ${intel.effWis} vs Secrecy ${intel.secrecy} • +10 XP)`
       : (showExact
         ? `Exact Read (WIS ${intel.effWis} vs Secrecy ${intel.secrecy})`
         : (showCat
           ? `Category Aura (WIS ${intel.effWis} vs Secrecy ${intel.secrecy})`
-          : `Unidentified (WIS ${intel.effWis} vs Secrecy ${intel.secrecy})`));
-    const ttBody = showInsight && ev.insightNote ? `${ev.clue} — ★ ${ev.insightNote}` : ev.clue;
+          : `Inspect the terrain clues visually (WIS ${intel.effWis} vs Secrecy ${intel.secrecy})`));
+    const trapTxt = trapSpotted ? ` ⚠ TRAP SPOTTED: ${ev._trap.name}!` : '';
+    const ttBody = (showInsight && ev.insightNote ? `★ ${ev.insightNote}` : (ev.sensory || ev.clue)) + trapTxt;
+
+    const trapGlint = trapSpotted ? `
+      <g class="trap-glint">
+        <ellipse cx="${s.x}" cy="284" rx="42" ry="7" fill="#dc4c4c" opacity="0.28"/>
+        <rect x="${s.x - 42}" y="264" width="84" height="18" rx="4" fill="#591c1c" stroke="#f87171" stroke-width="1.5"/>
+        <text x="${s.x}" y="276" text-anchor="middle" fill="#fecaca" font-family="Inter,sans-serif" font-size="9.5" font-weight="800">⚠ TRAP</text>
+      </g>` : '';
 
     return `<g class="arch-hotspot" onclick="pickPathway(${i})" data-tt-title="${ttTitle}" data-tt-sub="${ttSub}" data-tt-body="${ttBody}">
       <path d="M${s.x - s.w/2} 290 L${s.x - s.w/2} 130 Q${s.x} 48 ${s.x + s.w/2} 130 L${s.x + s.w/2} 290 Z"
-        fill="#090e15" stroke="${strokeCol}" stroke-width="${showInsight ? 5.5 : (showCat ? 4.5 : 3.5)}"/>
+        fill="#080d14" stroke="${strokeCol}" stroke-width="${showInsight ? 5.5 : (showCat ? 4.5 : 3.5)}"/>
       ${showCat ? `<path d="M${s.x - s.w/2 + 8} 286 L${s.x - s.w/2 + 8} 134 Q${s.x} 60 ${s.x + s.w/2 - 8} 134 L${s.x + s.w/2 - 8} 286 Z" fill="${strokeCol}" opacity="${showInsight ? 0.17 : 0.11}"/>` : ''}
       ${picked.length === 1 ? `<line x1="${s.x-80}" y1="240" x2="${s.x+80}" y2="240" stroke="#2c3e54" stroke-width="5"/><line x1="${s.x-65}" y1="262" x2="${s.x+65}" y2="262" stroke="#2c3e54" stroke-width="5"/>` : ''}
       ${cueArt(ev.cue, s.x, 215)}
+      ${trapGlint}
       <rect x="${s.x - 86}" y="300" width="172" height="24" rx="4" fill="#141c27" stroke="${strokeCol}" stroke-width="1.5"/>
       <text x="${s.x}" y="316" text-anchor="middle" fill="${showCat ? strokeCol : '#e8e2d5'}" font-family="Cinzel,serif" font-size="11" font-weight="700">${labelTop.slice(0, 22)}</text>
     </g>`;
@@ -496,9 +613,18 @@ function renderVisualIntersection(picked) {
 
   layer.innerHTML = `<svg viewBox="0 0 960 360" preserveAspectRatio="xMidYMid slice" width="100%" height="100%">
     <rect width="960" height="360" fill="#0d131c"/>
+    <g stroke="#182230" stroke-width="1.5" opacity="0.8">
+      <line x1="0" y1="68" x2="960" y2="68"/><line x1="0" y1="108" x2="960" y2="108"/>
+      <line x1="0" y1="158" x2="960" y2="158"/><line x1="0" y1="218" x2="960" y2="218"/>
+    </g>
+    <rect x="0" y="34" width="960" height="14" fill="#1a2636" stroke="#0b1017" stroke-width="2"/>
+    <rect x="115" y="30" width="14" height="22" rx="2" fill="#2c3e54"/>
+    <rect x="473" y="30" width="14" height="22" rx="2" fill="#2c3e54"/>
+    <rect x="830" y="30" width="14" height="22" rx="2" fill="#2c3e54"/>
     <rect x="0" y="288" width="960" height="72" fill="#151f2d" stroke="#0b1017" stroke-width="3"/>
-    <rect x="370" y="12" width="220" height="24" rx="4" fill="rgba(14,19,27,0.88)" stroke="#33455c" stroke-width="1.5"/>
-    <text x="480" y="28" text-anchor="middle" fill="#e0a84b" font-family="Cinzel,serif" font-size="11.5" font-weight="700">${layoutTitle}</text>
+    <ellipse cx="480" cy="336" rx="220" ry="12" fill="#38bdf8" opacity="0.09"/>
+    <rect x="370" y="8" width="220" height="24" rx="4" fill="rgba(14,19,27,0.92)" stroke="#33455c" stroke-width="1.5"/>
+    <text x="480" y="24" text-anchor="middle" fill="#e0a84b" font-family="Cinzel,serif" font-size="11.5" font-weight="700">${layoutTitle}</text>
     ${arches}
   </svg>`;
 }

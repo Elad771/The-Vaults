@@ -130,7 +130,10 @@ const AudioEngine = (() => {
       tone(92, 0.08, 'sine', 0.06, 74, 0.06);
     },
     dodge: () => { noise(0.08, 0.05); tone(70, 0.1, 'sine', 0.05, 84); },
-    block: () => { tone(56, 0.07, 'triangle', 0.09, 48); tone(74, 0.09, 'square', 0.04, 68, 0.02); }
+    block: () => { tone(56, 0.07, 'triangle', 0.09, 48); tone(74, 0.09, 'square', 0.04, 68, 0.02); },
+    trapSnap: () => { noise(0.16, 0.16); tone(38, 0.22, 'sawtooth', 0.14, 24); tone(78, 0.07, 'square', 0.08, 42, 0.03); },
+    steam: () => { noise(0.38, 0.13); tone(58, 0.32, 'triangle', 0.05, 44); },
+    disarm: () => { tone(68, 0.06, 'triangle', 0.07, 74); tone(80, 0.1, 'sine', 0.07, 86, 0.06); }
   };
 
   return {

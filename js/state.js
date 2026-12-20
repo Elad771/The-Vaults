@@ -139,6 +139,23 @@ function getRoomIntel(ev) {
   const tier = margin >= 4 ? 3 : (margin >= 2 ? 2 : (margin >= 0 ? 1 : 0));
   return { secrecy, effWis, margin, tier, visits };
 }
+function getTrapSense() {
+  let bonus = 0;
+  if (state.hero.classId === 'rogue') bonus += 2;
+  if (state.hero.raceId === 'elf') bonus += 1;
+  if (state.trueSight > 0) bonus += 4;
+  return getStat('wis') + bonus;
+}
+function canSpotTrap(trap) {
+  if (!trap) return false;
+  return getTrapSense() >= (trap.secrecy || 3);
+}
+function isMossIdentified(mossId) {
+  const m = MOSSES[mossId];
+  if (!m) return false;
+  if (state.knownMosses.includes(mossId)) return true;
+  return (getStat('wis') + (state.trueSight > 0 ? 4 : 0)) >= (m.rarity || 3);
+}
 function getEnemyIntentIntel(e) {
   const cunning = e.cunning || 3;
   const seen = state.enemyEncounters[e.tKey] || 1;
@@ -376,6 +393,7 @@ function setMobileCombatTab(tab) {
 function setDockMode(mode) {
   const isC = mode === 'combat';
   if (typeof clearCombatOverlays === 'function') clearCombatOverlays();
+  if (isC && typeof SceneEngine !== 'undefined') SceneEngine.clear();
   const dock = document.getElementById('bottom-dock');
   dock.className = `bottom-dock ${isC ? 'mode-combat' : 'mode-explore'}`;
   const mTabs = document.getElementById('mobile-combat-tabs');

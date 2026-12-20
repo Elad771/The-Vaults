@@ -1,5 +1,5 @@
 /* ============================================================================
-   10. 14 CHAPTER I EVENTS + 3 LINKED CONSEQUENCE CHAINS + VISUAL LEADS
+   10. CHAPTER I EVENTS, PHYSICAL TRAPS, WALL-MOSS PICKING & INTERACTIVE SCENES
    ============================================================================ */
 function awardNextLead() {
   const next = LEAD_ARTIFACTS.find(a => !state.discoveredLeads.includes(a.id));
@@ -22,230 +22,593 @@ function awardNextLead() {
   `);
 }
 
+// ==================== WALL-MOSS INTERACTIVE ROOM CONTROLLER ====================
+let activeMossRoom = null;
+
+function startWallMossRoom(roomId, title, theme, patches) {
+  const dwarfBonus = state.hero.raceId === 'dwarf' ? 1 : 0;
+  activeMossRoom = {
+    roomId, title, theme, patches,
+    picksLeft: 2 + dwarfBonus,
+    selectedIdx: null,
+    statusNote: `Click any moss cluster directly on the damp walls to Harvest, Study, or Eat straight off the stone!${state.hero.raceId === 'dwarf' ? ' (Dwarf: 2x yield & +1 pick!)' : ''}`
+  };
+  renderActiveMossRoom();
+}
+
+function renderActiveMossRoom() {
+  const rm = activeMossRoom;
+  if (!rm) return;
+  const leaveFn = () => { activeMossRoom = null; presentPathways('You wipe damp moss spores from your gloves and continue down the pipes.'); };
+  const onSelectPatch = idx => {
+    if (rm.patches[idx]?.picked) return;
+    rm.selectedIdx = idx;
+    renderActiveMossRoom();
+  };
+
+  renderWallMossScene(rm.title, rm.theme, rm.patches, rm.picksLeft, rm.selectedIdx, onSelectPatch, leaveFn);
+
+  const choices = [];
+  if (rm.selectedIdx !== null && rm.patches[rm.selectedIdx] && !rm.patches[rm.selectedIdx].picked) {
+    const p = rm.patches[rm.selectedIdx];
+    const m = MOSSES[p.mossId];
+    const known = isMossIdentified(p.mossId);
+    const mult = state.hero.raceId === 'dwarf' ? 2 : 1;
+    const riskLbl = p.check ? ` [${p.check.stat.toUpperCase()} ${p.check.dc}+]` : '';
+
+    const resolvePatchAction = (mode) => {
+      const execute = () => {
+        p.picked = true;
+        rm.picksLeft = Math.max(0, rm.picksLeft - 1);
+        rm.selectedIdx = null;
+        if (mode === 'harvest') {
+          AudioEngine.sfx.moss();
+          const qty = (p.qty || 1) * mult;
+          state.mossBag[p.mossId] += qty;
+          gainXP(p.xp || 15);
+          rm.statusNote = `Harvested +${qty} ${known ? m.name : 'Wall Moss'} into your pouch!`;
+          if (p.leadChance && Math.random() < p.leadChance) { awardNextLead(); rm.statusNote += ' Spotted a hidden Lead behind the roots!'; }
+        } else {
+          state.mossBag[p.mossId] += 1;
+          consumeMoss(p.mossId);
+          gainXP(10);
+          rm.statusNote = `You ate ${m.name} straight off the damp wall!`;
+        }
+        if (rm.picksLeft <= 0 || rm.patches.every(x => x.picked)) {
+          const note = rm.statusNote;
+          activeMossRoom = null;
+          presentPathways(note);
+        } else {
+          renderActiveMossRoom();
+        }
+      };
+
+      if (p.check) {
+        statCheck(p.check.stat, p.check.dc, execute, () => {
+          damageHero(p.check.failDmg || 3);
+          rm.statusNote = `${p.check.failMsg || 'Slipped on wet stone!'} (-${p.check.failDmg || 3} HP)`;
+          if (state.hero.hp <= 0) { activeMossRoom = null; triggerStrike('Collapsed while harvesting Vault moss!'); return; }
+          renderActiveMossRoom();
+        });
+      } else {
+        execute();
+      }
+    };
+
+    choices.push({
+      text: `🌿 Harvest ${known ? m.name : 'Unknown Moss'} (+${(p.qty||1)*mult})${riskLbl}`,
+      hint: known ? m.known : m.unknown,
+      fn: () => resolvePatchAction('harvest')
+    });
+    choices.push({
+      text: `😋 Eat ${known ? m.name : 'Unknown Moss'} straight off the wall${riskLbl}`,
+      hint: 'Immediate effects without using a bag slot (discovers unknown strains!).',
+      fn: () => resolvePatchAction('eat')
+    });
+    if (!known) {
+      choices.push({
+        text: `👁 [WIS ${m.rarity}+] Study & identify this moss safely (+15 XP)`,
+        fn: () => statCheck('wis', m.rarity, () => {
+          discoverMoss(p.mossId);
+          gainXP(15);
+          rm.statusNote = `Identified ${m.name}: ${m.known}`;
+          renderActiveMossRoom();
+        }, () => {
+          rm.statusNote = 'Just looks like damp, mildly glowing fuzz.';
+          renderActiveMossRoom();
+        })
+      });
+    }
+  } else {
+    rm.patches.forEach((p, idx) => {
+      if (p.picked) return;
+      const known = isMossIdentified(p.mossId);
+      const m = MOSSES[p.mossId];
+      choices.push({
+        text: `🌿 Inspect ${known ? m.name : 'Unknown Wall Moss'} (${p.spot})`,
+        hint: p.check ? `Risky reach (${p.check.stat.toUpperCase()} ${p.check.dc}+)` : 'Safe reach — click wall patch or button',
+        fn: () => onSelectPatch(idx)
+      });
+    });
+  }
+  choices.push({ text: '🚪 Leave Alcove', fn: leaveFn });
+
+  setEventUI(rm.title, `Wall-Moss Picking • ${rm.picksLeft} Pick(s) Left`, rm.statusNote, choices);
+}
+
+// ==================== PHYSICAL TRAP HAZARD CONTROLLER ====================
+function runTrapHazard(trap, spotted, onCleared) {
+  const proceed = (msg) => {
+    SceneEngine.clear();
+    if (state.hero.hp <= 0) { triggerStrike(`Killed by ${trap.name}!`); return; }
+    if (msg) showToast(msg);
+    onCleared();
+  };
+
+  if (spotted) {
+    const actions = [
+      {
+        shortLabel: `🔧 Disarm (${trap.disarmStat.toUpperCase()} ${trap.disarmDc}+)`,
+        emoji: '🔧', color: '#45b572',
+        text: `🔧 [${trap.disarmStat.toUpperCase()} ${trap.disarmDc}+] Disarm ${trap.name} (+${trap.disarmReward.xp} XP & Salvage)`,
+        fn: () => statCheck(trap.disarmStat, trap.disarmDc, () => {
+          AudioEngine.sfx.disarm();
+          if (trap.disarmReward.scraps) state.scraps += trap.disarmReward.scraps;
+          if (trap.disarmReward.item) state.inventory.push(trap.disarmReward.item);
+          gainXP(trap.disarmReward.xp || 20);
+          proceed(`Disarmed! +${trap.disarmReward.scraps || 0} Scraps${trap.disarmReward.item ? ` & ${ITEMS[trap.disarmReward.item].name}` : ''}.`);
+        }, () => {
+          AudioEngine.sfx.trapSnap();
+          runTrapHazard(trap, false, onCleared);
+        })
+      },
+      {
+        shortLabel: '👣 Bypass Safely',
+        emoji: '👣', color: '#38bdf8',
+        text: '👣 Step carefully around the trap and continue.',
+        fn: () => proceed('Stepped cleanly past the trap.')
+      }
+    ];
+    renderTrapScene(trap, 'spotted', actions);
+    setEventUI(`Trap Spotted: ${trap.name}`, `Trap Sense ${getTrapSense()} vs Secrecy ${trap.secrecy}`,
+      `Your eyes catch the mechanism just in time: <em>${trap.spotHint}</em> Click a prop in the scene to disarm it for salvage or step around it.`,
+      actions.map(a => ({ text: a.text, fn: a.fn })));
+    return;
+  }
+
+  FX.shake = 12;
+  if (trap.kind === 'steam') AudioEngine.sfx.steam();
+  else AudioEngine.sfx.trapSnap();
+
+  const actions = trap.escapes.map(esc => ({
+    shortLabel: `${esc.stat.toUpperCase()} ${esc.dc}+ Escape`,
+    emoji: esc.stat === 'str' ? '💪' : (esc.stat === 'dex' ? '⚡' : (esc.stat === 'wis' ? '👁' : '💬')),
+    color: '#e0a84b',
+    text: esc.label,
+    fn: () => statCheck(esc.stat, esc.dc, () => {
+      AudioEngine.sfx.disarm();
+      if (esc.okScraps) state.scraps += esc.okScraps;
+      if (esc.okItem) state.inventory.push(esc.okItem);
+      gainXP(15);
+      proceed(esc.ok);
+    }, () => {
+      damageHero(esc.failDmg || 4);
+      if (esc.failMn) state.hero.mn = Math.max(0, state.hero.mn - esc.failMn);
+      if (esc.failScraps) state.scraps = Math.max(0, state.scraps - esc.failScraps);
+      AudioEngine.sfx.thud();
+      proceed(esc.failMsg);
+    })
+  }));
+
+  actions.push({
+    shortLabel: '💥 Force Free',
+    emoji: '💥', color: '#dc4c4c',
+    text: `💥 Force your way free (-${trap.forceDmg} HP${trap.forceSat ? `, -${trap.forceSat} Satiety` : ''}${trap.forceMn ? `, -${trap.forceMn} MN` : ''})`,
+    fn: () => {
+      damageHero(trap.forceDmg || 4);
+      if (trap.forceSat) state.satiety = Math.max(1, state.satiety - trap.forceSat);
+      if (trap.forceMn) state.hero.mn = Math.max(0, state.hero.mn - trap.forceMn);
+      if (trap.forceScraps) state.scraps = Math.max(0, state.scraps - trap.forceScraps);
+      AudioEngine.sfx.thud();
+      proceed(trap.forceMsg);
+    }
+  });
+
+  renderTrapScene(trap, 'caught', actions);
+  setEventUI(`Caught in ${trap.name}!`, 'Physical Trap Hazard', trap.caughtText, actions.map(a => ({ text: a.text, fn: a.fn })));
+}
+
+// ==================== CHAPTER I EVENTS (15 EVENTS + INTERACTIVE SCENES) ====================
 const EVENTS = [
   {
-    id: 'sanctuary', secrecy: 2, insightNote: 'Warm campfires, safe resting, and affordable starter gear.', title: 'The Pipe-Hole Settlement', cat: 'safe', cue: 'smoke', weight: 16,
+    id: 'sanctuary', secrecy: 2, insightNote: 'Warm campfires, safe resting, and affordable starter gear.', title: 'The Pipe-Hole Settlement', cat: 'safe', cue: 'campfire', weight: 16,
+    sensory: 'Warm draft & faint crackling fire.',
     clue: 'Warm campfire smoke curling from a massive rusted intake pipe, and tired voices.',
     req: () => true,
     run: () => {
       state.inSanctuary = true; state.humanReroll = state.hero.raceId === 'human'; saveCampaign(true);
       const disc = getMerchantDiscount(), mk = state.strikes >= 2 ? 1.25 : 1;
       const p = id => Math.max(4, Math.round(ITEMS[id].price * (1 - disc / 100) * mk));
-      setEventUI('The Pipe-Hole Settlement', 'Sanctuary • Auto-Saved',
-        `Inmates warm their hands over burning tax ledgers. Swap companions in Gear & Party while here. (CHA Discount: ${disc}%)`,
+      const doRest = () => { healHero(8 + Math.floor(getStat('str')/2)*2, 8 + Math.floor(getStat('wis')/2)*2); state.satiety = Math.max(1, state.satiety - 1); saveCampaign(true); SceneEngine.clear(); presentPathways('Rested and ready.'); };
+      const doStash = () => { const s = Math.floor(state.scraps/2); state.scraps -= s; state.stashedScraps += s; saveCampaign(true); showToast(`Stashed ${s} scraps.`); EVENTS.find(e=>e.id==='sanctuary').run(); };
+      const doLeave = () => { state.inSanctuary = false; SceneEngine.clear(); presentPathways('You step back into the damp pipes.'); };
+
+      renderSanctuaryScene(p, doRest, doStash, buyItem, doLeave);
+      setEventUI('The Pipe-Hole Settlement', `Sanctuary • CHA Discount ${disc}%`,
+        `Click the <strong>campfire</strong> to Rest, the <strong>stash chest</strong> to bank Scraps, <strong>companions</strong> to chat/swap, or any <strong>gear on the blanket</strong> to preview its cards and buy.`,
         [
-          { text: '🔥 Rest (+8 HP, +8 MN, -1 Satiety)', fn: () => { healHero(8 + Math.floor(getStat('str')/2)*2, 8 + Math.floor(getStat('wis')/2)*2); state.satiety = Math.max(1, state.satiety - 1); saveCampaign(true); presentPathways('Rested and ready.'); } },
-          { text: `🪙 Buy Stale Hardtack (${p('stale_hardtack')} Scraps)`, fn: () => buyItem('stale_hardtack', p('stale_hardtack')) },
-          { text: `🪙 Buy Vault Pocket Sand (${p('pocket_sand')} Scraps)`, fn: () => buyItem('pocket_sand', p('pocket_sand')) },
-          { text: `🪙 Buy Stolen Baker's Apron [Body] (${p('bakers_apron')} Scraps)`, fn: () => buyItem('bakers_apron', p('bakers_apron')) },
-          { text: `🪙 Buy Damp Guard Greaves [Pants] (${p('damp_greaves')} Scraps)`, fn: () => buyItem('damp_greaves', p('damp_greaves')) },
-          { text: `🪙 Buy Patchwork Mail [Body] (${p('patchwork_mail')} Scraps)`, fn: () => buyItem('patchwork_mail', p('patchwork_mail')) },
-          { text: `💍 Buy Pipefitter's Iron Band [+1 STR] (${p('brawn_band')} Scraps)`, fn: () => buyItem('brawn_band', p('brawn_band')) },
-          { text: `💍 Buy Greased Copper Loop [+1 DEX] (${p('nimble_loop')} Scraps)`, fn: () => buyItem('nimble_loop', p('nimble_loop')) },
-          { text: '📦 Stash Half Scraps', fn: () => { const s = Math.floor(state.scraps/2); state.scraps -= s; state.stashedScraps += s; saveCampaign(true); showToast(`Stashed ${s} scraps.`); EVENTS.find(e=>e.id==='sanctuary').run(); } },
-          { text: '🚪 Leave & Explore', fn: () => { state.inSanctuary = false; presentPathways('You step back into the damp pipes.'); } }
+          { text: `🔥 Rest (+${8 + Math.floor(getStat('str')/2)*2} HP, +${8 + Math.floor(getStat('wis')/2)*2} MN, -1 Satiety)`, fn: doRest },
+          { text: `📦 Stash Half Scraps (Banked: ${state.stashedScraps})`, fn: doStash },
+          { text: '🚪 Leave & Explore', fn: doLeave }
         ]);
     }
   },
-  // CHAIN 1: Rat with a Blunderbuss -> Rodent Black Market -> Contraband Pipe Heist
   {
-    id: 'meet_ted', secrecy: 3, insightNote: 'Share Blue Moss or charm Ted to unlock the Rodent Black Market.', title: 'Rat with a Blunderbuss', cat: 'mystery', cue: 'smoke', weight: 16,
+    id: 'meet_ted', secrecy: 3, insightNote: 'Share Blue Moss or charm Ted to unlock the Rodent Black Market.', title: 'Rat with a Blunderbuss', cat: 'mystery', cue: 'blunderbuss', weight: 16,
+    sensory: 'Sharp black-powder smell & quiet muttering.',
     clue: 'Scratching behind a loose grate, black-powder smoke, and muttering about soup.',
     req: () => !state.companions.ted.bonded || !state.companions.ted.romanced,
     run: () => {
       const t = state.companions.ted;
+      const tedHotspot = {
+        id: 'npc_ted', x: 600, y: 205, label: '🐀 Talk to Ted', labelX: 600, labelY: 282, color: '#e0a84b',
+        ttTitle: 'Ted the Sewer Rat', ttSub: `Bond: ${t.bond}/2`,
+        ttBody: 'Click to hear him out.',
+        onClick: () => SceneEngine.showBubble(600, 92, 'Ted', t.bonded ? COMPANIONS.ted.romanceLine : '"One bowl of warm soup. Was that too much to ask the Fat Monarch? Nobody gave Ted enough soup."'),
+        svg: `<g transform="translate(600, 212) scale(1.45)">${stripSvgWrap(svgCompanion('ted'))}</g>`
+      };
+      renderActivityScene('meet_ted', 'Rat with a Blunderbuss', `<rect x="530" y="130" width="140" height="154" rx="4" fill="#090e15" stroke="#33455c" stroke-width="3"/>`, [tedHotspot]);
+
       if (!t.bonded) {
-        setEventUI('Rat with a Blunderbuss', `Bond: ${t.bond}/2`, 'A giant sewer rat levels a brass blunderbuss. "Nobody gave Ted enough soup."',
+        setEventUI('Rat with a Blunderbuss', `Bond: ${t.bond}/2`, 'A giant sewer rat levels a brass blunderbuss from a broken grate. Click Ted to talk or respond below.',
           [
-            { text: '🌿 Share 1 Blue Moss (+1 Bond)', disabled: state.mossBag.blue < 1, fn: () => { state.mossBag.blue--; state.flags.spared_gun_rat = true; bondComp('ted', 1); gainXP(25); presentPathways(t.bonded ? 'Ted is BONDED!' : 'Ted lowers the barrel (+1 Bond).'); } },
-            { text: '💬 [CHA 3+] Banter about royal pastries (+1 Bond)', fn: () => statCheck('cha', 3, () => { state.flags.spared_gun_rat = true; bondComp('ted', 1); gainXP(25); presentPathways(t.bonded ? 'Ted is BONDED!' : 'Ted grins (+1 Bond).'); }, () => { damageHero(4); presentPathways('Warning shot (-4 HP).'); }) },
-            { text: 'Back away', fn: () => presentPathways('You slip back into the dark.') }
+            { text: '🌿 Share 1 Blue Moss (+1 Bond)', disabled: state.mossBag.blue < 1, fn: () => { state.mossBag.blue--; state.flags.spared_gun_rat = true; bondComp('ted', 1); gainXP(25); SceneEngine.clear(); presentPathways(t.bonded ? 'Ted is BONDED!' : 'Ted lowers the barrel (+1 Bond).'); } },
+            { text: '💬 [CHA 3+] Banter about royal pastries (+1 Bond)', fn: () => statCheck('cha', 3, () => { state.flags.spared_gun_rat = true; bondComp('ted', 1); gainXP(25); SceneEngine.clear(); presentPathways(t.bonded ? 'Ted is BONDED!' : 'Ted grins (+1 Bond).'); }, () => { damageHero(4); SceneEngine.clear(); presentPathways('Warning shot (-4 HP).'); }) },
+            { text: 'Back away', fn: () => { SceneEngine.clear(); presentPathways('You slip back into the dark.'); } }
           ]);
       } else {
         setEventUI('Quiet Moment with Ted', 'Bonded', 'Ted polishes his blunderbuss and nudges an intact biscuit toward you.',
-          [{ text: '♥ Share biscuit & deadpan heart-to-heart', fn: () => { t.romanced = true; unlockAch('heartbreaker'); gainXP(30); presentPathways(`Ted: ${COMPANIONS.ted.romanceLine}`); } }]);
+          [{ text: '♥ Share biscuit & deadpan heart-to-heart', fn: () => { t.romanced = true; unlockAch('heartbreaker'); gainXP(30); SceneEngine.clear(); presentPathways(`Ted: ${COMPANIONS.ted.romanceLine}`); } }]);
       }
     }
   },
   {
-    id: 'rat_market', secrecy: 4, insightNote: 'Secret syndicate vendor stocking rare gear & the Pipe Heist map.', title: 'The Rodent Black Market', cat: 'safe', cue: 'candles', weight: 22,
+    id: 'rat_market', secrecy: 4, insightNote: 'Secret syndicate vendor stocking rare gear & the Pipe Heist map.', title: 'The Rodent Black Market', cat: 'safe', cue: 'blackmarket', weight: 22,
     linkedTo: 'Rat with a Blunderbuss',
+    sensory: 'Clinking coins & hushed squeaking.',
     clue: 'Tiny lanterns behind a storm grate and the clink of stolen royal coins.',
     req: () => !!state.flags.spared_gun_rat,
     run: () => {
       const disc = getMerchantDiscount(), p = id => Math.max(10, Math.round(ITEMS[id].price * (1 - disc / 100)));
-      setEventUI('The Rodent Black Market', 'Chain 1 • Secret Vendor', 'Ted\'s syndicate nods in recognition and spreads rare contraband on a crate.',
+      const doHeistTalk = () => {
+        state.flags.heist_unlocked = true; gainXP(20); showToast('Unlocked: Contraband Pipe Heist!');
+        EVENTS.find(e => e.id === 'rat_market').run();
+        SceneEngine.showBubble(245, 76, 'Rat Fence', '"Take this grease-stained map. Hit the guarded brass grate to grab Ted\'s Sawed-Off Brass Barrel!"');
+      };
+      const doLeave = () => { SceneEngine.clear(); presentPathways('The rats extinguish their lanterns.'); };
+
+      renderBlackMarketScene(p, doHeistTalk, buyItem, doLeave);
+      setEventUI('The Rodent Black Market', `Secret Vendor • CHA Discount ${disc}%`,
+        'Click the <strong>Rat Fence</strong> to ask about syndicate jobs, or click any <strong>rare item on the crate</strong> to preview its live deck diff and purchase.',
         [
-          { text: '🗺 Ask about the Contraband Pipe Heist (Unlocks Heist!)', fn: () => { state.flags.heist_unlocked = true; gainXP(20); showToast('Unlocked: Contraband Pipe Heist!'); presentPathways('The rats slip you a grease-stained map.'); } },
-          { text: `★ Buy Ring of Bureaucratic Martyr [+1 WIS] (${p('martyr_ring')} Scraps)`, fn: () => buyItem('martyr_ring', p('martyr_ring')) },
-          { text: `★ Buy Serrated Pastry Knife [1H Main] (${p('pastry_knife')} Scraps)`, fn: () => buyItem('pastry_knife', p('pastry_knife')) },
-          { text: `★ Buy Parrying Butter-Cleaver [Off-Hand] (${p('parrying_cleaver')} Scraps)`, fn: () => buyItem('parrying_cleaver', p('parrying_cleaver')) },
-          { text: `★ Buy Moss-Weave Hood [Head] (${p('fungal_hood')} Scraps)`, fn: () => buyItem('fungal_hood', p('fungal_hood')) },
-          { text: `★ Buy Valve-Wrench Halberd [2H Rare] (${p('drain_halberd')} Scraps)`, fn: () => buyItem('drain_halberd', p('drain_halberd')) },
-          { text: `★ Buy Sewer-Echo Mandolin [Bard 1H] (${p('echo_mandolin')} Scraps)`, fn: () => buyItem('echo_mandolin', p('echo_mandolin')) },
-          { text: 'Leave', fn: () => presentPathways('The rats extinguish their lanterns.') }
+          ...(!state.flags.heist_unlocked ? [{ text: '🗺 Ask the Fence about the Contraband Pipe Heist', fn: doHeistTalk }] : []),
+          { text: '🚪 Leave Black Market', fn: doLeave }
         ], 'Rat with a Blunderbuss');
     }
   },
   {
-    id: 'pipe_heist', secrecy: 4, insightNote: 'Heavily guarded cache holding Ted\'s Sawed-Off Brass Barrel.', title: 'Contraband Pipe Heist', cat: 'combat', cue: 'pipes', weight: 24,
+    id: 'pipe_heist', secrecy: 4, insightNote: 'Heavily guarded cache holding Ted\'s Sawed-Off Brass Barrel.', title: 'Contraband Pipe Heist', cat: 'combat', cue: 'heist', weight: 24,
     linkedTo: 'The Rodent Black Market',
+    sensory: 'Gunpowder smell & rattling guard spears.',
     clue: 'A guarded brass supply grate smelling of gunpowder and fresh pastries.',
     req: () => !!state.flags.heist_unlocked && !state.flags.heist_done,
-    run: () => setEventUI('Contraband Pipe Heist', 'Chain 1 Finale', 'Two guards protect a seized rat-syndicate cache containing Ted\'s Sawed-Off Brass Barrel!',
-      [
-        { text: '⚔ Raid the cache! (Guaranteed Ted\'s Brass Barrel)', fn: () => { state.flags.heist_done = true; startCombat('heist_guards'); } },
-        { text: 'Retreat for now', fn: () => presentPathways('You slip back before the guards notice.') }
-      ], 'The Rodent Black Market')
+    run: () => {
+      const raidFn = () => { state.flags.heist_done = true; SceneEngine.clear(); startCombat('heist_guards'); };
+      renderActivityScene('pipe_heist', 'Contraband Pipe Heist',
+        `<rect x="520" y="190" width="130" height="94" rx="4" fill="#4f3520" stroke="#e0a84b" stroke-width="3"/>
+         <g transform="translate(465, 224) scale(1.1)">${stripSvgWrap(svgEnemy('brute'))}</g>
+         <g transform="translate(715, 228) scale(1.0)">${stripSvgWrap(svgEnemy('sniper'))}</g>`,
+        [{ id: 'raid_crate', x: 585, y: 225, label: '⚔ Raid Contraband Cache', labelX: 585, labelY: 304, color: '#dc4c4c', ttTitle: 'Seized Syndicate Cache', ttBody: 'Defeat the guards to claim Ted\'s Sawed-Off Brass Barrel!', onClick: raidFn, svg: `<circle cx="585" cy="236" r="24" fill="rgba(224,168,75,0.22)" stroke="#e0a84b" stroke-width="2"/>` }]);
+      setEventUI('Contraband Pipe Heist', 'Chain 1 Finale', 'Two guards protect a seized rat-syndicate cache containing Ted\'s Sawed-Off Brass Barrel!',
+        [
+          { text: '⚔ Raid the cache! (Guaranteed Ted\'s Brass Barrel)', fn: raidFn },
+          { text: 'Retreat for now', fn: () => { SceneEngine.clear(); presentPathways('You slip back before the guards notice.'); } }
+        ], 'The Rodent Black Market');
+    }
   },
-  // CHAIN 2: The Paperwork Blockade -> The Forgotten Filing Sluice
   {
     id: 'paperwork', secrecy: 4, insightNote: 'Passing WIS/CHA checks unlocks the Forgotten Filing Sluice without a fight.', title: 'The Paperwork Blockade', cat: 'mystery', cue: 'seals', weight: 16,
+    sensory: 'Furious quill scratching & heavy boots.',
     clue: 'Furious quill scratching, red wax seals, and heavy armored footsteps.',
     req: () => true,
-    run: () => setEventUI('The Paperwork Blockade', 'Chain 2 • Bureaucracy', 'A Bureaucratic Scribe and a Pipe-Sentry demand Form 42-B before you may pass.',
-      [
-        { text: '👁 [WIS 3+] Cite Sub-Clause 9 (Lead + Unlocks Filing Sluice)', fn: () => statCheck('wis', 3, () => { state.flags.filed_42b = true; gainXP(35); awardNextLead(); presentPathways('Stamped in awe! They point you toward the Filing Sluice.'); }, () => startCombat('clerk_blockade')) },
-        { text: '💬 [CHA 4+] Bluff lunch delivery (Unlocks Filing Sluice)', fn: () => statCheck('cha', 4, () => { state.flags.filed_42b = true; gainXP(30); presentPathways('Waved past with a sluice key.'); }, () => startCombat('clerk_blockade')) },
-        { text: '⚔ Flip the desk & fight!', fn: () => { state.flags.filed_42b = true; startCombat('clerk_blockade'); } },
-        ...(state.hero.classId === 'rogue' ? [{ text: '🗝 [Rogue] Swipe the Sluice Key while the Scribe stamps (+35 XP)', fn: () => statCheck('dex', 3, () => { state.flags.filed_42b = true; state.scraps += 10; AudioEngine.sfx.coin(); gainXP(35); presentPathways('Swiped the Sluice Key and 10 Scraps without a word!'); }, () => startCombat('clerk_blockade')) }] : []),
-        ...(state.hero.classId === 'bard' ? [{ text: '🎭 [Bard] Perform an improvised municipal audit chant (Lead + Sluice Key)', fn: () => statCheck('cha', 3, () => { state.flags.filed_42b = true; AudioEngine.sfx.frog(); gainXP(35); awardNextLead(); presentPathways('The Scribe applauds in triplicate and hands over the Sluice Key!'); }, () => startCombat('clerk_blockade')) }] : [])
-      ])
+    run: () => {
+      const flipDesk = () => { state.flags.filed_42b = true; SceneEngine.clear(); startCombat('clerk_blockade'); };
+      const citeClause = () => statCheck('wis', 3, () => { state.flags.filed_42b = true; gainXP(35); SceneEngine.clear(); awardNextLead(); presentPathways('Stamped in awe! They point you toward the Filing Sluice.'); }, () => { SceneEngine.clear(); startCombat('clerk_blockade'); });
+      renderActivityScene('paperwork', 'The Paperwork Blockade',
+        `<g transform="translate(730, 224) scale(1.1)">${stripSvgWrap(svgEnemy('brute'))}</g>`,
+        [
+          {
+            id: 'pw_scribe', x: 585, y: 185, label: '👁 Cite Clause (WIS 3+)', labelX: 585, labelY: 122, color: '#38bdf8',
+            ttTitle: 'Bureaucratic Scribe', ttSub: 'Click to debate Form 42-B (WIS 3+)', ttBody: 'Pass to claim a Lead & unlock the Forgotten Filing Sluice.',
+            onClick: citeClause,
+            svg: `<g transform="translate(585, 198) scale(1.15)">${stripSvgWrap(svgEnemy('clerk'))}</g>`
+          },
+          {
+            id: 'pw_desk', x: 560, y: 262, label: '⚔ Flip Desk & Fight!', labelX: 560, labelY: 312, color: '#dc4c4c',
+            ttTitle: 'Stacked Form 42-B Desk', ttBody: 'Flip the table and fight the Scribe & Pipe-Sentry!',
+            onClick: flipDesk,
+            svg: `<rect x="495" y="242" width="130" height="44" rx="3" fill="#4f3520" stroke="#0b1017" stroke-width="2.5"/><rect x="512" y="220" width="32" height="22" fill="#e8dcc4" stroke="#0b1017" stroke-width="1.8"/><rect x="562" y="224" width="38" height="18" fill="#f5ebd6" stroke="#dc4c4c" stroke-width="1.8"/>`
+          }
+        ]);
+
+      setEventUI('The Paperwork Blockade', 'Chain 2 • Bureaucracy', 'A Bureaucratic Scribe and a Pipe-Sentry demand Form 42-B. Click the <strong>Scribe</strong> to argue clauses, click the <strong>Desk</strong> to flip it, or pick an option below.',
+        [
+          { text: '👁 [WIS 3+] Cite Sub-Clause 9 (Lead + Unlocks Filing Sluice)', fn: citeClause },
+          { text: '💬 [CHA 4+] Bluff lunch delivery (Unlocks Filing Sluice)', fn: () => statCheck('cha', 4, () => { state.flags.filed_42b = true; gainXP(30); SceneEngine.clear(); presentPathways('Waved past with a sluice key.'); }, () => { SceneEngine.clear(); startCombat('clerk_blockade'); }) },
+          { text: '⚔ Flip the desk & fight!', fn: flipDesk },
+          ...(state.hero.classId === 'rogue' ? [{ text: '🗝 [Rogue] Swipe the Sluice Key while the Scribe stamps (+35 XP)', fn: () => statCheck('dex', 3, () => { state.flags.filed_42b = true; state.scraps += 10; AudioEngine.sfx.coin(); gainXP(35); SceneEngine.clear(); presentPathways('Swiped the Sluice Key and 10 Scraps without a word!'); }, () => { SceneEngine.clear(); startCombat('clerk_blockade'); }) }] : []),
+          ...(state.hero.classId === 'bard' ? [{ text: '🎭 [Bard] Perform an improvised municipal audit chant (Lead + Sluice Key)', fn: () => statCheck('cha', 3, () => { state.flags.filed_42b = true; AudioEngine.sfx.frog(); gainXP(35); SceneEngine.clear(); awardNextLead(); presentPathways('The Scribe applauds in triplicate and hands over the Sluice Key!'); }, () => { SceneEngine.clear(); startCombat('clerk_blockade'); }) }] : [])
+        ]);
+    }
   },
   {
     id: 'filing_sluice', secrecy: 5, insightNote: 'Ancient vault archive holding a Lead and the Ring of the Bureaucratic Martyr.', title: 'The Forgotten Filing Sluice', cat: 'salvage', cue: 'seals', weight: 24,
     linkedTo: 'The Paperwork Blockade',
+    sensory: 'Dripping blue water & wax-sealed iron drawers.',
     clue: 'A vaulted iron cabinet half-submerged in glowing blue runoff, sealed with wax.',
     req: () => !!state.flags.filed_42b && !state.flags.sluice_done,
-    run: () => setEventUI('The Forgotten Filing Sluice', 'Chain 2 Finale', 'Your stamped Form 42-B unlocks a centuries-old municipal archive sluice.',
-      [
-        { text: '🔍 Search the archive (Lead + Ring of Bureaucratic Martyr!)', fn: () => { state.flags.sluice_done = true; state.inventory.push('martyr_ring'); gainXP(40); awardNextLead(); presentPathways('Recovered a Lead & Ring of the Bureaucratic Martyr!'); } }
-      ], 'The Paperwork Blockade')
+    run: () => {
+      const searchFn = () => { state.flags.sluice_done = true; state.inventory.push('martyr_ring'); gainXP(40); SceneEngine.clear(); awardNextLead(); presentPathways('Recovered a Lead & Ring of the Bureaucratic Martyr!'); };
+      renderActivityScene('filing_sluice', 'The Forgotten Filing Sluice',
+        `<ellipse cx="560" cy="296" rx="180" ry="18" fill="#38bdf8" opacity="0.16"/>`,
+        [{
+          id: 'sluice_cab', x: 560, y: 200, label: '🔍 Open Archive Cabinet', labelX: 560, labelY: 298, color: '#e0a84b',
+          ttTitle: 'Vaulted Archive Cabinet', ttBody: 'Guaranteed Lead + Ring of the Bureaucratic Martyr!',
+          onClick: searchFn,
+          svg: `<rect x="495" y="128" width="130" height="156" rx="5" fill="#283546" stroke="#e0a84b" stroke-width="3"/><line x1="495" y1="180" x2="625" y2="180" stroke="#0b1017" stroke-width="3"/><line x1="495" y1="232" x2="625" y2="232" stroke="#0b1017" stroke-width="3"/><circle cx="560" cy="154" r="8" fill="#dc4c4c"/><circle cx="560" cy="206" r="8" fill="#e0a84b"/>`
+        }]);
+      setEventUI('The Forgotten Filing Sluice', 'Chain 2 Finale', 'Your stamped Form 42-B unlocks a centuries-old municipal archive sluice. Click the iron cabinet to search it.',
+        [{ text: '🔍 Search the archive (Lead + Ring of Bureaucratic Martyr!)', fn: searchFn }], 'The Paperwork Blockade');
+    }
   },
-  // CHAIN 3: The Confused Confessional -> Shrine of Saint Soggy -> The Soot-Stained Reliquary
   {
-    id: 'meet_gregory', secrecy: 3, insightNote: 'Debate theology or share moss to bond with Brother Gregory.', title: 'The Confused Confessional', cat: 'mystery', cue: 'candles', weight: 15,
+    id: 'meet_gregory', secrecy: 3, insightNote: 'Debate theology or share moss to bond with Brother Gregory.', title: 'The Confused Confessional', cat: 'mystery', cue: 'barrel_monk', weight: 15,
+    sensory: 'Earnest whispering & warm beeswax.',
     clue: 'Earnest, confused chanting echoing from an overturned barrel.',
     req: () => !state.companions.gregory.bonded || !state.companions.gregory.romanced,
     run: () => {
       const g = state.companions.gregory;
+      renderActivityScene('meet_gregory', 'The Confused Confessional',
+        `<ellipse cx="600" cy="248" rx="76" ry="38" fill="#5e3e26" stroke="#0b1017" stroke-width="3"/>`,
+        [{
+          id: 'npc_greg', x: 600, y: 192, label: '✝ Talk to Brother Gregory', labelX: 600, labelY: 298, color: '#a774e8',
+          ttTitle: 'Brother Gregory', ttSub: `Bond: ${g.bond}/2`, ttBody: 'Click to speak with the tattered monk.',
+          onClick: () => SceneEngine.showBubble(600, 88, 'Brother Gregory', g.bonded ? COMPANIONS.gregory.romanceLine : '"Forgive me—is glowing wall-moss considered a vegetable, a relic, or a mild theological sin?"'),
+          svg: `<g transform="translate(600, 200) scale(1.38)">${stripSvgWrap(svgCompanion('gregory'))}</g>`
+        }]);
+
       if (!g.bonded) {
-        setEventUI('The Confused Confessional', `Bond: ${g.bond}/2`, 'A tattered monk peers out. "Is this moss a blessing or a test?"',
+        setEventUI('The Confused Confessional', `Bond: ${g.bond}/2`, 'A tattered monk peers out of an overturned barrel. Click Gregory to talk or choose below.',
           [
-            { text: '👁 [WIS 3+] Theological debate (+1 Bond)', fn: () => statCheck('wis', 3, () => { state.flags.met_gregory = true; bondComp('gregory', 1); gainXP(25); presentPathways(g.bonded ? 'Gregory is BONDED!' : 'Gregory scribbles notes (+1 Bond).'); }, () => presentPathways('Lost in turnip theology.')) },
-            { text: '🌿 Share 1 Blue Moss (+1 Bond)', disabled: state.mossBag.blue < 1, fn: () => { state.mossBag.blue--; state.flags.met_gregory = true; bondComp('gregory', 1); gainXP(20); presentPathways(g.bonded ? 'Gregory is BONDED!' : 'Gregory thanks you (+1 Bond).'); } },
-            { text: 'Leave him', fn: () => presentPathways('He waves benedictions.') }
+            { text: '👁 [WIS 3+] Theological debate (+1 Bond)', fn: () => statCheck('wis', 3, () => { state.flags.met_gregory = true; bondComp('gregory', 1); gainXP(25); SceneEngine.clear(); presentPathways(g.bonded ? 'Gregory is BONDED!' : 'Gregory scribbles notes (+1 Bond).'); }, () => { SceneEngine.clear(); presentPathways('Lost in turnip theology.'); }) },
+            { text: '🌿 Share 1 Blue Moss (+1 Bond)', disabled: state.mossBag.blue < 1, fn: () => { state.mossBag.blue--; state.flags.met_gregory = true; bondComp('gregory', 1); gainXP(20); SceneEngine.clear(); presentPathways(g.bonded ? 'Gregory is BONDED!' : 'Gregory thanks you (+1 Bond).'); } },
+            { text: 'Leave him', fn: () => { SceneEngine.clear(); presentPathways('He waves benedictions.'); } }
           ]);
       } else {
         setEventUI('Gregory\'s Tea Time', 'Bonded', 'Gregory brews lukewarm moss-water in a tin cup.',
-          [{ text: '♥ Toast to surviving the chute', fn: () => { g.romanced = true; unlockAch('heartbreaker'); healHero(6, 6); presentPathways(`Gregory: ${COMPANIONS.gregory.romanceLine}`); } }]);
+          [{ text: '♥ Toast to surviving the chute', fn: () => { g.romanced = true; unlockAch('heartbreaker'); healHero(6, 6); SceneEngine.clear(); presentPathways(`Gregory: ${COMPANIONS.gregory.romanceLine}`); } }]);
       }
     }
   },
   {
-    id: 'shrine', secrecy: 3, insightNote: 'Recharges Refillable Vials automatically; meditating reveals the Reliquary.', title: 'Shrine of Saint Soggy', cat: 'safe', cue: 'candles', weight: 15,
+    id: 'shrine', secrecy: 3, insightNote: 'Recharges Refillable Vials automatically; meditating reveals the Reliquary.', title: 'Shrine of Saint Soggy', cat: 'safe', cue: 'shrine', weight: 15,
     linkedTo: 'The Confused Confessional',
+    sensory: 'Soft brass bell chimes & damp candle smoke.',
     clue: 'A faint chime of damp brass bells and the smell of wet candle wax.',
     req: () => true,
     run: () => {
       state.vialCharges.holy_grease = 1;
+      AudioEngine.sfx.chime();
       const linked = state.flags.met_gregory ? 'The Confused Confessional' : null;
-      setEventUI('Shrine of Saint Soggy', 'Landmark Shrine', 'A mossy statue of a weeping medieval plumber. Your Refillable Vials are recharged!',
+      const medFn = () => statCheck('wis', 3, () => { state.flags.reliquary_unlocked = true; healHero(0, 6); gainXP(25); SceneEngine.clear(); presentPathways('A hidden chant points to the Soot-Stained Reliquary!'); }, () => { SceneEngine.clear(); presentPathways('A cold drop lands in your ear.'); });
+      const tossFn = () => statCheck('luck', 3, () => { healHero(10, 10); gainXP(30); SceneEngine.clear(); presentPathways('The statue winks! (+10 HP/MN)'); }, () => { state.hero.mn = Math.max(0, state.hero.mn - 4); SceneEngine.clear(); presentPathways('Foul air (-4 MN).'); });
+      const leaveFn = () => { SceneEngine.clear(); presentPathways('You leave Saint Soggy behind.'); };
+
+      renderActivityScene('shrine', 'Shrine of Saint Soggy', '', [
+        {
+          id: 'shrine_statue', x: 480, y: 165, label: '👁 Meditate (WIS 3+)', labelX: 480, labelY: 256, color: '#38bdf8',
+          ttTitle: 'Statue of Saint Soggy', ttSub: 'WIS 3+ • Vials Recharged!', ttBody: 'Meditate for +6 MN, +25 XP & unlock the Soot-Stained Reliquary.',
+          onClick: medFn,
+          svg: `<path d="M446 244 L454 146 Q480 116 506 146 L514 244 Z" fill="#64748b" stroke="#0b1017" stroke-width="3"/><circle cx="480" cy="122" r="20" fill="#7c8ea3" stroke="#0b1017" stroke-width="2.5"/><circle cx="480" cy="122" r="30" fill="none" stroke="#e0a84b" stroke-width="2" stroke-dasharray="4 3"/>`
+        },
+        {
+          id: 'shrine_basin', x: 675, y: 248, label: '🍀 Toss Scrap (LUCK 3+)', labelX: 675, labelY: 306, color: '#e0a84b',
+          ttTitle: 'Mossy Coin Basin', ttSub: 'LUCK 3+', ttBody: 'Toss a Scrap for +10 HP & +10 MN!',
+          onClick: tossFn,
+          svg: `<ellipse cx="675" cy="258" rx="54" ry="18" fill="#16485e" stroke="#38bdf8" stroke-width="3"/><circle cx="662" cy="256" r="4" fill="#fde047"/><circle cx="688" cy="260" r="3.5" fill="#fde047"/>`
+        },
+        {
+          id: 'shrine_leave', x: 878, y: 205, label: '🚪 Move On', labelX: 874, labelY: 286, color: '#94a3b8',
+          ttTitle: 'Leave Shrine', ttBody: 'Continue exploring.',
+          onClick: leaveFn,
+          svg: `<path d="M842 276 L842 162 Q878 124 914 162 L914 276 Z" fill="#080c12" stroke="#33455c" stroke-width="2.5"/>`
+        }
+      ]);
+
+      setEventUI('Shrine of Saint Soggy', 'Landmark Shrine • Vials Recharged', 'A mossy statue of a weeping medieval plumber. Click the <strong>Statue</strong> to meditate or the <strong>Basin</strong> to toss a coin!',
         [
-          { text: '👁 [WIS 3+] Meditate (+6 MN, +25 XP, Unlocks Reliquary)', fn: () => statCheck('wis', 3, () => { state.flags.reliquary_unlocked = true; healHero(0, 6); gainXP(25); presentPathways('A hidden chant points to the Soot-Stained Reliquary!'); }, () => presentPathways('A cold drop lands in your ear.')) },
-          { text: '🍀 [LUCK 3+] Toss a Scrap into the Basin', fn: () => statCheck('luck', 3, () => { healHero(10, 10); gainXP(30); presentPathways('The statue winks! (+10 HP/MN)'); }, () => { state.hero.mn = Math.max(0, state.hero.mn - 4); presentPathways('Foul air (-4 MN).'); }) },
-          { text: 'Move on', fn: () => presentPathways('You leave Saint Soggy behind.') }
+          { text: '👁 [WIS 3+] Meditate (+6 MN, +25 XP, Unlocks Reliquary)', fn: medFn },
+          { text: '🍀 [LUCK 3+] Toss a Scrap into the Basin', fn: tossFn },
+          { text: 'Move on', fn: leaveFn }
         ], linked);
     }
   },
   {
-    id: 'reliquary', secrecy: 5, insightNote: 'Reliquary Zealot guarding the rare Soot-Stained Relic Censer.', title: 'The Soot-Stained Reliquary', cat: 'combat', cue: 'candles', weight: 24,
+    id: 'reliquary', secrecy: 5, insightNote: 'Reliquary Zealot guarding the rare Soot-Stained Relic Censer.', title: 'The Soot-Stained Reliquary', cat: 'combat', cue: 'reliquary', weight: 24,
     linkedTo: 'Shrine of Saint Soggy',
+    sensory: 'Heavy incense smoke & rhythmic chanting.',
     clue: 'Heavy incense smoke and rhythmic chanting behind a charred iron grille.',
     req: () => !!state.flags.reliquary_unlocked && !state.flags.reliquary_done,
-    run: () => setEventUI('The Soot-Stained Reliquary', 'Chain 3 Mini-Boss', 'A Reliquary Zealot guards the Soot-Stained Relic Censer!',
-      [
-        { text: '⚔ Challenge the Zealot! (Guaranteed Relic Censer)', fn: () => { state.flags.reliquary_done = true; startCombat('reliquary_boss'); } },
-        { text: 'Retreat', fn: () => presentPathways('You back away from the incense.') }
-      ], 'Shrine of Saint Soggy')
+    run: () => {
+      const fightFn = () => { state.flags.reliquary_done = true; SceneEngine.clear(); startCombat('reliquary_boss'); };
+      renderActivityScene('reliquary', 'The Soot-Stained Reliquary', '', [
+        {
+          id: 'rel_zealot', x: 610, y: 205, label: '⚔ Challenge Zealot', labelX: 610, labelY: 298, color: '#dc4c4c',
+          ttTitle: 'Reliquary Zealot', ttBody: 'Defeat the Zealot for the guaranteed Soot-Stained Relic Censer!',
+          onClick: fightFn,
+          svg: `<g transform="translate(610, 212) scale(1.35)">${stripSvgWrap(svgEnemy('zealot'))}</g>`
+        }
+      ]);
+      setEventUI('The Soot-Stained Reliquary', 'Chain 3 Mini-Boss', 'A Reliquary Zealot guards the Soot-Stained Relic Censer! Click the Zealot to challenge him.',
+        [
+          { text: '⚔ Challenge the Zealot! (Guaranteed Relic Censer)', fn: fightFn },
+          { text: 'Retreat', fn: () => { SceneEngine.clear(); presentPathways('You back away from the incense.'); } }
+        ], 'Shrine of Saint Soggy');
+    }
   },
-  // CORE EXPLORATION & MOSS EVENTS
   {
-    id: 'blue_alcove', secrecy: 2, insightNote: 'Rich wall-moss harvest with low risk.', title: 'Blue Moss Alcove', cat: 'salvage', cue: 'moss', weight: 15,
+    id: 'blue_alcove', secrecy: 2, insightNote: 'Rich wall-moss harvest with low risk.', title: 'Blue Moss Alcove', cat: 'salvage', cue: 'moss_blue', weight: 15,
+    sensory: 'Cool damp stone & faintly sweet air.',
     clue: 'A cold draft, wet stone, and a weirdly sweet bioluminescent blue glow.',
     req: () => true,
     run: () => {
-      const m = state.hero.raceId === 'dwarf' ? 2 : 1;
-      setEventUI('Blue Moss Alcove', 'Resource Room', `Glowing Blue Wall-Moss and oily Sludge-Coat Moss cling to the masonry.${m > 1 ? ' (Dwarf 2x!)' : ''}`,
-        [
-          { text: `🌿 Harvest Blue Moss (+${2*m} Blue, +15 XP)`, fn: () => { AudioEngine.sfx.moss(); state.mossBag.blue += 2*m; gainXP(15); presentPathways(`Harvested ${2*m} Blue Moss.`); } },
-          { text: `💪 [STR 3+] Pry Sludge-Coat (+${m} Sludge, +25 XP)`, fn: () => statCheck('str', 3, () => { state.mossBag.sludge += m; gainXP(25); presentPathways(`Harvested ${m} Sludge-Coat Moss.`); }, () => { damageHero(3); presentPathways('Scraped knuckles (-3 HP).'); }) },
-          { text: '👁 [WIS 4+] Log Sludge-Coat (+20 XP)', fn: () => statCheck('wis', 4, () => { discoverMoss('sludge'); gainXP(20); presentPathways('Logged Sludge-Coat Moss.'); }, () => presentPathways('Just looks like wet fuzz.')) }
-        ]);
+      startWallMossRoom('blue_alcove', 'Blue Moss Alcove', 'blue', [
+        { mossId: 'blue', qty: 2, xp: 15, x: 310, y: 214, spot: 'Low Masonry Wall', picked: false },
+        { mossId: 'blue', qty: 2, xp: 15, x: 525, y: 184, spot: 'Center Arch Stone', picked: false },
+        { mossId: 'sludge', qty: 1, xp: 25, x: 700, y: 122, spot: 'Oily Overhead Pipe', check: { stat: 'str', dc: 3, failDmg: 3, failMsg: 'Scraped your knuckles prying the slick pipe!' }, picked: false }
+      ]);
     }
   },
   {
-    id: 'weeping_sump', secrecy: 3, insightNote: 'Rare Neon & Gorge-Spore mosses plus a hidden drain Lead.', title: 'The Weeping Drain-Sump', cat: 'salvage', cue: 'moss', weight: 14,
+    id: 'weeping_sump', secrecy: 3, insightNote: 'Rare Neon & Gorge-Spore mosses plus a hidden drain Lead.', title: 'The Weeping Drain-Sump', cat: 'salvage', cue: 'moss_sump', weight: 14,
+    sensory: 'Low violet hum & boiled gravy aroma.',
     clue: 'A low violet hum vibrating through the floor and the smell of boiled gravy.',
     req: () => true,
     run: () => {
-      const m = state.hero.raceId === 'dwarf' ? 2 : 1;
-      setEventUI('The Weeping Drain-Sump', 'Risky Moss Room', 'Amber Gorge-Spore and humming Weeping Neon Moss grow above a churning sump.',
+      startWallMossRoom('weeping_sump', 'The Weeping Drain-Sump', 'sump', [
+        { mossId: 'blue', qty: 1, xp: 12, x: 295, y: 222, spot: 'Dry Rim Stone', picked: false },
+        { mossId: 'gorge', qty: 1, xp: 28, x: 500, y: 196, spot: 'Churning Sump Ledge', leadChance: 0.7, check: { stat: 'luck', dc: 3, failDmg: 3, failMsg: 'A burst of cold gravy splashes over your boots!' }, picked: false },
+        { mossId: 'neon', qty: 1, xp: 30, x: 700, y: 132, spot: 'High Humming Vent', check: { stat: 'dex', dc: 3, failDmg: 4, failMsg: 'Slipped on wet moss reaching for the neon tendrils!' }, picked: false }
+      ]);
+    }
+  },
+  {
+    id: 'ogre_toll', secrecy: 2, insightNote: 'Frontline Ogre + Backline Sniper Rat; bluffable with CHA.', title: 'The Soup-Spoon Toll', cat: 'combat', cue: 'ogre', weight: 15,
+    sensory: 'Heavy metallic clanking & greasy stew smell.',
+    clue: 'Heavy metallic clanking, greasy stew smell, and a rat reloading in the shadows.',
+    req: () => true,
+    run: () => {
+      const fightFn = () => { SceneEngine.clear(); startCombat('ogre_toll'); };
+      renderActivityScene('ogre_toll', 'The Soup-Spoon Toll',
+        `<g transform="translate(745, 224) scale(1.0)">${stripSvgWrap(svgEnemy('sniper'))}</g>`,
+        [{
+          id: 'ogre_npc', x: 560, y: 205, label: '⚔ Confront Ogre', labelX: 560, labelY: 296, color: '#dc4c4c',
+          ttTitle: 'Soup-Spoon Ogre', ttBody: 'Click to fight, or talk/bribe/pickpocket below.',
+          onClick: fightFn,
+          svg: `<g transform="translate(560, 206) scale(1.42)">${stripSvgWrap(svgEnemy('ogre'))}</g>`
+        }]);
+      setEventUI('The Soup-Spoon Toll', 'Multi-Enemy Dilemma', 'A Soup-Spoon Ogre blocks the valve while a Sewer Sniper Rat perches behind him.',
         [
-          { text: `⚡ [DEX 3+] Snatch Weeping Neon (+${m} Neon, +30 XP)`, fn: () => statCheck('dex', 3, () => { state.mossBag.neon += m; gainXP(30); presentPathways(`Plucked ${m} Weeping Neon Moss.`); }, () => { damageHero(4); presentPathways('Slipped (-4 HP).'); }) },
-          { text: `🍀 [LUCK 3+] Grab Gorge-Spore & check drain`, fn: () => statCheck('luck', 3, () => { state.mossBag.gorge += m; gainXP(30); awardNextLead(); presentPathways(`Got ${m} Gorge-Spore & a Lead!`); }, () => { state.mossBag.gorge += m; presentPathways(`Got ${m} Gorge-Spore.`); }) },
-          { text: '👁 [WIS 4+] Catalog both mosses (+20 XP)', fn: () => statCheck('wis', 4, () => { discoverMoss('gorge'); discoverMoss('neon'); gainXP(20); presentPathways('Logged both mosses.'); }, () => presentPathways('Mild headache.')) }
+          { text: '⚔ Fight the Ogre & Sniper Rat!', fn: fightFn },
+          { text: '💬 [CHA 4+] Bluff as Royal Soup Inspector (+35 XP)', fn: () => statCheck('cha', 4, () => { gainXP(35); SceneEngine.clear(); presentPathways('They panic about health codes and let you pass!'); }, fightFn) },
+          { text: '🪙 Pay 8 Scraps', disabled: state.scraps < 8, fn: () => { state.scraps -= 8; SceneEngine.clear(); presentPathways('Paid the toll.'); } },
+          ...(state.hero.classId === 'rogue' ? [{ text: '🥧 [Rogue] Pickpocket the Ogre\'s coin pouch & slip past (+14 Scraps, +30 XP)', fn: () => statCheck('dex', 3, () => { state.scraps += 14; AudioEngine.sfx.coin(); gainXP(30); SceneEngine.clear(); presentPathways('Lifted 14 Scraps right off his apron!'); }, fightFn) }] : []),
+          ...(state.hero.classId === 'bard' ? [{ text: '🐸 [Bard] Croak a tragic ballad about cold soup (+35 XP & Free Pass)', fn: () => statCheck('cha', 3, () => { AudioEngine.sfx.frog(); gainXP(35); SceneEngine.clear(); presentPathways('The Ogre wipes a tear and waves you through!'); }, fightFn) }] : [])
         ]);
     }
   },
   {
-    id: 'ogre_toll', secrecy: 2, insightNote: 'Frontline Ogre + Backline Sniper Rat; bluffable with CHA.', title: 'The Soup-Spoon Toll', cat: 'combat', cue: 'pipes', weight: 15,
-    clue: 'Heavy metallic clanking, greasy stew smell, and a rat reloading in the shadows.',
-    req: () => true,
-    run: () => setEventUI('The Soup-Spoon Toll', 'Multi-Enemy Dilemma', 'A Soup-Spoon Ogre blocks the valve while a Sewer Sniper Rat perches behind him.',
-      [
-        { text: '⚔ Fight the Ogre & Sniper Rat!', fn: () => startCombat('ogre_toll') },
-        { text: '💬 [CHA 4+] Bluff as Royal Soup Inspector (+35 XP)', fn: () => statCheck('cha', 4, () => { gainXP(35); presentPathways('They panic about health codes and let you pass!'); }, () => startCombat('ogre_toll')) },
-        { text: '🪙 Pay 8 Scraps', disabled: state.scraps < 8, fn: () => { state.scraps -= 8; presentPathways('Paid the toll.'); } },
-        ...(state.hero.classId === 'rogue' ? [{ text: '🥧 [Rogue] Pickpocket the Ogre\'s coin pouch & slip past (+14 Scraps, +30 XP)', fn: () => statCheck('dex', 3, () => { state.scraps += 14; AudioEngine.sfx.coin(); gainXP(30); presentPathways('Lifted 14 Scraps right off his apron!'); }, () => startCombat('ogre_toll')) }] : []),
-        ...(state.hero.classId === 'bard' ? [{ text: '🐸 [Bard] Croak a tragic ballad about cold soup (+35 XP & Free Pass)', fn: () => statCheck('cha', 3, () => { AudioEngine.sfx.frog(); gainXP(35); presentPathways('The Ogre wipes a tear and waves you through!'); }, () => startCombat('ogre_toll')) }] : [])
-      ])
-  },
-  {
     id: 'crawler_ambush', secrecy: 3, insightNote: 'Frontline Armored Crawler + Backline Spore-Spitter.', title: 'Lumpy Pipe-Crawler Nest', cat: 'combat', cue: 'claws', weight: 14,
+    sensory: 'Wet squelching overhead & drifting spores.',
     clue: 'Wet squelching overhead, dark claw marks, and violet spores drifting down.',
     req: () => true,
-    run: () => setEventUI('Lumpy Pipe-Crawler Nest', 'Multi-Enemy Ambush', 'An Armored Crawler drops in front while a Spore-Spitter lurks in the backline!',
-      [
-        { text: '⚔ Stand and fight!', fn: () => startCombat('crawler_ambush') },
-        { text: '⚡ [DEX 4+] Roll past the ambush (+30 XP)', fn: () => statCheck('dex', 4, () => { gainXP(30); presentPathways('Vaulted past cleanly!'); }, () => { damageHero(3); startCombat('crawler_ambush'); }) }
-      ])
+    run: () => {
+      const fightFn = () => { SceneEngine.clear(); startCombat('crawler_ambush'); };
+      renderActivityScene('crawler_ambush', 'Lumpy Pipe-Crawler Nest',
+        `<g transform="translate(730, 215) scale(1.1)">${stripSvgWrap(svgEnemy('spitter'))}</g>`,
+        [{
+          id: 'crawler_npc', x: 545, y: 222, label: '⚔ Engage Nest', labelX: 545, labelY: 296, color: '#dc4c4c',
+          ttTitle: 'Armored Crawler & Spitter', ttBody: 'Click to fight, or roll past with DEX 4+ below.',
+          onClick: fightFn,
+          svg: `<g transform="translate(545, 224) scale(1.3)">${stripSvgWrap(svgEnemy('crawler'))}</g>`
+        }]);
+      setEventUI('Lumpy Pipe-Crawler Nest', 'Multi-Enemy Ambush', 'An Armored Crawler drops in front while a Spore-Spitter lurks in the backline!',
+        [
+          { text: '⚔ Stand and fight!', fn: fightFn },
+          { text: '⚡ [DEX 4+] Roll past the ambush (+30 XP)', fn: () => statCheck('dex', 4, () => { gainXP(30); SceneEngine.clear(); presentPathways('Vaulted past cleanly!'); }, () => { damageHero(3); fightFn(); }) }
+        ]);
+    }
   },
   {
-    id: 'pantry_valve', secrecy: 4, insightNote: 'Multi-stat kitchen chute stuffed with armor, light blades, and a Lead.', title: 'Locked Royal Pantry Valve', cat: 'salvage', cue: 'pipes', weight: 15,
+    id: 'pantry_valve', secrecy: 4, insightNote: 'Multi-stat kitchen chute stuffed with armor, light blades, and a Lead.', title: 'Locked Royal Pantry Valve', cat: 'salvage', cue: 'pantry', weight: 15,
+    sensory: 'Stale bread scent & heavy brass fittings.',
     clue: 'A heavy brass wheel-lock bolted into the wall, smelling of stale bread.',
     req: () => true,
-    run: () => setEventUI('Locked Royal Pantry Valve', 'Multi-Stat Salvage', 'An old palace kitchen service chute.',
-      [
-        { text: '💪 [STR 4+] Wrench wheel (Soup Pot + Hardtack)', fn: () => statCheck('str', 4, () => { state.inventory.push('stale_hardtack', 'soup_pot'); gainXP(30); presentPathways('Found Soup Pot & Hardtack!'); }, () => { damageHero(3); presentPathways('Bruised shoulder (-3 HP).'); }) },
-        { text: '⚡ [DEX 4+] Pick lock (Pastry Knife + Lead)', fn: () => statCheck('dex', 4, () => { state.inventory.push('pastry_knife', 'rusted_shiv'); gainXP(35); awardNextLead(); presentPathways('Found Pastry Knife, Shiv & a Lead!'); }, () => presentPathways('Pick slipped.')) },
-        { text: '🍀 [LUCK 3+] Kick side pipe (Boots + Breeches + Scraps)', fn: () => statCheck('luck', 3, () => { state.scraps += 18; state.inventory.push('squeaky_boots', 'rat_leggings'); gainXP(25); presentPathways('Found 18 Scraps, Squeaky Boots & Tunnel-Runner Breeches!'); }, () => { damageHero(3); presentPathways('Cold gravy (-3 HP).'); }) },
-        { text: 'Leave it', fn: () => presentPathways('Moved on.') }
-      ])
+    run: () => {
+      const wheelFn = () => statCheck('str', 4, () => { state.inventory.push('stale_hardtack', 'soup_pot'); gainXP(30); SceneEngine.clear(); presentPathways('Found Soup Pot & Hardtack!'); }, () => { damageHero(3); SceneEngine.clear(); presentPathways('Bruised shoulder (-3 HP).'); });
+      const lockFn = () => statCheck('dex', 4, () => { state.inventory.push('pastry_knife', 'rusted_shiv'); gainXP(35); SceneEngine.clear(); awardNextLead(); presentPathways('Found Pastry Knife, Shiv & a Lead!'); }, () => { SceneEngine.clear(); presentPathways('Pick slipped.'); });
+      const kickFn = () => statCheck('luck', 3, () => { state.scraps += 18; state.inventory.push('squeaky_boots', 'rat_leggings'); gainXP(25); SceneEngine.clear(); presentPathways('Found 18 Scraps, Squeaky Boots & Tunnel-Runner Breeches!'); }, () => { damageHero(3); SceneEngine.clear(); presentPathways('Cold gravy (-3 HP).'); });
+      const leaveFn = () => { SceneEngine.clear(); presentPathways('Moved on.'); };
+
+      renderActivityScene('pantry_valve', 'Locked Royal Pantry Valve',
+        `<rect x="370" y="92" width="380" height="196" rx="8" fill="#182230" stroke="#475569" stroke-width="3.5"/>`,
+        [
+          {
+            id: 'pv_wheel', x: 470, y: 185, label: '💪 Wrench Wheel (STR 4+)', labelX: 470, labelY: 268, color: '#dc4c4c',
+            ttTitle: 'Heavy Brass Wheel', ttSub: 'STR 4+', ttBody: 'Force open for Dented Soup Pot + Hardtack.',
+            onClick: wheelFn,
+            svg: `<circle cx="470" cy="185" r="42" fill="none" stroke="#e0a84b" stroke-width="8"/><line x1="430" y1="185" x2="510" y2="185" stroke="#e0a84b" stroke-width="6"/><line x1="470" y1="145" x2="470" y2="225" stroke="#e0a84b" stroke-width="6"/><circle cx="470" cy="185" r="11" fill="#5e4414" stroke="#e0a84b" stroke-width="2.5"/>`
+          },
+          {
+            id: 'pv_lock', x: 605, y: 175, label: '⚡ Pick Lock (DEX 4+)', labelX: 605, labelY: 238, color: '#45b572',
+            ttTitle: 'Rusted Service Keyhole', ttSub: 'DEX 4+', ttBody: 'Pick cleanly for Serrated Pastry Knife, Shiv & a Lead!',
+            onClick: lockFn,
+            svg: `<rect x="582" y="148" width="46" height="58" rx="6" fill="#2c3e54" stroke="#cbd5e1" stroke-width="2.5"/><circle cx="605" cy="170" r="7" fill="#080c12"/><polygon points="601,174 609,174 612,192 598,192" fill="#080c12"/>`
+          },
+          {
+            id: 'pv_pipe', x: 705, y: 202, label: '🍀 Kick Pipe (LUCK 3+)', labelX: 705, labelY: 274, color: '#a774e8',
+            ttTitle: 'Dripping Side Pipe', ttSub: 'LUCK 3+', ttBody: 'Kick for 18 Scraps, Squeaky Boots & Tunnel-Runner Breeches!',
+            onClick: kickFn,
+            svg: `<rect x="688" y="102" width="32" height="156" rx="4" fill="#475569" stroke="#0b1017" stroke-width="2.5"/><rect x="682" y="176" width="44" height="14" rx="2" fill="#64748b"/>`
+          }
+        ]);
+
+      setEventUI('Locked Royal Pantry Valve', 'Interactive Salvage Wall', 'Click the <strong>Brass Wheel</strong> (STR), <strong>Keyhole</strong> (DEX), or <strong>Side Pipe</strong> (LUCK) directly on the service wall!',
+        [
+          { text: '💪 [STR 4+] Wrench wheel (Soup Pot + Hardtack)', fn: wheelFn },
+          { text: '⚡ [DEX 4+] Pick lock (Pastry Knife + Lead)', fn: lockFn },
+          { text: '🍀 [LUCK 3+] Kick side pipe (Boots + Breeches + Scraps)', fn: kickFn },
+          { text: 'Leave it', fn: leaveFn }
+        ]);
+    }
   },
   {
     id: 'auditor_boss', secrecy: 5, insightNote: 'Chapter I Boss (Cunning 6) paired with a Pipe-Sentry frontline.', title: 'The Drainage Auditor', cat: 'combat', cue: 'seals', weight: 60,
+    sensory: 'Cosmic ozone stillness & deep hum.',
     clue: 'Ancient geometric basalt arches humming with cosmic stillness and ozone.',
     req: () => state.leads >= 5,
-    run: () => setEventUI('Chamber of The Drainage Auditor', 'Chapter I Boss', 'A towering blindfolded Auditor raises a brass ledger-staff and giant red Stamp behind a Pipe-Sentry: "YOUR MOSS TAXES ARE OVERDUE."',
-      [
-        { text: '⚔ Confront The Drainage Auditor!', fn: () => startCombat('auditor_boss') },
-        { text: 'Retreat to prepare', fn: () => presentPathways('You step back from the basalt arch.') }
-      ])
+    run: () => {
+      const fightFn = () => { SceneEngine.clear(); startCombat('auditor_boss'); };
+      renderActivityScene('auditor_boss', 'Chamber of The Drainage Auditor',
+        `<circle cx="620" cy="182" r="110" fill="#a774e8" opacity="0.09"/>
+         <g transform="translate(495, 224) scale(1.1)">${stripSvgWrap(svgEnemy('brute'))}</g>`,
+        [{
+          id: 'boss_auditor', x: 645, y: 185, label: '⚔ Confront The Auditor', labelX: 645, labelY: 298, color: '#dc4c4c',
+          ttTitle: 'The Drainage Auditor (BOSS)', ttSub: 'Cunning 6 • Chapter I Finale',
+          ttBody: 'Click to confront the Auditor and clear Chapter I!',
+          onClick: fightFn,
+          svg: `<g transform="translate(645, 195) scale(1.65)">${stripSvgWrap(svgEnemy('auditor'))}</g>`
+        }]);
+      setEventUI('Chamber of The Drainage Auditor', 'Chapter I Boss', 'A towering blindfolded Auditor raises a brass ledger-staff and giant red Stamp behind a Pipe-Sentry: "YOUR MOSS TAXES ARE OVERDUE."',
+        [
+          { text: '⚔ Confront The Drainage Auditor!', fn: fightFn },
+          { text: 'Retreat to prepare', fn: () => { SceneEngine.clear(); presentPathways('You step back from the basalt arch.'); } }
+        ]);
+    }
   }
 ];
 
-function buyItem(id, cost) { if (state.scraps < cost) { showToast('Not enough Scraps!'); return; } AudioEngine.sfx.equip(); state.scraps -= cost; state.inventory.push(id); showToast(`Bought ${ITEMS[id].name}!`); updateHUD(); }
+function buyItem(id, cost) { if (state.scraps < cost) { showToast('Not enough Scraps!'); return; } AudioEngine.sfx.coin(); state.scraps -= cost; state.inventory.push(id); showToast(`Bought ${ITEMS[id].name}!`); updateHUD(); }
 function bondComp(id, amt) {
   const c = state.companions[id]; c.bond += amt;
   if (c.bond >= 2 && !c.bonded) {
@@ -285,11 +648,11 @@ function setEventUI(title, tag, body, choices, linkedTo = null) {
 
 function presentPathways(intro) {
   state.inSanctuary = false;
-  // Suppress last 3 visited events so rooms never repeat back-to-back
+  if (typeof SceneEngine !== 'undefined') SceneEngine.clear();
+
   let pool = EVENTS.filter(e => e.req() && !state.recentEvents.includes(e.id));
   if (pool.length === 0) pool = EVENTS.filter(e => e.req());
 
-  // Dynamic 1, 2, or 3 pathways (Boss at 5 leads can appear as a dramatic 1-path Vault Gate, or 2-3 paths normally)
   const count = (state.leads >= 5 && Math.random() < 0.35) ? 1 : (Math.random() < 0.3 ? 2 : 3);
   const picked = [], temp = [...pool];
   if (count === 1 && state.leads >= 5) {
@@ -302,28 +665,50 @@ function presentPathways(intro) {
       picked.push(temp.splice(idx, 1)[0]);
     }
   }
-  state.currentPathways = picked;
-  renderVisualIntersection(picked);
 
-  const arr = picked.length === 1 ? ['▲'] : (picked.length === 2 ? ['◄', '►'] : ['◄', '▲', '►']);
+  let trapAssigned = false;
+  const pathwayEntries = picked.map(ev => {
+    const copy = { ...ev, _trap: null };
+    if (!trapAssigned && ev.cat !== 'safe' && ev.id !== 'auditor_boss' && Math.random() < 0.38) {
+      const tKey = TRAP_KEYS[Math.floor(Math.random() * TRAP_KEYS.length)];
+      copy._trap = TRAPS[tKey];
+      trapAssigned = true;
+    }
+    return copy;
+  });
+
+  state.currentPathways = pathwayEntries;
+  renderVisualIntersection(pathwayEntries);
+
+  const arr = pathwayEntries.length === 1 ? ['▲'] : (pathwayEntries.length === 2 ? ['◄', '►'] : ['◄', '▲', '►']);
+  const dirLbl = pathwayEntries.length === 1 ? ['Forward Gate'] : (pathwayEntries.length === 2 ? ['Left Pipe', 'Right Pipe'] : ['Left Pipe', 'Center Arch', 'Right Pipe']);
   const catNames = { combat: 'Danger', salvage: 'Salvage', safe: 'Sanctuary', mystery: 'Mystery' };
 
-  const choices = picked.map((ev, i) => {
+  const choices = pathwayEntries.map((ev, i) => {
     const intel = getRoomIntel(ev);
     const showInsight = intel.tier >= 3;
     const showExact = intel.tier >= 2;
     const showCat = intel.tier >= 1;
-    const badge = showCat
+    const trapSpotted = ev._trap && canSpotTrap(ev._trap);
+
+    let badge = showCat
       ? `<span class="cat-tag cat-${ev.cat}">${showInsight ? '★ ' : ''}${showExact ? ev.title : catNames[ev.cat]}</span>`
       : '';
+    if (trapSpotted) badge += ` <span class="cat-tag cat-combat">⚠ TRAP</span>`;
+
+    const btnText = showExact
+      ? `[${arr[i]}] ${dirLbl[i]} — ${ev.sensory || ev.clue}`
+      : `[${arr[i]}] ${dirLbl[i]} — "${ev.sensory || 'Peer into the archway above...'}"`;
+
     let hint = '';
-    if (showInsight && ev.insightNote) hint = `★ WIS Insight (+10 XP): ${ev.insightNote}`;
+    if (trapSpotted) hint = `⚠ Spotted ${ev._trap.name} on the corridor floor!`;
+    else if (showInsight && ev.insightNote) hint = `★ WIS Insight (+10 XP): ${ev.insightNote}`;
     else if (state.hero.raceId === 'elf' && ev.cat === 'combat') hint = 'Elf Perception: Danger ahead.';
     else if (state.activeCompanion === 'ted' && ev.cat === 'combat') hint = 'Ted: "Smells like a fight, boss."';
     else if (state.activeCompanion === 'gregory' && (ev.id === 'shrine' || ev.id === 'paperwork')) hint = 'Gregory: "Sacred or bureaucratic aura."';
-    return { text: `[${arr[i]}] "${ev.clue}"`, badge, hint, fn: () => pickPathway(i) };
+    return { text: btnText, badge, hint, fn: () => pickPathway(i) };
   });
-  setEventUI('Choose Your Pathway', 'Click an Archway or Path', intro, choices);
+  setEventUI('Choose Your Pathway', 'Read the Corridors Above', intro, choices);
 }
 
 window.pickPathway = (idx) => {
@@ -336,8 +721,17 @@ window.pickPathway = (idx) => {
   state.eventVisits[ev.id] = (state.eventVisits[ev.id] || 0) + 1;
   renderVisualIntersection([]);
   updateHUD();
-  const intel = getRoomIntel(ev);
-  if (intel.tier >= 3 && ev.id !== 'sanctuary') { gainXP(10); showToast('★ WIS Insight Bonus: +10 XP!'); }
-  ev.run();
-};
 
+  const enterRoom = () => {
+    const intel = getRoomIntel(ev);
+    if (intel.tier >= 3 && ev.id !== 'sanctuary') { gainXP(10); showToast('★ WIS Insight Bonus: +10 XP!'); }
+    ev.run();
+  };
+
+  if (ev._trap) {
+    const spotted = canSpotTrap(ev._trap);
+    runTrapHazard(ev._trap, spotted, enterRoom);
+    return;
+  }
+  enterRoom();
+};
