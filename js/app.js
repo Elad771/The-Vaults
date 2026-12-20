@@ -1,0 +1,42 @@
+/* ============================================================================
+   13. WIRING & INIT
+   ============================================================================ */
+function switchScreen(n) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById('screen-' + n).classList.add('active');
+  if (n === 'title') { AudioEngine.stopMusic(); document.getElementById('btn-continue').style.display = localStorage.getItem(SAVE_KEY) ? 'inline-flex' : 'none'; }
+}
+function openModal(title, tabs, body) {
+  document.getElementById('modal-title').textContent = title;
+  const tb = document.getElementById('modal-tabs'); tb.innerHTML = '';
+  tabs.forEach(t => { const b = document.createElement('button'); b.className = `btn btn-sm ${t.active?'btn-moss':''}`; b.textContent = t.label; b.onclick = () => { AudioEngine.sfx.click(); t.fn(); }; tb.appendChild(b); });
+  document.getElementById('modal-body').innerHTML = body;
+  document.getElementById('modal-backdrop').classList.add('active');
+}
+function closeModal() { document.getElementById('modal-backdrop').classList.remove('active'); hideTT(); }
+
+document.querySelectorAll('.diff-pill').forEach(p => {
+  p.onclick = () => { AudioEngine.sfx.click(); document.querySelectorAll('.diff-pill').forEach(x => x.classList.remove('selected')); p.classList.add('selected'); selectedDiff = p.dataset.diff; };
+});
+document.getElementById('btn-new-game').onclick = () => { AudioEngine.ensure(); AudioEngine.sfx.click(); showCreate(); };
+document.getElementById('btn-continue').onclick = () => {
+  AudioEngine.ensure();
+  try { state = JSON.parse(localStorage.getItem(SAVE_KEY)); switchScreen('game'); renderStageBg(); updateHUD(); AudioEngine.startMusic('explore'); presentPathways('Welcome back to The Moss-Choked Pipes.'); }
+  catch { showToast('Save corrupted.'); }
+};
+document.getElementById('btn-title-import').onclick = () => openModal('SAVE JSON', [], `<textarea class="save-json" id="t-s">${localStorage.getItem(SAVE_KEY) || ''}</textarea><div style="display:flex; gap:8px; margin-top:8px;"><button class="btn btn-moss" onclick="loadSave('t-s')">Load JSON</button><button class="btn btn-gold" onclick="copySave('t-s')">Copy JSON</button></div>`);
+document.getElementById('btn-title-ach').onclick = () => { const a = loadAch(); openModal('ACHIEVEMENTS', [], ACH_DEF.map(x => `<div class="panel-2" style="padding:7px 9px; margin-bottom:6px; border-color:${a.includes(x.id)?'var(--gold)':'var(--border)'};"><strong>${a.includes(x.id)?'🏆 ':'🔒 '}${x.name}</strong> — <span style="color:var(--muted);">${x.desc}</span></div>`).join('')); };
+
+document.getElementById('btn-open-gear').onclick = () => { AudioEngine.sfx.click(); openGearDrawer(); };
+document.getElementById('btn-combat-gear').onclick = () => { AudioEngine.sfx.click(); openGearDrawer(); };
+document.getElementById('btn-open-journal').onclick = () => { AudioEngine.sfx.click(); openJournal('story'); };
+document.getElementById('btn-end-turn').onclick = () => { AudioEngine.sfx.click(); endPlayerTurn(); };
+document.getElementById('btn-close-modal').onclick = () => { AudioEngine.sfx.click(); closeModal(); };
+document.getElementById('btn-music-toggle').onclick = e => e.target.textContent = AudioEngine.toggleMusic() ? '🎵' : '🔇';
+document.getElementById('btn-sfx-toggle').onclick = e => e.target.textContent = AudioEngine.toggleSfx() ? '🔊' : '🔈';
+document.getElementById('vol-slider').oninput = e => AudioEngine.setVol(parseFloat(e.target.value));
+
+window.onload = () => {
+  document.getElementById('btn-continue').style.display = localStorage.getItem(SAVE_KEY) ? 'inline-flex' : 'none';
+  requestAnimationFrame(fxLoop);
+};

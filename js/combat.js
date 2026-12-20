@@ -1,0 +1,391 @@
+/* ============================================================================
+   9. MULTI-ENEMY COMBAT + CHA-TIERED "READ THE ROOM" INTENTS + BOSS
+   ============================================================================ */
+function startCombat(encId) {
+  const enc = ENCOUNTERS[encId];
+  const mult = state.strikes >= 1 ? 1.15 : 1;
+  renderVisualIntersection([]);
+  const enemies = enc.units.map((uKey, idx) => {
+    const t = ENEMY_TEMPLATES[uKey];
+    state.enemyEncounters[uKey] = (state.enemyEncounters[uKey] || 0) + 1;
+    return {
+      uid: 'e_' + idx, tKey: uKey, ...t,
+      hp: t.maxHp, mn: t.maxMn, block: 0,
+      dmg: Math.round(t.dmg * mult), specDmg: Math.round(t.specDmg * mult),
+      row: t.role, buffs: []
+    };
+  });
+  if (!enemies.some(e => e.row === 'front') && enemies.length > 0) enemies[0].row = 'front';
+
+  state.combat = {
+    encId, enc, enemies,
+    targetUid: enemies.find(e => e.row === 'front')?.uid || enemies[0].uid,
+    turn: 1, ap: 3, maxAp: 3, block: 0,
+    anchorCd: 0, usedAnchors: { class: false, guard: false, moss: false },
+    orcSurgeUsed: false, orcSurgeTurns: 0, bonusNextDmg: 0, auditedTurns: 0,
+    deck: shuffle(buildDeck()), hand: [], discard: [], log: []
+  };
+  AudioEngine.startMusic('battle');
+  setDockMode('combat');
+  logC(`Battle started: ${enc.title}!`, 'sys');
+  startPlayerTurn();
+}
+
+function getEnemyNextMove(e, turn) {
+  const dem = e.mn <= 0;
+  if (e.isBoss) {
+    if (dem) return { type: 'atk', name: 'Weakened Stamp', dmg: Math.round(e.dmg * 0.65), drain: 0, desc: 'DEMORALIZED: Reduced strike.' };
+    if (turn % 3 === 0) return { type: 'guard', name: 'Subpoena Guard', block: 10, desc: 'Boss gains 10 Block & bolsters Pipe-Sentry (+3 dmg).' };
+    if (turn % 2 === 0 && e.mn >= 6) return { type: 'drain', name: 'Soul Tariff', dmg: e.dmg, drain: 6, mnCost: 6, desc: `Deals ${e.dmg} dmg & drains 6 Hero Manergy!` };
+    return { type: 'special', name: 'Citation Stamp', dmg: e.specDmg, audit: true, desc: `Heavy ${e.specDmg} dmg + AUDITED debuff (+2 incoming dmg for 2T).` };
+  }
+  const isSpec = !dem && e.mn >= 6 && turn % 2 === 0;
+  if (dem) return { type: 'atk', name: e.basicMove, dmg: Math.round(e.dmg * 0.65), drain: 0, desc: 'DEMORALIZED: Specials disabled, -35% dmg.' };
+  if (isSpec) return { type: e.drainAtk ? 'drain' : 'special', name: e.specMove, dmg: e.specDmg, drain: e.drainAtk || 0, mnCost: 6, desc: `${e.specMove}: ${e.specDmg} dmg${e.drainAtk ? ` & -${e.drainAtk} Manergy` : ''}.` };
+  return { type: e.drainAtk ? 'drain' : 'atk', name: e.basicMove, dmg: e.dmg, drain: e.drainAtk || 0, desc: `${e.basicMove}: ${e.dmg} dmg${e.drainAtk ? ` & -${e.drainAtk} Manergy` : ''}.` };
+}
+
+function shuffle(a) { const r = [...a]; for (let i = r.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [r[i], r[j]] = [r[j], r[i]]; } return r; }
+function drawCards(n) {
+  const c = state.combat;
+  for (let i = 0; i < n; i++) {
+    if (!c.deck.length) { if (!c.discard.length) break; c.deck = shuffle(c.discard); c.discard = []; }
+    if (c.deck.length) c.hand.push(c.deck.pop());
+  }
+}
+
+function checkFrontlineAdvance() {
+  const c = state.combat; if (!c) return;
+  if (!c.enemies.some(e => e.hp > 0 && e.row === 'front')) {
+    let adv = false;
+    c.enemies.forEach(e => { if (e.hp > 0 && e.row === 'back') { e.row = 'front'; adv = true; } });
+    if (adv) logC('Frontline cleared! Backline enemies advance.', 'sys');
+  }
+  const cur = c.enemies.find(e => e.uid === c.targetUid);
+  if (!cur || cur.hp <= 0) {
+    const next = c.enemies.find(e => e.hp > 0 && e.row === 'front') || c.enemies.find(e => e.hp > 0);
+    c.targetUid = next ? next.uid : null;
+  }
+}
+
+function startPlayerTurn() {
+  const c = state.combat;
+  c.block = 0;
+  if (c.anchorCd > 0) c.anchorCd--;
+  if (c.orcSurgeTurns > 0) c.orcSurgeTurns--;
+  if (c.auditedTurns > 0) c.auditedTurns--;
+  c.usedAnchors = { class: false, guard: false, moss: false };
+
+  const wisRegen = Math.floor(getStat('wis') / 3);
+  if (c.turn > 1 && wisRegen > 0 && state.hero.mn > 0) state.hero.mn = Math.min(state.hero.maxMn, state.hero.mn + wisRegen);
+
+  let ap = 3;
+  if (state.hero.mn / state.hero.maxMn >= 0.8) { ap += 1; logC('CHARGED (≥80% MN): +1 AP (4 AP)!', 'gold'); }
+  else if (state.hero.mn <= 0) { ap = 1; logC('EXHAUSTED (0 MN): 1 AP, -2 rolls, WIS regen disabled!', 'enemy'); }
+  c.ap = ap; c.maxAp = ap;
+
+  c.discard.push(...c.hand); c.hand = [];
+  drawCards(3);
+  checkFrontlineAdvance();
+  renderCombatUI();
+}
+
+window.selectEnemy = (uid) => {
+  const c = state.combat; if (!c) return;
+  const e = c.enemies.find(x => x.uid === uid && x.hp > 0);
+  if (e) { c.targetUid = uid; AudioEngine.sfx.click(); renderCombatUI(); }
+};
+
+function addEnemyBuff(e, id, name, icon, kind, turns, val = 0) {
+  const ex = e.buffs.find(b => b.id === id);
+  if (ex) { ex.turns = Math.max(ex.turns, turns); ex.val = val; }
+  else e.buffs.push({ id, name, icon, kind, turns, val });
+}
+
+function hitEnemy(e, baseDmg, drain, label, anim = 'slash') {
+  const c = state.combat; AudioEngine.sfx.dice();
+  const d20 = Math.floor(Math.random() * 20) + 1;
+  const exhPen = state.hero.mn <= 0 ? -2 : 0;
+  let dmg = Math.max(1, baseDmg + exhPen + (e.buffs.some(b => b.id === 'challenged') ? Math.floor(getStat('str') / 2) : 0));
+  if (c.orcSurgeTurns > 0) dmg = Math.round(dmg * 1.3);
+  const crit = Math.random() * 100 < getCrit() || d20 === 20;
+  if (crit) dmg = Math.round(dmg * 1.75);
+
+  const blk = Math.min(e.block || 0, dmg); e.block = (e.block || 0) - blk; dmg -= blk;
+  e.hp = Math.max(0, e.hp - dmg);
+  const fxX = e.row === 'front' ? 580 : 790, fxY = 175;
+  spawnWeaponAnim(anim, fxX, fxY);
+  if (anim === 'slam') AudioEngine.sfx.thud(); else if (anim === 'projectile') AudioEngine.sfx.gun(); else if (anim === 'shockwave') AudioEngine.sfx.chime(); else AudioEngine.sfx.slash();
+  spawnFloat(fxX, fxY - 20, `${crit ? 'CRIT ' : ''}-${dmg}`, crit ? '#e0a84b' : '#dc4c4c');
+  logC(`[1d20:${d20}] ${label} → ${e.name}: ${dmg} dmg${blk ? ` (${blk} blk)` : ''}`, 'player');
+  if (drain > 0) drainEnemyMn(e, drain);
+}
+
+function drainEnemyMn(e, amt) {
+  const c = state.combat, was = e.mn > 0;
+  e.mn = Math.max(0, e.mn - amt);
+  AudioEngine.sfx.drain(); spawnFloat(e.row === 'front' ? 585 : 795, 200, `-${amt} MN`, '#38bdf8');
+  if (was && e.mn <= 0) {
+    addEnemyBuff(e, 'demoralized', 'Demoralized', '💧', 'moss', 99);
+    logC(`${e.name} DEMORALIZED (0 MN)!`, 'gold');
+    if (state.hero.equip.ring1 === 'martyr_ring' || state.hero.equip.ring2 === 'martyr_ring') { c.ap += 1; drawCards(1); logC('Martyr Ring: +1 AP & Draw 1!', 'gold'); }
+  }
+}
+
+window.playAnchor = (type) => {
+  const c = state.combat; if (!c || c.usedAnchors[type]) return;
+  const cls = CLASSES[state.hero.classId];
+  const target = c.enemies.find(e => e.uid === c.targetUid && e.hp > 0);
+  if (type === 'class') {
+    const a = cls.anchor;
+    if (c.ap < a.ap || state.hero.mn < a.mn || c.anchorCd > 0) return;
+    if ((a.id === 'challenge' || a.id === 'torture') && !target) return;
+    c.ap -= a.ap; state.hero.mn -= a.mn; c.anchorCd = a.cd; c.usedAnchors.class = true; AudioEngine.sfx.chime();
+    if (a.id === 'challenge') { addEnemyBuff(target, 'challenged', 'Challenged', '⚔', 'gold', 99); logC(`Challenged ${target.name}!`, 'player'); }
+    else if (a.id === 'heal') { const w = getStat('wis'); let h = 0; for (let i = 0; i < w; i++) h += Math.floor(Math.random()*3)+1; if (c.orcSurgeTurns > 0) h = Math.round(h*1.3); healHero(h, 0); spawnFloat(170, 210, `+${h} HP`, '#45b572'); logC(`Heal: +${h} HP`, 'player'); }
+    else if (a.id === 'torture') { const w = getStat('wis'); let d = 0; for (let i = 0; i < w; i++) d += Math.floor(Math.random()*3)+1; hitEnemy(target, d, 5, 'Torture', 'shockwave'); }
+  } else if (type === 'guard') {
+    if (c.ap < 1) return; c.ap -= 1; c.usedAnchors.guard = true;
+    const blk = 5 + Math.floor(getStat('str')/2) + (ITEMS[state.hero.equip.offHand]?.bonuses?.guardBonus || 0);
+    c.block += blk; AudioEngine.sfx.equip(); spawnFloat(170, 210, `+${blk} BLK`, '#45b572'); logC(`Guard: +${blk} Block`, 'player');
+  } else if (type === 'moss') { if (c.ap < 1) return; openCombatMoss(); return; }
+  hideTT(); checkFrontlineAdvance(); checkCombatEnd(); if (state.combat) renderCombatUI();
+};
+
+function openCombatMoss() {
+  const avail = Object.values(MOSSES).filter(m => state.mossBag[m.id] > 0);
+  if (!avail.length) { showToast('No moss in pouch!'); return; }
+  openModal('EAT MOSS (1 AP • 1x/Turn)', [], `<div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:8px;">
+    ${avail.map(m => `<div class="opt-card" onclick="eatCombatMoss('${m.id}')"><h4 style="color:${m.color};">${m.name} (x${state.mossBag[m.id]})</h4><p style="font-size:12px; color:var(--muted);">${state.knownMosses.includes(m.id)?m.known:m.unknown}</p></div>`).join('')}
+  </div>`);
+}
+window.eatCombatMoss = (id) => { closeModal(); const c = state.combat; if (!c || c.ap < 1 || c.usedAnchors.moss) return; c.ap -= 1; c.usedAnchors.moss = true; consumeMoss(id); logC(`Ate ${MOSSES[id].name}!`, 'player'); renderCombatUI(); };
+
+window.useBeltItem = (kind, id) => {
+  const c = state.combat; if (!c || c.ap < 1) return;
+  const target = c.enemies.find(e => e.uid === c.targetUid && e.hp > 0);
+  if (kind === 'vial') {
+    if ((state.vialCharges[id] || 0) <= 0) return;
+    c.ap -= 1; state.vialCharges[id] = 0; AudioEngine.sfx.chime(); healHero(8, 6); spawnFloat(170, 210, '+8 HP / +6 MN', '#45b572'); logC('Vial of Holy Grease: +8 HP, +6 MN!', 'gold');
+  } else {
+    const idx = state.inventory.indexOf(id); if (idx === -1) return;
+    if ((id === 'pocket_sand' || id === 'rusted_shiv') && !target) return;
+    c.ap -= 1; state.inventory.splice(idx, 1);
+    if (id === 'stale_hardtack') { AudioEngine.sfx.moss(); healHero(8, 0); state.satiety = Math.min(10, state.satiety + 2); logC('Stale Hardtack: +8 HP, +2 Satiety.', 'player'); }
+    else if (id === 'pocket_sand') { addEnemyBuff(target, 'blind', 'Blinded', '💨', 'bad', 2); hitEnemy(target, 4, 5, 'Pocket Sand', 'projectile'); }
+    else if (id === 'rusted_shiv') { addEnemyBuff(target, 'bleed', 'Bleeding', '🩸', 'bad', 2, 2); hitEnemy(target, 8, 0, 'Rusted Shiv', 'projectile'); }
+  }
+  hideTT(); checkFrontlineAdvance(); checkCombatEnd(); if (state.combat) renderCombatUI();
+};
+
+function playCard(idx) {
+  const c = state.combat, card = c.hand[idx]; if (!card || c.ap < card.ap) return;
+  const target = c.enemies.find(e => e.uid === c.targetUid && e.hp > 0), living = c.enemies.filter(e => e.hp > 0);
+  if (card.scope === 'FRONT') {
+    if (!target) return;
+    if (target.row === 'back' && c.enemies.some(e => e.hp > 0 && e.row === 'front')) { showToast('⚔ Melee blocked! Target a FRONTLINE enemy first.'); return; }
+  }
+  if (card.scope === 'ANY' && !target) return;
+
+  c.ap -= card.ap; c.hand.splice(idx, 1); AudioEngine.sfx.card(); hideTT();
+  const mw = ITEMS[state.hero.equip.mainHand], mainVal = getStat(mw?.scaleStat || 'str'), anim = card.anim || mw?.anim || 'slash';
+
+  if (card.scope === 'ALL') {
+    const base = (card.id === 'ladle_slam' ? 7+mainVal : (card.id === 'smoldering_toll' ? 7+getStat('wis') : (card.id === 'sweep_blade' ? 5+getStat('str') : (card.id === 'guilt_wave' ? 4+getStat('wis') : Math.floor(Math.random()*6)+Math.floor(Math.random()*6)+4)))) + c.bonusNextDmg;
+    c.bonusNextDmg = 0;
+    living.forEach(e => hitEnemy(e, base, card.drain || (card.id === 'ted_shot_up' ? 4 : 0), card.name, anim));
+  } else if (card.scope === 'FRONT' || card.scope === 'ANY') {
+    if (card.id === 'chiv_taunt') { c.block += 5; drainEnemyMn(target, 4); logC('Chivalrous Taunt: +5 Blk, -4 Foe MN', 'player'); }
+    else {
+      let base = (mw?.baseDmg || 5) + mainVal + c.bonusNextDmg;
+      if (card.id === 'measured') base = 5 + mainVal + c.bonusNextDmg;
+      if (card.id === 'calm_rebuke') base = 4 + getStat('wis') + c.bonusNextDmg;
+      if (card.id === 'ted_shot') base = Math.floor(Math.random()*6) + 5;
+      if (card.id === 'heavy_slash' && state.hero.classId === 'knight' && target.buffs.some(b => b.id === 'challenged')) base += 2;
+      c.bonusNextDmg = 0;
+      if (card.bleed) addEnemyBuff(target, 'bleed', 'Bleeding', '🩸', 'bad', 2, card.bleed);
+      hitEnemy(target, base, card.drain || (card.id === 'ted_shot' ? 3 : 0), card.name, anim);
+    }
+  } else {
+    if (card.id === 'catch_breath') { const mn = 5 + getStat('wis'); healHero(0, mn); spawnFloat(170, 210, `+${mn} MN`, '#38bdf8'); logC(`Catch Breath: +${mn} MN`, 'player'); }
+    else if (card.id === 'imp_guard') { const b = 6 + Math.floor(getStat('str')/2); c.block += b; AudioEngine.sfx.equip(); spawnFloat(170, 210, `+${b} BLK`, '#45b572'); logC(`Brace: +${b} Block`, 'player'); }
+    else if (card.id === 'alms_prayer') { const h = 5 + getStat('wis'); healHero(h, 4); logC(`Alms Prayer: +${h} HP, +4 MN`, 'player'); }
+    else if (card.id === 'zealot_chant') { healHero(0, 7); c.bonusNextDmg += 3; logC('Zealot Chant: +7 MN, +3 next dmg', 'player'); }
+    else if (card.id === 'martyr_burden') { c.block += 8; healHero(0, 6); logC('Gregory: +8 Block, +6 MN!', 'gold'); }
+  }
+  c.discard.push(card); checkFrontlineAdvance(); checkCombatEnd(); if (state.combat) renderCombatUI();
+}
+
+function endPlayerTurn() {
+  const c = state.combat; if (!c) return;
+  for (const e of c.enemies.filter(x => x.hp > 0)) {
+    const bleed = e.buffs.find(b => b.id === 'bleed');
+    if (bleed) { e.hp = Math.max(0, e.hp - (bleed.val || 2)); logC(`${e.name} bleeds (-${bleed.val||2}).`, 'player'); if (e.hp <= 0) continue; }
+
+    const mv = getEnemyNextMove(e, c.turn);
+    if (mv.mnCost) e.mn = Math.max(0, e.mn - mv.mnCost);
+    if (mv.type === 'guard') {
+      e.block = (e.block || 0) + mv.block;
+      c.enemies.forEach(ally => { if (ally.uid !== e.uid && ally.hp > 0) ally.dmg += 2; });
+      AudioEngine.sfx.equip(); logC(`${e.name} uses ${mv.name}: +${mv.block} Block & bolsters allies!`, 'enemy');
+    } else {
+      let raw = mv.dmg + (c.auditedTurns > 0 ? 2 : 0);
+      if (e.buffs.some(b => b.id === 'blind')) raw = Math.round(raw * 0.65);
+      if (Math.random() * 100 < getDodge()) {
+        logC(`${e.name} (${mv.name}) — DODGED!`, 'player'); spawnFloat(170, 200, 'DODGE', '#38bdf8');
+      } else {
+        let dmg = Math.max(1, raw - getDef());
+        if (state.hero.raceId === 'dwarf') dmg = Math.max(1, Math.round(dmg * 0.85));
+        const blk = Math.min(c.block, dmg); c.block -= blk; dmg -= blk;
+        if (dmg > 0) { damageHero(dmg); AudioEngine.sfx.thud(); spawnFloat(170, 200, `-${dmg}`, '#dc4c4c'); logC(`${e.name} (${mv.name}): ${dmg} dmg`, 'enemy'); }
+        else { AudioEngine.sfx.equip(); spawnFloat(170, 200, 'BLOCKED', '#45b572'); logC(`${e.name} — BLOCKED!`, 'player'); }
+        if (mv.audit) { c.auditedTurns = 2; logC('You are AUDITED (+2 incoming dmg, 2T)!', 'enemy'); }
+        if (mv.drain > 0) { const dr = Math.max(1, mv.drain - Math.floor(getStat('wis')/2)); state.hero.mn = Math.max(0, state.hero.mn - dr); logC(`${e.name} drains ${dr} Manergy!`, 'enemy'); }
+      }
+    }
+    e.buffs = e.buffs.filter(b => { if (b.turns < 90) b.turns--; return b.turns > 0; });
+    if (state.hero.hp <= 0) break;
+  }
+
+  if (state.hero.raceId === 'orc' && !c.orcSurgeUsed && state.hero.hp > 0 && state.hero.hp <= state.hero.maxHp * 0.35) {
+    c.orcSurgeUsed = true; c.orcSurgeTurns = 2; healHero(0, 6); logC('ORC SURGE! +6 MN & +30% dmg (2T)', 'gold');
+  }
+  if (state.hero.hp <= 0) { state.combat = null; AudioEngine.startMusic('explore'); triggerStrike(`Defeated in ${c.enc.title}!`); return; }
+  checkFrontlineAdvance(); checkCombatEnd();
+  if (state.combat) { c.turn++; startPlayerTurn(); }
+}
+
+function checkCombatEnd() {
+  const c = state.combat; if (!c || c.enemies.some(e => e.hp > 0)) return;
+  const enc = c.enc; state.combat = null; AudioEngine.startMusic('explore'); AudioEngine.sfx.victory();
+  if (state.hallucinate > 0) { state.hallucinate--; if (Math.random()*100 < 35 + getStat('luck')*8) awardNextLead(); }
+
+  if (enc.isBoss) {
+    unlockAch('ch1_clear'); if (state.difficulty !== 'standard') unlockAch('ironman_clear');
+    const q = state.quests.find(x => x.id === 'main'); if (q) q.done = true;
+    gainXP(enc.xp);
+    setEventUI('Chapter I Cleared: Auditor Liquidated!', 'Victory',
+      `The Drainage Auditor shatters into stamped receipts and brass dust. Beneath the basalt arch, a deeper staircase hums toward Chapter II!`,
+      [{ text: 'Keep Exploring Chapter I', fn: () => presentPathways('The pipes are quieter now.') }, { text: 'Return to Title', fn: () => { saveCampaign(true); switchScreen('title'); } }]);
+    return;
+  }
+
+  gainXP(enc.xp);
+  const cls = state.hero.classId;
+  if (cls === 'true_priest') {
+    const mn = 10 * state.hero.level, xpB = 15 * state.hero.level;
+    setEventUI(`Victory: ${enc.title}`, 'Bury the Fallen', `Gained ${enc.xp} XP. Bury the fallen instead of looting.`,
+      [{ text: `✝ Bury Corpses (+${mn} MN, +${xpB} Bonus XP)`, fn: () => { healHero(0, mn); gainXP(xpB); presentPathways('You lay the fallen to rest.'); } }]);
+  } else if (cls === 'anti_priest') {
+    const hp = 10 * state.hero.level, xpB = 15 * state.hero.level;
+    setEventUI(`Victory: ${enc.title}`, 'Sacred Pyre', `Gained ${enc.xp} XP. Burn the fallen instead of looting.`,
+      [{ text: `🔥 Burn Corpses (+${hp} HP, +${xpB} Bonus XP)`, fn: () => { healHero(hp, 0); gainXP(xpB); presentPathways('Sacred smoke curls into the vents.'); } }]);
+  } else {
+    state.scraps += enc.scraps;
+    let drop = '';
+    if (enc.drop && (enc.drop === 'ted_barrel' || enc.drop === 'relic_censer' || Math.random() < 0.65 + getStat('luck')*0.04)) {
+      state.inventory.push(enc.drop); drop = ` Looted: ${ITEMS[enc.drop].name}!`;
+    }
+    setEventUI(`Victory: ${enc.title}`, 'Looted', `Gained ${enc.xp} XP & ${enc.scraps} Scraps.${drop}`,
+      [{ text: 'Continue Exploring', fn: () => presentPathways('You scan the corridors ahead.') }]);
+  }
+}
+
+function logC(msg, cls = '') { if (!state.combat) return; state.combat.log.unshift({ msg, cls }); if (state.combat.log.length > 25) state.combat.log.pop(); }
+
+function renderCombatUI() {
+  const c = state.combat; if (!c) return;
+  updateHUD();
+  const h = state.hero, cha = getStat('cha');
+  const hBuffs = [];
+  if (h.mn / h.maxMn >= 0.8) hBuffs.push({ t: '⚡ CHARGED', cls: 'gold', desc: '≥80% Manergy: +1 AP.' });
+  if (h.mn <= 0) hBuffs.push({ t: '☠ EXHAUSTED', cls: 'bad', desc: '0 MN: 1 AP, -2 rolls, NO passive WIS regen!' });
+  if (c.block > 0) hBuffs.push({ t: `🛡 BLK ${c.block}`, cls: 'good', desc: `Blocks ${c.block} damage.` });
+  if (c.auditedTurns > 0) hBuffs.push({ t: `📋 AUDITED ${c.auditedTurns}T`, cls: 'bad', desc: '+2 incoming damage.' });
+  if (c.orcSurgeTurns > 0) hBuffs.push({ t: `🔥 SURGE ${c.orcSurgeTurns}T`, cls: 'gold', desc: '+30% dmg & healing.' });
+
+  document.getElementById('combat-hero-hud').innerHTML = `
+    <div style="display:flex; justify-content:space-between; font-size:12px;">
+      <strong class="display" style="color:var(--gold);">Lv ${h.level} ${CLASSES[h.classId].name}</strong>
+      <span style="color:var(--muted);">${RACES[h.raceId].name}</span>
+    </div>
+    <div class="buff-tray">${hBuffs.map(b => `<span class="buff-pill ${b.cls}" data-tt-title="${b.t}" data-tt-body="${b.desc}">${b.t}</span>`).join('') || '<span style="font-size:10px; color:var(--muted);">No active statuses</span>'}</div>
+  `;
+  document.getElementById('combat-hero-sprite').innerHTML = svgHero(h.classId, h.raceId, h.equip);
+  document.getElementById('combat-comp-sprite').innerHTML = (state.activeCompanion && state.companions[state.activeCompanion]?.bonded) ? svgCompanion(state.activeCompanion) : '';
+
+  const renderCol = (row, title) => {
+    const units = c.enemies.filter(e => e.row === row);
+    return `<div class="col-label">${title}</div>` + units.map(e => {
+      const dead = e.hp <= 0, isT = c.targetUid === e.uid && !dead;
+      const mv = getEnemyNextMove(e, c.turn);
+      const seen = state.enemyEncounters[e.tKey] || 1;
+      // CHA-tiered "Read the Room" Intent
+      let intTxt = '?', intCls = 'cryptic', intBody = 'Increase CHA (3+) or fight this enemy 3+ times to read its intent.';
+      if (cha >= 5 || seen >= 3) {
+        intTxt = mv.type === 'guard' ? `🛡 ${mv.name}` : `⚔ ${mv.name} • ${mv.dmg}`;
+        intCls = mv.type; intBody = mv.desc;
+      } else if (cha >= 3) {
+        const typeIcons = { atk: '⚔ Attack', special: '⚠ Heavy', drain: '💧 Drain', guard: '🛡 Guard' };
+        intTxt = typeIcons[mv.type] || '⚔ Attack';
+        intCls = mv.type; intBody = `CHA 3+ Read: ${intTxt}. Reach CHA 5+ (or 3+ encounters) for exact move & damage.`;
+      }
+      return `<div class="enemy-unit ${isT ? 'targeted' : ''} ${dead ? 'dead' : ''}" onclick="selectEnemy('${e.uid}')">
+        ${isT ? '<span class="target-reticle">🎯 TARGET</span>' : ''}
+        <div class="enemy-top-row">
+          <span class="enemy-name">${e.name}</span>
+          <span class="intent-badge ${intCls}" data-tt-title="Upcoming Move" data-tt-body="${intBody}">${intTxt}</span>
+        </div>
+        <div class="enemy-mid-row">
+          <div class="enemy-sprite-mini">${svgEnemy(e.sprite)}</div>
+          <div class="enemy-bars">
+            <div class="mini-bar-wrap"><span style="color:var(--crimson); font-size:10px; width:18px;">HP</span><div class="mini-bar" style="flex:1;"><div style="background:var(--crimson); width:${(e.hp/e.maxHp)*100}%;"></div></div><span style="font-size:10.5px;">${e.hp}/${e.maxHp}</span></div>
+            <div class="mini-bar-wrap"><span style="color:var(--moss); font-size:10px; width:18px;">MN</span><div class="mini-bar" style="flex:1;"><div style="background:var(--moss); width:${(e.mn/e.maxMn)*100}%;"></div></div><span style="font-size:10.5px;">${e.mn}/${e.maxMn}</span></div>
+          </div>
+        </div>
+        <div class="buff-tray">${e.block > 0 ? `<span class="buff-pill good">🛡 ${e.block}</span>` : ''}${e.buffs.map(b => `<span class="buff-pill ${b.kind}" data-tt-title="${b.name}" data-tt-body="${b.turns < 90 ? b.turns+'T left' : 'Active'}">${b.icon} ${b.name}</span>`).join('')}</div>
+      </div>`;
+    }).join('');
+  };
+  document.getElementById('col-frontline').innerHTML = renderCol('front', 'FRONTLINE (MELEE)');
+  document.getElementById('col-backline').innerHTML = renderCol('back', 'BACKLINE (RANGED)');
+
+  const a = CLASSES[h.classId].anchor, totMoss = Object.values(state.mossBag).reduce((s, v) => s + v, 0);
+  const cDis = c.usedAnchors.class || c.anchorCd > 0 || c.ap < a.ap || h.mn < a.mn;
+  const cTag = c.anchorCd > 0 ? `<span class="status-tag cd">CD ${c.anchorCd}T</span>` : (c.usedAnchors.class ? `<span class="status-tag used">USED</span>` : `<span class="status-tag">${a.ap}AP/${a.mn}M</span>`);
+  document.getElementById('ui-anchors-list').innerHTML = `
+    <button class="btn anchor-btn btn-gold" onclick="playAnchor('class')" ${cDis ? 'disabled' : ''} data-tt-title="${a.name}" data-tt-sub="${a.ap} AP • ${a.mn} MN • ${a.cd}T CD" data-tt-body="${a.desc}"><span>★ ${a.name}</span>${cTag}</button>
+    <button class="btn anchor-btn" onclick="playAnchor('guard')" ${c.usedAnchors.guard || c.ap < 1 ? 'disabled' : ''} data-tt-title="Guard" data-tt-sub="1 AP • 1x/Turn" data-tt-body="Gain Block scaling with STR & Off-Hand."><span>🛡 Guard</span>${c.usedAnchors.guard ? '<span class="status-tag used">USED</span>' : '<span class="status-tag">1 AP</span>'}</button>
+    <button class="btn anchor-btn btn-moss" onclick="playAnchor('moss')" ${c.usedAnchors.moss || c.ap < 1 || totMoss <= 0 ? 'disabled' : ''} data-tt-title="Eat Moss" data-tt-sub="1 AP • 1x/Turn" data-tt-body="Eat carried moss (breaks Exhaustion!)."><span>🌿 Moss (${totMoss})</span>${c.usedAnchors.moss ? '<span class="status-tag used">USED</span>' : '<span class="status-tag">1 AP</span>'}</button>
+  `;
+
+  const beltItems = [];
+  if (h.equip.belt && ITEMS[h.equip.belt]?.refillable) {
+    const ch = state.vialCharges[h.equip.belt] || 0;
+    beltItems.push(`<button class="btn belt-btn vial" onclick="useBeltItem('vial','${h.equip.belt}')" ${c.ap < 1 || ch <= 0 ? 'disabled' : ''} data-tt-title="${ITEMS[h.equip.belt].name}" data-tt-sub="1 AP • ${ch}/1" data-tt-body="${ITEMS[h.equip.belt].desc}"><span>🧪 Grease</span><span class="status-tag">${ch}/1</span></button>`);
+  }
+  const consCounts = {};
+  state.inventory.forEach(id => { if (ITEMS[id]?.slot === 'consumable') consCounts[id] = (consCounts[id] || 0) + 1; });
+  Object.entries(consCounts).forEach(([id, qty]) => {
+    const it = ITEMS[id];
+    beltItems.push(`<button class="btn belt-btn" onclick="useBeltItem('cons','${id}')" ${c.ap < 1 ? 'disabled' : ''} data-tt-title="${it.name}" data-tt-sub="1 AP • x${qty}" data-tt-body="${it.desc}"><span>${it.name.split(' ')[1] || it.name}</span><span class="status-tag">x${qty}</span></button>`);
+  });
+  document.getElementById('ui-belt-list').innerHTML = beltItems.join('') || '<div style="font-size:11.5px; color:var(--muted);">No belt items.</div>';
+
+  let pips = `<span style="color:var(--gold); margin-right:3px;">AP ${c.ap}/${c.maxAp}</span>`;
+  for (let i = 0; i < c.maxAp; i++) pips += `<span class="ap-pip ${i < c.ap ? 'filled' : ''}"></span>`;
+  document.getElementById('ui-ap-pips').innerHTML = pips;
+  document.getElementById('ui-deck-info').textContent = `Deck: ${c.deck.length} • Disc: ${c.discard.length}`;
+
+  const handEl = document.getElementById('ui-hand-row'); handEl.innerHTML = '';
+  c.hand.forEach((card, idx) => {
+    const canPlay = c.ap >= card.ap, el = document.createElement('div');
+    el.className = `game-card ${canPlay ? '' : 'disabled'}`;
+    el.dataset.ttTitle = card.name; el.dataset.ttSub = `${card.ap} AP • ${card.scope}`; el.dataset.ttBody = card.desc;
+    el.innerHTML = `<div class="card-bar bar-${card.bar}"><span>⚡ ${card.ap} AP</span><span>${card.scope}</span></div><div class="card-name">${card.name}</div><div class="card-icon">${svgIcon(card.icon)}</div><div class="card-pills">${(card.pills||[]).map(p=>`<span class="pill">${p}</span>`).join('')}</div>`;
+    if (canPlay) el.onclick = () => playCard(idx);
+    handEl.appendChild(el);
+  });
+  document.getElementById('ui-combat-feed').innerHTML = c.log.map(l => `<div class="feed-item ${l.cls}">${l.msg}</div>`).join('');
+}
+

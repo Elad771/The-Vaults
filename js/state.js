@@ -1,0 +1,204 @@
+/* ============================================================================
+   5. STATE, PERSISTENCE & UNIVERSAL TOOLTIP
+   ============================================================================ */
+const SAVE_KEY = 'vaults_p2_save', ACH_KEY = 'vaults_p2_ach';
+let state = null, selectedDiff = 'standard';
+let draft = { classId: 'knight', finalClassId: 'knight', raceId: 'human', humanBonus: 'str' };
+
+const loadAch = () => { try { return JSON.parse(localStorage.getItem(ACH_KEY) || '[]'); } catch { return []; } };
+function unlockAch(id) {
+  const l = loadAch();
+  if (!l.includes(id)) {
+    l.push(id); localStorage.setItem(ACH_KEY, JSON.stringify(l));
+    const d = ACH_DEF.find(a => a.id === id); if (d) showToast(`🏆 Achievement: ${d.name}`);
+  }
+}
+function saveCampaign(silent = false) {
+  if (!state) return;
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); if (!silent) showToast('💾 Saved.'); } catch {}
+}
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.style.display = 'block';
+  clearTimeout(el._t); el._t = setTimeout(() => el.style.display = 'none', 2600);
+}
+
+const ttEl = document.getElementById('tooltip');
+function showTT(e, title, sub, body, flv = '') {
+  ttEl.innerHTML = `<h5>${title}</h5>${sub ? `<div class="tt-sub">${sub}</div>` : ''}<div>${body}</div>${flv ? `<div class="tt-flv">${flv}</div>` : ''}`;
+  ttEl.style.display = 'block'; posTT(e);
+}
+function posTT(e) {
+  let x = e.clientX + 14, y = e.clientY + 14;
+  const r = ttEl.getBoundingClientRect();
+  if (x + r.width > window.innerWidth - 8) x = e.clientX - r.width - 14;
+  if (y + r.height > window.innerHeight - 8) y = e.clientY - r.height - 14;
+  ttEl.style.left = Math.max(8, x) + 'px'; ttEl.style.top = Math.max(8, y) + 'px';
+}
+function hideTT() { ttEl.style.display = 'none'; }
+document.addEventListener('mousemove', e => { if (ttEl.style.display === 'block') posTT(e); });
+document.addEventListener('mouseover', e => {
+  const t = e.target.closest('[data-tt-title]');
+  if (t) showTT(e, t.dataset.ttTitle, t.dataset.ttSub || '', t.dataset.ttBody || '', t.dataset.ttFlv || '');
+});
+document.addEventListener('mouseout', e => { if (e.target.closest('[data-tt-title]')) hideTT(); });
+
+/* ============================================================================
+   6. STATS, DERIVED TIERS & DECK BUILDER
+   ============================================================================ */
+function getStat(s) {
+  let v = state.hero.baseStats[s] || 2;
+  Object.values(state.hero.equip).forEach(id => { if (id && ITEMS[id]?.bonuses?.[s]) v += ITEMS[id].bonuses[s]; });
+  return Math.max(1, v);
+}
+function getDef() { let d = 0; Object.values(state.hero.equip).forEach(id => { if (id && ITEMS[id]?.bonuses?.def) d += ITEMS[id].bonuses.def; }); return d; }
+function getDodge() { return Math.max(0, Math.min(60, getStat('dex') * 3 - (state.hero.raceId === 'dwarf' ? 10 : 0))); }
+function getCrit() { return Math.min(75, getStat('luck') * 4 + (state.hero.raceId === 'elf' ? 15 : 0)); }
+function wisTierLabel(w) { return w >= 5 ? 'Exact Event' : (w >= 3 ? 'Category Aura' : 'Clues Only'); }
+function chaTierLabel(c) { return c >= 5 ? 'Exact Intent' : (c >= 3 ? 'Move Type' : 'Cryptic (?)'); }
+function canEquip(id) {
+  const it = ITEMS[id]; if (!it?.req) return { ok: true };
+  if (it.req.level && state.hero.level < it.req.level) return { ok: false, reason: `Lv ${it.req.level}` };
+  for (const s of ['str','dex','wis','cha','luck']) if (it.req[s] && getStat(s) < it.req[s]) return { ok: false, reason: `${s.toUpperCase()} ${it.req[s]}` };
+  return { ok: true };
+}
+
+function buildDeck() {
+  const d = [];
+  const mw = ITEMS[state.hero.equip.mainHand];
+  if (mw?.card) { d.push({ ...mw.card, uid: 'w1', weaponId: mw.id }, { ...mw.card, uid: 'w2', weaponId: mw.id }); }
+  else { d.push({ id: 'punch', name: 'Desperate Punch', ap: 1, scope: 'FRONT', bar: 'melee', icon: 'sword', pills: ['⚔ 4+STR', 'FRONT'], desc: 'MELEE (Frontline): 4+STR dmg.', uid: 'w1' }); }
+
+  d.push({ id: 'measured', name: 'Measured Strike', ap: 1, scope: 'FRONT', bar: 'melee', icon: 'sword', pills: ['⚔ 5+Main', 'FRONT'], desc: 'MELEE (Frontline): Reliable 5+main stat damage.', uid: 'u1' });
+  d.push({ id: 'catch_breath', name: 'Catch Breath', ap: 1, scope: 'SELF', bar: 'defense', icon: 'mana', pills: ['💧 +5+WIS', 'SELF'], desc: 'Restore +5+WIS Manergy. Breaks Exhaustion!', uid: 'u2' });
+  d.push({ id: 'imp_guard', name: 'Brace', ap: 1, scope: 'SELF', bar: 'defense', icon: 'shield', pills: ['🛡 +6+STR/2', 'SELF'], desc: 'Gain 6+floor(STR/2) Block.', uid: 'u3' });
+
+  if (state.hero.classId === 'knight') {
+    d.push({ id: 'chiv_taunt', name: 'Chivalrous Taunt', ap: 1, scope: 'ANY', drain: 4, bar: 'defense', icon: 'shield', pills: ['🛡 +5', '💧 -4', 'ANY'], desc: 'Gain 5 Block & drain 4 Manergy from ANY enemy.', uid: 'c1' });
+    d.push({ id: 'sweep_blade', name: 'Wide Sweep', ap: 2, scope: 'ALL', bar: 'aoe', icon: 'wave', pills: ['⚔ 5+STR', 'ALL'], desc: 'AOE (Hits ALL): 5+STR damage.', uid: 'c2' });
+  } else if (state.hero.classId === 'true_priest') {
+    d.push({ id: 'alms_prayer', name: 'Alms Prayer', ap: 1, scope: 'SELF', bar: 'defense', icon: 'heal', pills: ['♥ +5+WIS', '💧 +4'], desc: 'Heal 5+WIS HP & restore +4 Manergy.', uid: 'c1' });
+    d.push({ id: 'calm_rebuke', name: 'Calm Rebuke', ap: 1, scope: 'ANY', drain: 5, bar: 'aoe', icon: 'censer', pills: ['⚔ 4+WIS', '💧 -5', 'ANY'], desc: 'RANGED (Any): 4+WIS dmg & -5 Enemy Manergy.', uid: 'c2' });
+  } else {
+    d.push({ id: 'guilt_wave', name: 'Guilt Wave', ap: 2, scope: 'ALL', drain: 5, bar: 'aoe', icon: 'wave', pills: ['⚔ 4+WIS', '💧 -5', 'ALL'], desc: 'AOE (Hits ALL): 4+WIS dmg & -5 Enemy Manergy.', uid: 'c1' });
+    d.push({ id: 'zealot_chant', name: 'Zealot Chant', ap: 1, scope: 'SELF', bar: 'defense', icon: 'mana', pills: ['💧 +7 MN', '⚔ +3 Next'], desc: 'Restore +7 Manergy & +3 damage on next attack.', uid: 'c2' });
+  }
+
+  if (state.activeCompanion && state.companions[state.activeCompanion]?.bonded) {
+    const cd = COMPANIONS[state.activeCompanion];
+    const up = !!state.companions[state.activeCompanion].gear && cd.upgradedCard;
+    d.push({ ...(up ? cd.upgradedCard : cd.card), uid: 'comp1' });
+  }
+  return d;
+}
+
+
+/* ============================================================================
+   11. HEALTH, MOSS, LEVEL-UP MODAL (WITH FULL STATS & DERIVED PREVIEWS)
+   ============================================================================ */
+function healHero(hp, mn) { state.hero.hp = Math.min(state.hero.maxHp, state.hero.hp + hp); state.hero.mn = Math.min(state.hero.maxMn, state.hero.mn + mn); updateHUD(); }
+function damageHero(amt) { state.hero.hp = Math.max(0, state.hero.hp - amt); updateHUD(); }
+function consumeMoss(id) {
+  if (!state.mossBag[id]) return;
+  state.mossBag[id]--; AudioEngine.sfx.moss(); discoverMoss(id);
+  const m = MOSSES[id], hm = state.hero.raceId === 'human' ? 1.3 : 1;
+  state.satiety = Math.min(10, state.satiety + m.satiety);
+  if (m.hp) healHero(Math.round((m.hp + Math.floor(getStat('str')/2)*2) * hm), 0);
+  if (m.mn) healHero(0, Math.round((m.mn + Math.floor(getStat('wis')/2)*2) * hm));
+  if (m.hpPctCost) damageHero(Math.max(2, Math.round(state.hero.maxHp * m.hpPctCost)));
+  if (m.slowHunger) state.slowHunger += m.slowHunger;
+  if (m.trueSight) state.trueSight += m.trueSight;
+  if (m.hallucinate) state.hallucinate += m.hallucinate;
+  showToast(`Ate ${m.name}!`); updateHUD();
+}
+function xpForNext(lv) { return lv === 1 ? 100 : (lv === 2 ? 220 : (lv === 3 ? 380 : 600)); }
+function gainXP(amt) {
+  state.hero.xp += amt;
+  const req = xpForNext(state.hero.level);
+  if (state.hero.xp >= req) {
+    state.hero.xp -= req; state.hero.level++;
+    const cls = CLASSES[state.hero.classId];
+    state.hero.maxHp += cls.hpPerLvl; state.hero.maxMn += cls.mnPerLvl;
+    state.hero.hp = state.hero.maxHp; state.hero.mn = state.hero.maxMn;
+    AudioEngine.sfx.victory(); openLevelUp(2);
+  }
+  updateHUD();
+}
+function openLevelUp(pts) {
+  const s = { str: getStat('str'), dex: getStat('dex'), wis: getStat('wis'), cha: getStat('cha'), luck: getStat('luck') };
+  const derived = [
+    `HP Moss/Rest Bonus: +${Math.floor(s.str/2)*2} HP`,
+    `Dodge Chance: ${getDodge()}%`,
+    `WIS Pathway Tier: ${wisTierLabel(s.wis)}`,
+    `CHA Intent Read: ${chaTierLabel(s.cha)}`,
+    `Crit Chance: ${getCrit()}%`
+  ];
+  openModal(`LEVEL UP! (Lv ${state.hero.level})`, [], `
+    <p style="margin-bottom:10px; color:var(--moss);">Allocate <strong>${pts}</strong> Stat Point(s):</p>
+    <div class="lvl-grid">
+      <div style="display:flex; flex-direction:column; gap:7px;">
+        ${['str','dex','wis','cha','luck'].map(k => `
+          <div class="lvl-stat-card" data-tt-title="${STAT_META[k].name}" data-tt-body="${STAT_META[k].desc}">
+            <span style="display:inline-flex; align-items:center; gap:6px; font-weight:700;">${statIcon(k, 16)} ${k.toUpperCase()}: <strong style="color:var(--gold); font-size:14px;">${s[k]}</strong></span>
+            <button class="btn btn-sm btn-gold" onclick="allocStat('${k}',${pts})">+1 ${k.toUpperCase()}</button>
+          </div>
+        `).join('')}
+      </div>
+      <div class="panel-2" style="padding:10px 12px; display:flex; flex-direction:column; gap:6px;">
+        <h4 class="display" style="color:var(--gold); font-size:12.5px; border-bottom:1px solid var(--border); padding-bottom:4px;">LIVE DERIVED BONUSES</h4>
+        ${derived.map(d => `<div style="font-size:12.5px; color:var(--text);">• ${d}</div>`).join('')}
+      </div>
+    </div>
+  `);
+}
+window.allocStat = (s, pts) => { AudioEngine.sfx.click(); state.hero.baseStats[s]++; updateHUD(); if (pts > 1) openLevelUp(pts - 1); else { closeModal(); showToast('Stats updated!'); } };
+
+function triggerStrike(reason) {
+  state.strikes++;
+  if (state.strikes >= state.maxStrikes) {
+    if (state.difficulty !== 'standard') {
+      localStorage.removeItem(SAVE_KEY);
+      openModal('IRONMAN TERMINATED', [], `<p style="color:var(--crimson); margin-bottom:10px;">${reason}</p><button class="btn btn-crimson" onclick="closeModal(); switchScreen('title');">Title Screen</button>`);
+      state = null; return;
+    }
+    state.strikes = 0; state.leads = 0; state.discoveredLeads = []; state.satiety = 10; state.hero.hp = state.hero.maxHp; state.hero.mn = state.hero.maxMn;
+    openModal('STRIKE 3 — CHAPTER RESET', [], `<p style="color:var(--crimson); margin-bottom:10px;">${reason}</p><button class="btn btn-gold" onclick="closeModal(); EVENTS.find(e=>e.id==='sanctuary').run();">Wake at Sanctuary</button>`);
+    return;
+  }
+  const lost = Math.floor(state.scraps / 2); state.scraps -= lost;
+  state.hero.hp = Math.round(state.hero.maxHp * 0.7); state.hero.mn = Math.round(state.hero.maxMn * 0.7); state.satiety = Math.max(5, state.satiety);
+  openModal(`STRIKE ${state.strikes}/${state.maxStrikes}`, [], `<p style="color:var(--crimson); margin-bottom:8px;">${reason}</p><p style="margin-bottom:10px;">Lost ${lost} unbanked Scraps.</p><button class="btn btn-moss" onclick="closeModal(); EVENTS.find(e=>e.id==='sanctuary').run();">Recover at Sanctuary</button>`);
+}
+
+function setDockMode(mode) {
+  const isC = mode === 'combat';
+  document.getElementById('bottom-dock').className = `bottom-dock ${isC ? 'mode-combat' : 'mode-explore'}`;
+  document.getElementById('combat-arena').classList.toggle('active', isC);
+  document.getElementById('explore-hero-badge').style.display = isC ? 'none' : 'flex';
+  ['dock-exp-left','dock-exp-right'].forEach(id => document.getElementById(id).style.display = isC ? 'none' : 'flex');
+  ['dock-c-anchors','dock-c-belt','dock-c-hand','dock-c-feed'].forEach(id => document.getElementById(id).style.display = isC ? 'flex' : 'none');
+}
+
+function updateHUD() {
+  if (!state) return;
+  const h = state.hero, totMoss = Object.values(state.mossBag).reduce((s, v) => s + v, 0);
+  document.getElementById('hud-leads').textContent = `🔍 ${state.leads}/5`;
+  document.getElementById('hud-hp-fill').style.width = `${(h.hp/h.maxHp)*100}%`;
+  document.getElementById('hud-hp-val').textContent = `${h.hp}/${h.maxHp}`;
+  document.getElementById('hud-mn-fill').style.width = `${(h.mn/h.maxMn)*100}%`;
+  document.getElementById('hud-mn-val').textContent = `${h.mn}/${h.maxMn}`;
+  document.getElementById('hud-sat-fill').style.width = `${(state.satiety/10)*100}%`;
+  document.getElementById('hud-sat-val').textContent = `${state.satiety}/10`;
+  document.getElementById('hud-moss').textContent = `🌿 ${totMoss}`;
+  document.getElementById('hud-scraps').textContent = `🪙 ${state.scraps}`;
+  document.getElementById('hud-strikes').textContent = `☠ ${state.strikes}/${state.maxStrikes}`;
+  document.getElementById('hud-level').textContent = `Lv ${h.level}`;
+
+  document.getElementById('explore-hero-badge').innerHTML = `
+    <strong class="display" style="color:var(--gold); font-size:12px;">Lv ${h.level} ${CLASSES[h.classId].name} (${RACES[h.raceId].name})</strong>
+    <div style="display:flex; gap:7px; font-size:11.5px; color:var(--text);">
+      ${['str','dex','wis','cha','luck'].map(k => `<span style="display:inline-flex; align-items:center; gap:3px; cursor:help;" data-tt-title="${STAT_META[k].name}" data-tt-body="${STAT_META[k].desc}">${statIcon(k, 13)}${getStat(k)}</span>`).join('')}
+    </div>
+  `;
+}
+
