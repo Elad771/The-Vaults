@@ -227,12 +227,12 @@ function showOpeningMonologue() {
 }
 
 /* ============================================================================
-   12. UNIFIED LOADOUT & DECK DRAWER (1-FOR-1 DIFFS, PIPS & REVERSE SLOT EDIT)
+   12. UNIFIED LOADOUT & DECK DRAWER (BELOW-POUCH CARD PREVIEW + LIVE DECK DIFF)
    ============================================================================ */
 let dragData = null;
-let selectedGear = null; // { src: 'bag'|'slot'|'compGear', idx?, slot?, id }
+let selectedGear = null; // { src: 'bag'|'slot'|'bare'|'compGear', idx?, slot?, id? }
 let deckExpanded = false;
-let bagSlotFilter = null; // null or slot key ('mainHand','offHand','head','body','pants','boots','ring','amulet','compGear')
+let bagSlotFilter = null;
 
 function itemTT(id) {
   const it = ITEMS[id]; if (!it) return '';
@@ -254,6 +254,57 @@ function renderCardPips(it) {
   return '';
 }
 
+function renderMiniDeckCard(c, opts = {}) {
+  const stateCls = opts.stateClass || '';
+  const tagHtml = opts.tagHtml || '';
+  const clickable = opts.clickable !== false;
+  const srcLabel = c.sourceName || (c.isBare ? 'Bare' : '');
+  const srcTitle = c.isBare
+    ? `Empty ${SLOT_LABELS[c.sourceSlot] || c.sourceSlot} Slot — Click to filter Bag`
+    : `${SLOT_LABELS[c.sourceSlot] || c.sourceSlot}: ${srcLabel}${clickable ? ' — Click to filter Bag' : ''}`;
+
+  const footer = clickable
+    ? `<button class="mdc-source ${c.isBare ? 'bare' : ''}" onclick="setBagFilter('${c.sourceSlot}')" title="${srcTitle}">${slotBadgeIcon(c.sourceSlot, 13)}<span>${srcLabel}</span></button>`
+    : `<div class="mdc-source static ${c.isBare ? 'bare' : ''}" title="${srcTitle}">${slotBadgeIcon(c.sourceSlot, 13)}<span>${srcLabel}</span></div>`;
+
+  return `
+    <div class="mini-deck-card ${c.isBare ? 'is-bare' : ''} ${stateCls}">
+      ${tagHtml}
+      <div class="mdc-top bar-${c.bar}">
+        <span>⚡ ${c.ap} AP</span>
+        <span>${c.scope}</span>
+      </div>
+      <div class="mdc-body">
+        <div class="mdc-title">${c.name}</div>
+        <div class="mdc-desc">${c.desc}</div>
+      </div>
+      ${footer}
+    </div>
+  `;
+}
+
+function getSelectionDiffContext() {
+  if (!selectedGear) return { selectedUids: new Set(), removedUids: new Set(), addedCards: [], diff: null };
+  const selectedUids = new Set();
+  const removedUids = new Set();
+  let addedCards = [];
+  let diff = null;
+
+  if (selectedGear.src === 'bag' && selectedGear.id) {
+    diff = getEquipCardDiff(selectedGear.id);
+    if (diff) {
+      diff.replaces.forEach(c => selectedUids.add(c.uid) && removedUids.add(c.uid));
+      diff.replaces.forEach(c => removedUids.add(c.uid));
+      addedCards = diff.adds;
+    }
+  } else if ((selectedGear.src === 'slot' || selectedGear.src === 'bare') && selectedGear.slot) {
+    getSlotCards(selectedGear.slot).forEach(c => selectedUids.add(c.uid));
+  } else if (selectedGear.src === 'compGear') {
+    selectedUids.add('comp_0');
+  }
+  return { selectedUids, removedUids, addedCards, diff };
+}
+
 function renderDeckSummaryStrip(deck) {
   const sum = getDeckSummary(deck);
   return `
@@ -273,87 +324,149 @@ function renderDeckSummaryStrip(deck) {
   `;
 }
 
-function renderExpandedDeckPanel(deck) {
+function renderExpandedDeckPanel(deck, selCtx) {
   if (!deckExpanded) return '';
+  const hasSwapPreview = selCtx.removedUids.size > 0 || selCtx.addedCards.length > 0;
+  const subtitle = hasSwapPreview
+    ? `SWAP PREVIEW ACTIVE: <span style="color:#f87171;">RED = REMOVED</span> • <span style="color:#4ade80;">GREEN = ADDED</span>`
+    : `CLICK ANY CARD'S SLOT ICON TO FILTER YOUR BAG`;
+
+  const deckCardsHtml = deck.map(c => {
+    const isRemoved = selCtx.removedUids.has(c.uid);
+    const isHighlighted = !isRemoved && selCtx.selectedUids.has(c.uid);
+    const isFilt = !isRemoved && !isHighlighted && bagSlotFilter === c.sourceSlot;
+    let stateClass = '';
+    let tagHtml = '';
+    if (isRemoved) {
+      stateClass = 'diff-removed';
+      tagHtml = `<span class="mdc-diff-tag rem">− REMOVED</span>`;
+    } else if (isHighlighted) {
+      stateClass = 'diff-selected';
+      tagHtml = `<span class="mdc-diff-tag sel">★ EQUIPPED</span>`;
+    } else if (isFilt) {
+      stateClass = 'is-filtered';
+    }
+    return renderMiniDeckCard(c, { stateClass, tagHtml });
+  }).join('');
+
+  const incomingHtml = selCtx.addedCards.map(c =>
+    renderMiniDeckCard(c, {
+      stateClass: 'diff-added',
+      tagHtml: `<span class="mdc-diff-tag add">+ ADDED</span>`,
+      clickable: false
+    })
+  ).join('');
+
   return `
     <div class="expanded-deck-panel">
       <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px; flex-wrap:wrap;">
-        <span class="display" style="font-size:11px; color:var(--moss);">CLICK ANY CARD'S SOURCE BADGE TO FILTER YOUR BAG TO THAT SLOT</span>
-        ${bagSlotFilter ? `<button class="btn btn-sm btn-gold" onclick="setBagFilter(null)">✕ Clear Slot Filter (${SLOT_LABELS[bagSlotFilter] || bagSlotFilter})</button>` : ''}
+        <span class="display" style="font-size:11px; color:var(--moss);">${subtitle}</span>
+        ${bagSlotFilter ? `<button class="btn btn-sm btn-gold" onclick="setBagFilter(null)">✕ Clear Filter (${SLOT_LABELS[bagSlotFilter] || bagSlotFilter})</button>` : ''}
       </div>
       <div class="loadout-deck-grid">
-        ${deck.map(c => {
-          const isFilt = bagSlotFilter === c.sourceSlot;
-          return `
-            <div class="mini-deck-card ${c.isBare ? 'is-bare' : ''} ${isFilt ? 'is-filtered' : ''}">
-              <div class="mdc-top bar-${c.bar}">
-                <span>⚡ ${c.ap} AP</span>
-                <span>${c.scope}</span>
-              </div>
-              <div class="mdc-body">
-                <div class="mdc-title">${c.name}</div>
-                <div class="mdc-desc">${c.desc}</div>
-              </div>
-              <button class="mdc-source ${c.isBare ? 'bare' : ''}" onclick="setBagFilter('${c.sourceSlot}')" title="Filter bag to ${SLOT_LABELS[c.sourceSlot] || c.sourceSlot}">
-                ${c.isBare ? '⚠ ' : '⚙ '}${c.sourceName}
-              </button>
-            </div>
-          `;
-        }).join('')}
+        ${deckCardsHtml}
+        ${incomingHtml}
       </div>
     </div>
   `;
 }
 
-function renderGearActionBar() {
-  if (!selectedGear || !ITEMS[selectedGear.id]) return '';
+function renderBelowPouchPreview(selCtx) {
+  if (!selectedGear) {
+    return `
+      <div class="pouch-preview-panel empty">
+        <div class="display" style="font-size:11px; color:var(--muted); margin-bottom:3px;">ITEM CARDS & DECK SWAP PREVIEW</div>
+        <div style="font-size:12px; color:var(--muted);">Click any item in your <strong>Bag</strong> or any <strong>Equipped / Bare Slot</strong> to view its cards here and highlight what gets added or removed in your Deck.</div>
+      </div>
+    `;
+  }
+
+  // Case A: Clicked an empty Bare slot on Paper-Doll
+  if (selectedGear.src === 'bare') {
+    const sl = selectedGear.slot;
+    const bareCards = getSlotCards(sl);
+    return `
+      <div class="pouch-preview-panel">
+        <div class="ppp-head">
+          <div style="display:flex; align-items:center; gap:7px;">
+            <span class="ppp-slot-pill">${slotBadgeIcon(sl, 15)} ${SLOT_LABELS[sl] || sl} (Empty)</span>
+            <span style="font-size:11.5px; color:var(--amber);">Currently using Bare card(s)</span>
+          </div>
+          <button class="btn btn-sm" onclick="clearGearSel()">✕</button>
+        </div>
+        <div class="ppp-card-grid">
+          ${bareCards.map(c => renderMiniDeckCard(c, { stateClass: 'diff-selected', clickable: false })).join('')}
+        </div>
+      </div>
+    `;
+  }
+
   const it = ITEMS[selectedGear.id];
+  if (!it) return '';
   const req = it.req ? Object.entries(it.req).map(([k, v]) => `${k.toUpperCase()} ${v}`).join(', ') : 'None';
   const chk = canEquip(selectedGear.id);
   const bonusesTxt = formatBonusesShort(it.bonuses);
-  let actionBtn = '';
-  let diffHtml = '';
 
+  let actionBtn = '';
   if (selectedGear.src === 'bag') {
-    if (it.slot === 'consumable') {
-      actionBtn = `<span class="pill" style="border-color:var(--amber); color:var(--amber);">Combat Belt Item</span>`;
-    } else if (!chk.ok) {
-      actionBtn = `<button class="btn btn-sm" disabled>Requires ${chk.reason}</button>`;
-    } else {
-      actionBtn = `<button class="btn btn-sm btn-moss" onclick="tryEquip(${selectedGear.idx})">✓ Equip${it.twoHanded ? ' (2H)' : ''}</button>`;
-    }
-    const diff = getEquipCardDiff(selectedGear.id);
-    if (diff) {
-      const repList = diff.replaces.map(c => `<span class="diff-chip rep">${c.name} (${c.ap}AP)</span>`).join(' ');
-      const addList = diff.adds.map(c => `<span class="diff-chip add">${c.name} (${c.ap}AP)</span>`).join(' ');
-      diffHtml = `
-        <div class="gear-diff-box">
-          <div class="diff-row"><span class="diff-lbl">REPLACES:</span> ${repList || '<span style="color:var(--muted);">None</span>'}</div>
-          <div class="diff-row"><span class="diff-lbl add">ADDS:</span> ${addList}</div>
-          ${diff.note ? `<div class="diff-note">⚠ ${diff.note}</div>` : ''}
-        </div>
-      `;
-    } else if (JEWELRY_SLOTS.includes(it.slot)) {
-      diffHtml = `<div class="gear-diff-box"><div class="diff-row"><span class="diff-lbl add">MAIN STAT JEWELRY:</span> <span style="color:var(--gold); font-weight:600;">${bonusesTxt}</span> (0 Deck Cards • unlocks stat-gated weapons & WIS/CHA tiers)</div></div>`;
-    }
+    if (it.slot === 'consumable') actionBtn = `<span class="pill" style="border-color:var(--amber); color:var(--amber);">Combat Belt</span>`;
+    else if (!chk.ok) actionBtn = `<button class="btn btn-sm" disabled>Requires ${chk.reason}</button>`;
+    else actionBtn = `<button class="btn btn-sm btn-moss" onclick="tryEquip(${selectedGear.idx})">✓ Equip${it.twoHanded ? ' (2H)' : ''}</button>`;
   } else if (selectedGear.src === 'slot') {
     actionBtn = `<button class="btn btn-sm btn-gold" onclick="unequipSlot('${selectedGear.slot}')">↩ Unequip</button>`;
-    if (it.cards?.length) {
-      diffHtml = `<div class="gear-diff-box"><div class="diff-row"><span class="diff-lbl add">PROVIDES (${it.cards.length}):</span> ${it.cards.map(c => `<span class="diff-chip add">${c.name} (${c.ap}AP)</span>`).join(' ')}</div></div>`;
-    }
   } else if (selectedGear.src === 'compGear') {
     actionBtn = `<button class="btn btn-sm btn-gold" onclick="unequipCompGear()">↩ Unequip</button>`;
   }
 
+  let bodyHtml = '';
+  if (selectedGear.src === 'bag' && selCtx.diff) {
+    const d = selCtx.diff;
+    bodyHtml = `
+      ${d.note ? `<div class="diff-note" style="margin-bottom:6px;">⚠ ${d.note}</div>` : ''}
+      <div class="ppp-diff-section">
+        <div class="ppp-subhead add">+ ADDS TO DECK (${d.adds.length})</div>
+        <div class="ppp-card-grid">
+          ${d.adds.map(c => renderMiniDeckCard(c, { stateClass: 'diff-added', tagHtml: '<span class="mdc-diff-tag add">+ NEW</span>', clickable: false })).join('')}
+        </div>
+      </div>
+      ${d.replaces.length ? `
+        <div class="ppp-diff-section" style="margin-top:8px;">
+          <div class="ppp-subhead rem">− REPLACES IN DECK (${d.replaces.length})</div>
+          <div class="ppp-card-grid">
+            ${d.replaces.map(c => renderMiniDeckCard(c, { stateClass: 'diff-removed', tagHtml: '<span class="mdc-diff-tag rem">− OUT</span>', clickable: false })).join('')}
+          </div>
+        </div>
+      ` : ''}
+    `;
+  } else if ((selectedGear.src === 'slot' || selectedGear.src === 'compGear') && (it.cards?.length || selectedGear.src === 'compGear')) {
+    const cards = selectedGear.src === 'slot'
+      ? getSlotCards(selectedGear.slot)
+      : (COMPANIONS[it.forComp]?.upgradedCard ? [{ ...COMPANIONS[it.forComp].upgradedCard, sourceSlot: 'compGear', sourceName: COMPANIONS[it.forComp].name, isBare: false }] : []);
+    bodyHtml = `
+      <div class="ppp-subhead sel">★ ACTIVE IN YOUR DECK (${cards.length})</div>
+      <div class="ppp-card-grid">
+        ${cards.map(c => renderMiniDeckCard(c, { stateClass: 'diff-selected', clickable: false })).join('')}
+      </div>
+    `;
+  } else if (JEWELRY_SLOTS.includes(it.slot)) {
+    bodyHtml = `<div style="font-size:12px; color:var(--text); padding:4px 0;"><strong style="color:var(--gold);">${bonusesTxt}</strong> — Jewelry grants Main Stat bonuses (0 deck cards) to unlock heavier weapons and scale WIS/CHA tiers.</div>`;
+  } else {
+    bodyHtml = `<div style="font-size:12px; color:var(--muted); padding:4px 0;">${it.desc}</div>`;
+  }
+
   return `
-    <div class="gear-action-bar">
-      <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; width:100%; flex-wrap:wrap;">
+    <div class="pouch-preview-panel">
+      <div class="ppp-head">
         <div class="gear-action-meta">
           <div class="gear-action-ico">${svgIcon(it.icon)}</div>
           <div>
-            <strong class="display" style="color:var(--gold); font-size:12.5px;">${it.name}${it.twoHanded ? ' <span class="pill" style="border-color:var(--amber); color:var(--amber);">2-HANDED</span>' : ''}</strong>
-            <div style="font-size:11px; color:var(--moss);">${it.rarity.toUpperCase()} • ${SLOT_LABELS[it.slot] || it.slot} • Req: ${req}${bonusesTxt ? ` • <strong style="color:var(--gold);">${bonusesTxt}</strong>` : ''}</div>
-            <div style="font-size:11.5px; color:var(--text);">${it.desc}</div>
+            <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+              <strong class="display" style="color:var(--gold); font-size:12.5px;">${it.name}</strong>
+              ${it.twoHanded ? '<span class="pill" style="border-color:var(--amber); color:var(--amber);">2-HANDED</span>' : ''}
+            </div>
+            <div style="font-size:11px; color:var(--moss); display:flex; align-items:center; gap:4px; flex-wrap:wrap;">
+              ${slotBadgeIcon(it.slot, 12)} <span>${SLOT_LABELS[it.slot] || it.slot}</span> • <span>${it.rarity.toUpperCase()}</span> • <span>Req: ${req}</span>${bonusesTxt ? ` • <strong style="color:var(--gold);">${bonusesTxt}</strong>` : ''}
+            </div>
           </div>
         </div>
         <div style="display:flex; gap:6px; align-items:center;">
@@ -361,7 +474,7 @@ function renderGearActionBar() {
           <button class="btn btn-sm" onclick="clearGearSel()">✕</button>
         </div>
       </div>
-      ${diffHtml}
+      ${bodyHtml}
     </div>
   `;
 }
@@ -376,6 +489,7 @@ function itemMatchesFilter(itemId, filterSlot) {
 
 function openGearDrawer() {
   const deck = buildDeck();
+  const selCtx = getSelectionDiffContext();
   const curMh = state.hero.equip.mainHand ? ITEMS[state.hero.equip.mainHand] : null;
   const L = [['head','Head','helm'],['body','Body','armor'],['pants','Pants','pants'],['boots','Boots','boots'],['belt','Belt','vial']];
   const R = [['mainHand','Main','sword'],['offHand','Off','shield'],['ring1','Ring 1','ring'],['ring2','Ring 2','ring'],['amulet','Amulet','amulet']];
@@ -383,12 +497,13 @@ function openGearDrawer() {
   const slotHtml = ([k, lbl, def]) => {
     const is2HLocked = k === 'offHand' && curMh?.twoHanded;
     const id = state.hero.equip[k], it = id ? ITEMS[id] : null;
-    const isSel = selectedGear?.src === 'slot' && selectedGear.slot === k;
+    const isSel = (selectedGear?.src === 'slot' || selectedGear?.src === 'bare') && selectedGear.slot === k;
     const isDeckSlot = DECK_SLOTS.includes(k);
     const isFilt = bagSlotFilter === k;
 
     if (is2HLocked) {
       return `<div class="equip-slot locked-2h" data-slot="${k}"
+        onclick="selectGearItem('slot','mainHand','${curMh.id}')"
         data-tt-title="Off-Hand Occupied (2H)"
         data-tt-body="Held by 2-Handed ${curMh.name} (3 cards). Equipping an Off-Hand returns the 2H weapon to Bag."
         ondragover="event.preventDefault()" ondrop="onDropSlot(event,'${k}')">
@@ -401,7 +516,7 @@ function openGearDrawer() {
     return `<div class="equip-slot ${it ? it.rarity : ''} ${isSel ? 'selected-tile' : ''} ${isFilt ? 'filtered-slot' : ''}" data-slot="${k}"
       ${it
         ? `draggable="true" ondragstart="onDragSlot(event,'${k}','${id}')" onclick="selectGearItem('slot','${k}','${id}')" ondblclick="unequipSlot('${k}')" ${itemTT(id)}`
-        : `onclick="setBagFilter('${k}')" data-tt-title="${lbl} Slot (${isDeckSlot ? 'Bare Card Active' : 'Empty'})" data-tt-body="${isDeckSlot ? 'Currently supplying Bare card(s): ' + (BARE_SLOT_CARDS[k] || []).map(c => c.name).join(', ') + '. Tap to filter Bag to this slot.' : 'Drag or tap jewelry/belt item to equip.'}"`}
+        : `onclick="selectBareSlot('${k}')" data-tt-title="${lbl} Slot (${isDeckSlot ? 'Bare Card Active' : 'Empty'})" data-tt-body="${isDeckSlot ? 'Currently supplying Bare card(s): ' + (BARE_SLOT_CARDS[k] || []).map(c => c.name).join(', ') + '. Tap to inspect & filter Bag.' : 'Drag or tap jewelry/belt item to equip.'}"`}
       ondragover="event.preventDefault()" ondrop="onDropSlot(event,'${k}')">
       ${it ? renderCardPips(it) : (isDeckSlot ? '<span class="tile-bare-badge">BARE</span>' : '')}
       ${it?.twoHanded ? '<span class="tile-2h-badge">2H</span>' : ''}
@@ -415,8 +530,7 @@ function openGearDrawer() {
 
   openModal('LOADOUT & DECK', [], `
     ${renderDeckSummaryStrip(deck)}
-    ${renderExpandedDeckPanel(deck)}
-    ${renderGearActionBar()}
+    ${renderExpandedDeckPanel(deck, selCtx)}
     <div class="doll-layout">
       <div class="panel-2" style="padding:10px; display:flex; flex-direction:column; gap:8px;">
         <div style="display:flex; justify-content:space-between; font-size:11.5px; color:var(--muted); flex-wrap:wrap; gap:4px;">
@@ -448,7 +562,7 @@ function openGearDrawer() {
         <div>
           <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:4px; flex-wrap:wrap;">
             <span class="display" style="font-size:11.5px; color:var(--moss);">
-              BAG ${bagSlotFilter ? `• FILTERED: ${(SLOT_LABELS[bagSlotFilter] || bagSlotFilter).toUpperCase()}` : '(Tap for Card Diff / Equip or Drag)'}
+              BAG ${bagSlotFilter ? `• FILTERED: ${(SLOT_LABELS[bagSlotFilter] || bagSlotFilter).toUpperCase()}` : '(Click to Preview Cards / Double-Click or Drag to Equip)'}
             </span>
             ${bagSlotFilter ? `<button class="btn btn-sm" onclick="setBagFilter(null)">Show All (${state.inventory.length})</button>` : ''}
           </div>
@@ -466,6 +580,7 @@ function openGearDrawer() {
             }).join('') : `<div style="color:var(--muted); font-size:12px; grid-column:1/-1;">${bagSlotFilter ? `No ${SLOT_LABELS[bagSlotFilter] || bagSlotFilter} items in Bag.` : 'Bag is empty.'}</div>`}
           </div>
         </div>
+
         <div>
           <div class="display" style="font-size:11.5px; color:var(--moss); margin-bottom:4px;">MOSS POUCH (Tap to Eat Outside Combat)</div>
           <div class="bag-grid" style="min-height:74px;">
@@ -475,6 +590,8 @@ function openGearDrawer() {
             }).join('')}
           </div>
         </div>
+
+        ${renderBelowPouchPreview(selCtx)}
       </div>
     </div>
   `);
@@ -483,6 +600,14 @@ function openGearDrawer() {
 window.toggleLoadoutDeck = () => { AudioEngine.sfx.click(); deckExpanded = !deckExpanded; openGearDrawer(); };
 window.setBagFilter = (slot) => {
   AudioEngine.sfx.click();
+  bagSlotFilter = (bagSlotFilter === slot) ? null : slot;
+  openGearDrawer();
+};
+window.selectBareSlot = (slot) => {
+  AudioEngine.sfx.click();
+  if (DECK_SLOTS.includes(slot)) {
+    selectedGear = (selectedGear?.src === 'bare' && selectedGear.slot === slot) ? null : { src: 'bare', slot };
+  }
   bagSlotFilter = (bagSlotFilter === slot) ? null : slot;
   openGearDrawer();
 };
@@ -516,13 +641,9 @@ window.tryEquip = (idx, forced = null) => {
     state.inventory.splice(idx, 1);
   } else {
     let sl = forced || it.slot;
-    // Smart ring auto-fill: if equipping a ring and ring1 is taken while ring2 is empty, use ring2
     if (!forced && sl.startsWith('ring') && state.hero.equip.ring1 && !state.hero.equip.ring2) sl = 'ring2';
-
-    // Remove item from bag first
     state.inventory.splice(idx, 1);
 
-    // Handle 2-Handed <-> Off-Hand mutual exclusivity cleanly
     if (it.twoHanded && state.hero.equip.offHand) {
       state.inventory.push(state.hero.equip.offHand);
       state.hero.equip.offHand = null;
@@ -589,13 +710,7 @@ function openJournal(tab = 'story') {
         <span style="font-size:12px; color:var(--moss);"><strong>${sum.count} Cards</strong> • Avg ${sum.avgAp} AP • ${sum.bare} Bare Slot Card(s)</span>
         <button class="btn btn-sm btn-gold" onclick="deckExpanded=true; openGearDrawer();">⚙ Edit in Loadout</button>
       </div>
-      <div class="loadout-deck-grid">${deck.map(c => `
-        <div class="mini-deck-card ${c.isBare ? 'is-bare' : ''}">
-          <div class="mdc-top bar-${c.bar}"><span>⚡ ${c.ap} AP</span><span>${c.scope}</span></div>
-          <div class="mdc-body"><div class="mdc-title">${c.name}</div><div class="mdc-desc">${c.desc}</div></div>
-          <button class="mdc-source ${c.isBare ? 'bare' : ''}" onclick="deckExpanded=true; bagSlotFilter='${c.sourceSlot}'; openGearDrawer();">${c.isBare ? '⚠ ' : '⚙ '}${c.sourceName}</button>
-        </div>`).join('')}
-      </div>`;
+      <div class="loadout-deck-grid">${deck.map(c => renderMiniDeckCard(c, { clickable: false })).join('')}</div>`;
   } else if (tab === 'ach') {
     html = ACH_DEF.map(a => `<div class="panel-2" style="padding:7px 9px; margin-bottom:6px; border-color:${achs.includes(a.id)?'var(--gold)':'var(--border)'};"><strong>${achs.includes(a.id)?'🏆 ':'🔒 '}${a.name}</strong> — <span style="color:var(--muted);">${a.desc}</span></div>`).join('');
   } else {

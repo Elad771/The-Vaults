@@ -141,7 +141,7 @@ function getSlotCards(slot) {
     ...c,
     uid: `bare_${slot}_${i}`,
     sourceSlot: slot,
-    sourceName: `Bare ${SLOT_LABELS[slot] || slot}`,
+    sourceName: 'Bare',
     sourceItemId: null,
     isBare: true
   }));
@@ -181,6 +181,17 @@ function getDeckSummary(deck = buildDeck()) {
   return { count, avgAp, melee, ranged, aoe, defense, bare };
 }
 
+function annotateCards(cards, slot, name, isBare = false, itemId = null) {
+  return (cards || []).map((c, i) => ({
+    ...c,
+    uid: c.uid || `prev_${slot}_${i}`,
+    sourceSlot: c.sourceSlot || slot,
+    sourceName: c.sourceName || name,
+    sourceItemId: itemId,
+    isBare
+  }));
+}
+
 function getEquipCardDiff(itemId, forcedSlot = null) {
   const it = ITEMS[itemId];
   if (!it) return null;
@@ -189,14 +200,17 @@ function getEquipCardDiff(itemId, forcedSlot = null) {
   if (it.slot === 'compGear') {
     const cd = COMPANIONS[it.forComp];
     if (!cd || !cd.upgradedCard) return null;
-    return { replaces: [cd.card], adds: [cd.upgradedCard], note: `Upgrades ${cd.name}'s signature card.` };
+    const compActive = state.activeCompanion === it.forComp && state.companions[it.forComp]?.bonded;
+    const replaces = compActive ? [{ ...cd.card, uid: 'comp_0', sourceSlot: 'compGear', sourceName: cd.name, isBare: false }] : [];
+    const adds = [{ ...cd.upgradedCard, uid: 'prev_comp_0', sourceSlot: 'compGear', sourceName: cd.name, isBare: false }];
+    return { replaces, adds, note: `Upgrades ${cd.name}'s signature card.` };
   }
 
   const tgtSlot = forcedSlot || it.slot;
   const eq = state.hero.equip;
   const curMh = eq.mainHand ? ITEMS[eq.mainHand] : null;
   let replaces = [];
-  let adds = it.cards || [];
+  let adds = annotateCards(it.cards, tgtSlot, it.name, false, itemId);
   let note = '';
 
   if (it.twoHanded) {
@@ -206,12 +220,18 @@ function getEquipCardDiff(itemId, forcedSlot = null) {
       : `2-Handed: occupies both Main & Off-Hand (replaces 4 hand cards with 3 stronger cards).`;
   } else if (tgtSlot === 'offHand' && curMh?.twoHanded) {
     replaces = [...getSlotCards('mainHand')];
-    adds = [...(BARE_SLOT_CARDS.mainHand || []), ...(it.cards || [])];
+    adds = [
+      ...annotateCards(BARE_SLOT_CARDS.mainHand, 'mainHand', 'Bare', true),
+      ...annotateCards(it.cards, 'offHand', it.name, false, itemId)
+    ];
     note = `Unequips 2-Handed ${curMh.name} back to Bag (Main Hand reverts to Bare until re-equipped).`;
   } else {
     replaces = getSlotCards(tgtSlot);
     if (tgtSlot === 'mainHand' && curMh?.twoHanded) {
-      adds = [...(it.cards || []), ...(BARE_SLOT_CARDS.offHand || [])];
+      adds = [
+        ...annotateCards(it.cards, 'mainHand', it.name, false, itemId),
+        ...annotateCards(BARE_SLOT_CARDS.offHand, 'offHand', 'Bare', true)
+      ];
       note = `Replaces 2H ${curMh.name} (frees Off-Hand slot).`;
     }
   }

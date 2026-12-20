@@ -35,7 +35,7 @@ function showCardPreview(idx) {
         <span>${card.name}</span>
         <span class="pill" style="border-color:var(--gold); color:var(--gold);">⚡ ${card.ap} AP</span>
         <span class="pill">${card.scope}</span>
-        ${card.sourceName ? `<span class="pill" style="border-color:${card.isBare ? 'var(--muted)' : 'var(--moss)'}; color:${card.isBare ? 'var(--muted)' : 'var(--moss)'};">${card.sourceName}</span>` : ''}
+        ${card.sourceName ? `<span class="pill cpb-source-pill" style="border-color:${card.isBare ? 'var(--muted)' : 'var(--moss)'}; color:${card.isBare ? 'var(--muted)' : 'var(--moss)'};">${slotBadgeIcon(card.sourceSlot, 12)} ${card.sourceName}</span>` : ''}
       </div>
       <div class="cpb-desc">${card.desc}</div>
       <div class="cpb-hint">${canPlay ? '▲ Swipe card up onto the stage (or tap Play) to cast.' : 'Not enough AP this turn.'}</div>
@@ -645,7 +645,7 @@ function renderCombatUI() {
     el.dataset.ttTitle = card.name;
     el.dataset.ttSub = `${card.ap} AP • ${card.scope}${card.sourceName ? ' • ' + card.sourceName : ''}`;
     el.dataset.ttBody = card.desc;
-    el.innerHTML = `<div class="card-bar bar-${card.bar}"><span>⚡ ${card.ap} AP</span><span>${card.scope}</span></div><div class="card-name">${card.name}</div><div class="card-icon">${svgIcon(card.icon)}</div><div class="card-pills">${(card.pills||[]).map(p=>`<span class="pill">${p}</span>`).join('')}</div>`;
+    el.innerHTML = `<div class="card-bar bar-${card.bar}"><span>⚡ ${card.ap} AP</span><span>${card.scope}</span></div><div class="card-name">${card.name}</div><div class="card-icon">${svgIcon(card.icon)}</div><div class="card-pills">${(card.pills||[]).map(p=>`<span class="pill">${p}</span>`).join('')}</div><div class="card-source-foot ${card.isBare ? 'bare' : ''}">${slotBadgeIcon(card.sourceSlot, 11)}<span>${card.sourceName || ''}</span></div>`;
     attachCardSwipe(el, idx, canPlay);
     handEl.appendChild(el);
   });

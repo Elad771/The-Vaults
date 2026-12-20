@@ -256,3 +256,19 @@ function renderVisualIntersection(picked) {
   </svg>`;
 }
 
+function slotBadgeIcon(slot, size = 14) {
+  const s = size;
+  const map = {
+    mainHand: `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none"><path d="M18.5 3.5L20.5 5.5L9.5 16.5L7.5 14.5L18.5 3.5Z" fill="currentColor"/><path d="M6 13L11 18L9.5 19.5L4.5 14.5L6 13Z" fill="#e0a84b"/><path d="M4 20L7.5 16.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`,
+    offHand: `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none"><path d="M5 4H19V12C19 16.8 12 20.5 12 20.5C12 20.5 5 16.8 5 12V4Z" fill="currentColor" opacity="0.25" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="11" r="2.2" fill="#e0a84b"/></svg>`,
+    head: `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none"><path d="M5 14C5 8.5 8 5 12 5C16 5 19 8.5 19 14L18 19H6L5 14Z" fill="currentColor" opacity="0.25" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><line x1="8" y1="13" x2="16" y2="13" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`,
+    body: `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none"><path d="M8 4H16L20 8L17.5 10.5L16.5 9.5V20H7.5V9.5L6.5 10.5L4 8L8 4Z" fill="currentColor" opacity="0.25" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg>`,
+    pants: `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none"><path d="M6.5 4H17.5L19 20H13.5L12 11.5L10.5 20H5L6.5 4Z" fill="currentColor" opacity="0.25" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg>`,
+    boots: `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none"><path d="M7 4H13.5V13.5L19 15.5V20H6.5V4H7Z" fill="currentColor" opacity="0.25" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg>`,
+    ring1: `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="14" r="6" stroke="#e0a84b" stroke-width="2.2"/><polygon points="12,4 15,8 12,10.5 9,8" fill="#38bdf8"/></svg>`,
+    ring2: `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="14" r="6" stroke="#e0a84b" stroke-width="2.2"/><polygon points="12,4 15,8 12,10.5 9,8" fill="#38bdf8"/></svg>`,
+    amulet: `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none"><path d="M6 5Q12 12 18 5" stroke="#e0a84b" stroke-width="2" fill="none"/><circle cx="12" cy="15.5" r="4.8" fill="#a774e8" stroke="currentColor" stroke-width="1.6"/></svg>`,
+    compGear: `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none"><path d="M12 3L14.5 9L21 9.8L16 14L17.5 20.5L12 17L6.5 20.5L8 14L3 9.8L9.5 9L12 3Z" fill="#e0a84b" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>`
+  };
+  return `<span class="slot-ico-badge" title="${(typeof SLOT_LABELS !== 'undefined' && SLOT_LABELS[slot]) ? SLOT_LABELS[slot] : slot}">${map[slot] || map.mainHand}</span>`;
+}

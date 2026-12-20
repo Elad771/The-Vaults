@@ -834,3 +834,81 @@
   .diff-chip.rep { background: rgba(89,28,28,0.45); border: 1px solid var(--crimson-dark); color: #f5bcbc; text-decoration: line-through; }
   .diff-chip.add { background: rgba(24,74,45,0.55); border: 1px solid var(--emerald); color: #ccf7dc; }
   .diff-note { font-size: 10.5px; color: var(--amber); font-style: italic; }
+
+  /* ==================== MILESTONE 2.1: BELOW-POUCH CARD PREVIEW & SLOT ICONS ==================== */
+  .slot-ico-badge {
+    display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+  .mdc-source {
+    display: flex; align-items: center; gap: 5px;
+  }
+  .mdc-source span:last-child {
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .mdc-source.static { cursor: default; }
+  .mdc-source.static:hover { background: rgba(10,15,22,0.75); color: var(--moss); }
+  .mdc-source.static.bare:hover { color: var(--amber); }
+
+  /* Combat hand card sleek source footer */
+  .card-source-foot {
+    display: flex; align-items: center; justify-content: center; gap: 4px;
+    padding: 2px 5px 3px; font-size: 9.5px; font-weight: 600; color: var(--moss);
+    background: rgba(8, 12, 18, 0.85); border-top: 1px solid rgba(255,255,255,0.06);
+  }
+  .card-source-foot.bare { color: var(--muted); }
+  .card-source-foot span:last-child {
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .cpb-source-pill { display: inline-flex; align-items: center; gap: 4px; }
+
+  /* Live Deck & Preview Diff Highlights */
+  .mini-deck-card { position: relative; transition: border-color 0.14s, box-shadow 0.14s, opacity 0.14s; }
+  .mini-deck-card.diff-selected {
+    border-color: var(--gold) !important;
+    box-shadow: 0 0 0 2px rgba(224, 168, 75, 0.45), 0 4px 14px rgba(0,0,0,0.55);
+  }
+  .mini-deck-card.diff-removed {
+    border-color: var(--crimson) !important;
+    border-style: dashed !important;
+    box-shadow: 0 0 0 2px rgba(220, 76, 76, 0.35);
+    opacity: 0.72;
+  }
+  .mini-deck-card.diff-added {
+    border-color: var(--emerald) !important;
+    box-shadow: 0 0 0 2px rgba(69, 181, 114, 0.45), 0 0 16px rgba(69, 181, 114, 0.22);
+  }
+  .mdc-diff-tag {
+    position: absolute; top: 2px; left: 50%; transform: translateX(-50%);
+    font-size: 8.5px; font-weight: 800; letter-spacing: 0.4px;
+    padding: 0 5px; border-radius: 3px; line-height: 1.35; pointer-events: none; z-index: 2;
+  }
+  .mdc-diff-tag.rem { background: #591c1c; color: #fecaca; border: 1px solid var(--crimson); }
+  .mdc-diff-tag.add { background: #14532d; color: #bbf7d0; border: 1px solid var(--emerald); }
+  .mdc-diff-tag.sel { background: #5e4414; color: #fef08a; border: 1px solid var(--gold); }
+
+  /* Below-Moss-Pouch Visual Card & Swap Preview Panel */
+  .pouch-preview-panel {
+    background: #101722; border: 1.5px solid var(--border-hi); border-radius: 6px;
+    padding: 9px 10px; display: flex; flex-direction: column; gap: 7px;
+  }
+  .pouch-preview-panel.empty {
+    border-style: dashed; border-color: var(--border); background: rgba(15, 21, 30, 0.65);
+  }
+  .ppp-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    flex-wrap: wrap; padding-bottom: 6px; border-bottom: 1px solid rgba(255,255,255,0.08);
+  }
+  .ppp-slot-pill {
+    display: inline-flex; align-items: center; gap: 5px; font-family: var(--font-display);
+    font-size: 12px; font-weight: 700; color: var(--gold);
+  }
+  .ppp-subhead {
+    font-family: var(--font-display); font-size: 10.5px; font-weight: 700;
+    letter-spacing: 0.5px; margin-bottom: 5px;
+  }
+  .ppp-subhead.add { color: #4ade80; }
+  .ppp-subhead.rem { color: #f87171; }
+  .ppp-subhead.sel { color: var(--gold); }
+  .ppp-card-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 7px;
+  }
