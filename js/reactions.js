@@ -97,7 +97,7 @@ const PROLOGUE_FRAMES = {
       </svg>`
     }
   ],
-  true_priest: [
+  priest: [
     {
       title: 'I. Before the Fire',
       caption: 'You hated prayer—priests smelled weird, and you were happy enough complaining about dirty crops beside your beloved Angela. Then the Church burned her as a witch.',
@@ -113,7 +113,7 @@ const PROLOGUE_FRAMES = {
     },
     {
       title: 'II. Solitary Confinement',
-      caption: 'Blinded by grief, you fought the priests and were locked in pitch-black solitary until pain, strange church smoke, and forced confession finally broke the dark.',
+      caption: 'Blinded by grief, you attacked the priests and were locked in pitch-black solitary. There was no sense of time—only endless pain and strange church smoke—until your confession finally made the hurt stop and the door opened.',
       svg: `<svg viewBox="0 0 640 240" xmlns="http://www.w3.org/2000/svg">
         <rect width="640" height="240" fill="#080a10"/>
         <g stroke="#33455c" stroke-width="8">
@@ -124,7 +124,11 @@ const PROLOGUE_FRAMES = {
         <path d="M120 225 Q220 175 320 190 Q420 205 520 155" stroke="#a774e8" stroke-width="10" fill="none" opacity="0.45" stroke-linecap="round"/>
         <path d="M160 200 Q270 140 380 165 Q460 180 540 120" stroke="#38bdf8" stroke-width="6" fill="none" opacity="0.4" stroke-linecap="round"/>
       </svg>`
-    },
+    }
+  ],
+  true_priest: [
+    null,
+    null,
     {
       title: 'III. Reborn Under Blue Sky',
       caption: 'Stepping back into sunlight, you knew Angela was innocent. You marched to the Inner Ring to beg the Fat Monarch to reform the corrupt Church—and feed the poor.',
@@ -140,30 +144,11 @@ const PROLOGUE_FRAMES = {
     }
   ],
   anti_priest: [
-    {
-      title: 'I. Before the Fire',
-      caption: 'You hated prayer—priests smelled weird, and you complained about dirty crops beside Angela. Then the Church burned her as a witch and dragged you away.',
-      svg: `<svg viewBox="0 0 640 240" xmlns="http://www.w3.org/2000/svg">
-        <rect width="640" height="240" fill="#1c1218"/>
-        <rect x="0" y="170" width="640" height="70" fill="#26181f"/>
-        <path d="M270 190 Q275 88 320 48 Q365 92 370 190 Z" fill="#dc4c4c"/>
-        <path d="M294 190 Q320 96 346 190 Z" fill="#fde047"/>
-      </svg>`
-    },
-    {
-      title: 'II. The Confession',
-      caption: 'In pitch-black solitary, pain and sacred mind-altering smoke made everything make sense. Confession silenced the hurt—you finally found G-O-D.',
-      svg: `<svg viewBox="0 0 640 240" xmlns="http://www.w3.org/2000/svg">
-        <rect width="640" height="240" fill="#09070d"/>
-        <circle cx="320" cy="115" r="72" fill="#a774e8" opacity="0.2"/>
-        <circle cx="320" cy="115" r="42" fill="none" stroke="#e0a84b" stroke-width="3" stroke-dasharray="6 4"/>
-        <polygon points="320,65 344,125 296,125" fill="#dc4c4c" stroke="#0b1017" stroke-width="3"/>
-        <circle cx="320" cy="108" r="8" fill="#fde047"/>
-      </svg>`
-    },
+    null,
+    null,
     {
       title: 'III. Missionary to the Inner Ring',
-      caption: 'Climbing from prisoner to inquisitor, you volunteered for the one mission every other priest feared: demanding more royal gold from the Fat Monarch himself.',
+      caption: 'Peace settled in through sacred texts and mind-altering incense—you climbed from prisoner to inquisitor, volunteering for the mission every other priest feared: asking the Fat Monarch for more royal gold.',
       svg: `<svg viewBox="0 0 640 240" xmlns="http://www.w3.org/2000/svg">
         <rect width="640" height="240" fill="#1b101c"/>
         <line x1="320" y1="22" x2="320" y2="92" stroke="#e0a84b" stroke-width="4" stroke-dasharray="5 3"/>

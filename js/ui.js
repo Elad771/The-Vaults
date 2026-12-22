@@ -106,63 +106,110 @@ function showCreate() {
       <div style="display:flex; gap:8px;">
         ${step === 'class' && window.innerWidth <= 780 && window.innerHeight > 540
           ? `<button class="btn btn-gold" onclick="setDraftStep('race')">Next: Choose Race &rarr;</button>`
-          : `<button class="btn btn-moss" style="font-size:13.5px; padding:7px 16px;" onclick="nextCreate()">${draft.classId === 'priest' ? 'Solitary Confinement' : 'Face Judgement'} &rarr;</button>`}
+          : `<button class="btn btn-moss" style="font-size:13.5px; padding:7px 16px;" onclick="nextCreate()">View Backstory &rarr;</button>`}
       </div>
     </div>
   `;
 }
 window.setDraft = (k, v) => { AudioEngine.sfx.click(); draft[k] = v; showCreate(); };
 window.setDraftStep = (s) => { AudioEngine.sfx.click(); draft.step = s; showCreate(); };
-window.nextCreate = () => { AudioEngine.sfx.click(); if (draft.classId === 'priest') showPriestFork(); else showPrologue(draft.classId, 0); };
+window.nextCreate = () => { AudioEngine.sfx.click(); showPrologue(draft.classId, 0); };
 
-function showPriestFork() {
+window.showPriestFork = () => {
+  AudioEngine.sfx.click();
   document.getElementById('create-content').innerHTML = `
-    <h2 class="display" style="color:var(--violet); font-size:17px;">Solitary Confinement: The Confession</h2>
-    <p>After the church burned your beloved Angela, you were locked in a pitch-black cell until you confessed. Stepping into daylight, what settles in your heart?</p>
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+      <h2 class="display" style="color:var(--violet); font-size:17px;">Solitary Confinement: The Confession</h2>
+      <button class="btn btn-sm" onclick="showPrologue('priest', 1)">&larr; Back to Confinement</button>
+    </div>
+    <p>The cell door swings open and daylight floods in. After everything you endured in the dark, what settles in your heart?</p>
     <div class="opt-grid-2">
-      <div class="opt-card" onclick="showPrologue('true_priest', 0)">
+      <div class="opt-card" onclick="showPrologue('true_priest', 2)">
         <h4>"I'm thankful it's all over." (True Priest)</h4>
         <ul class="perk-list">${CLASSES.true_priest.perks.map(p => `<li>• ${p}</li>`).join('')}</ul>
       </div>
-      <div class="opt-card" onclick="showPrologue('anti_priest', 0)">
+      <div class="opt-card" onclick="showPrologue('anti_priest', 2)">
         <h4>"I'm thankful God forgave my sins." (Anti-Priest)</h4>
         <ul class="perk-list">${CLASSES.anti_priest.perks.map(p => `<li>• ${p}</li>`).join('')}</ul>
       </div>
     </div>
   `;
-}
+};
 
-
-window.showPrologue = (finalClassId, frameIdx = 0) => {
+window.showPrologue = (classKey, frameIdx = 0) => {
   AudioEngine.sfx.click();
-  draft.finalClassId = finalClassId;
-  const frames = (typeof PROLOGUE_FRAMES !== 'undefined' && PROLOGUE_FRAMES[finalClassId]) ? PROLOGUE_FRAMES[finalClassId] : null;
-  if (!frames || frameIdx >= frames.length) { showTrial(finalClassId); return; }
+  const isPreForkPriest = classKey === 'priest';
+  const isPostForkPriest = classKey === 'true_priest' || classKey === 'anti_priest';
+  if (!isPreForkPriest) draft.finalClassId = classKey;
+
+  const frames = (typeof PROLOGUE_FRAMES !== 'undefined' && PROLOGUE_FRAMES[classKey]) ? PROLOGUE_FRAMES[classKey] : null;
+  if (!frames) { showTrial(isPreForkPriest ? 'true_priest' : classKey); return; }
+
+  // After Priest Frame 2 (II. Solitary Confinement), trigger the True/Anti Priest Confession Fork!
+  if (isPreForkPriest && frameIdx >= frames.length) {
+    showPriestFork();
+    return;
+  }
+  if (!isPreForkPriest && frameIdx >= frames.length) {
+    showTrial(classKey);
+    return;
+  }
+
+  // If clicking dot 0 or 1 on post-fork priest, bounce cleanly back to shared pre-fork Priest frames
+  if (isPostForkPriest && frameIdx < 2) {
+    showPrologue('priest', frameIdx);
+    return;
+  }
+
   const f = frames[frameIdx];
-  const cls = CLASSES[finalClassId];
-  const isLast = frameIdx >= frames.length - 1;
+  if (!f) { showTrial(classKey); return; }
+  const displayName = isPreForkPriest ? 'Priest' : (CLASSES[classKey]?.name || classKey);
+  const totalDots = 3;
+  const isLast = !isPreForkPriest && frameIdx >= frames.length - 1;
+
+  const skipBtn = isPreForkPriest
+    ? `<button class="btn btn-sm" onclick="showPriestFork()">Skip to Confession &raquo;</button>`
+    : `<button class="btn btn-sm" onclick="showTrial('${classKey}')">Skip to Court &raquo;</button>`;
+
+  const backAction = isPostForkPriest
+    ? `showPriestFork()`
+    : (frameIdx > 0 ? `showPrologue('${classKey}', ${frameIdx - 1})` : `showCreate()`);
+  const backLabel = isPostForkPriest
+    ? '&larr; Confession'
+    : (frameIdx > 0 ? '&larr; Back' : '&larr; Creation');
+
+  const nextAction = isPreForkPriest && frameIdx === 1
+    ? `showPriestFork()`
+    : (isLast ? `showTrial('${classKey}')` : `showPrologue('${classKey}', ${frameIdx + 1})`);
+  const nextLabel = isPreForkPriest && frameIdx === 1
+    ? 'Face Your Confession &rarr;'
+    : (isLast ? 'Enter the Royal Court &rarr;' : 'Next &rarr;');
+
+  const dotsHtml = [0, 1, 2].map(i => {
+    const canJump = isPreForkPriest ? i < 2 : true;
+    const jumpFn = isPreForkPriest
+      ? (i < 2 ? `showPrologue('priest', ${i})` : `showPriestFork()`)
+      : `showPrologue('${classKey}', ${i})`;
+    return `<button class="p-dot ${i === frameIdx ? 'active' : ''}" onclick="${jumpFn}" title="${canJump ? `Frame ${i + 1}` : 'The Confession'}"></button>`;
+  }).join('');
 
   document.getElementById('create-content').innerHTML = `
     <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-      <h2 class="display" style="color:var(--gold); font-size:16px;">${cls.name} Backstory — ${f.title}</h2>
-      <button class="btn btn-sm" onclick="showTrial('${finalClassId}')">Skip to Court &raquo;</button>
+      <h2 class="display" style="color:var(--gold); font-size:16px;">${displayName} Backstory — ${f.title}</h2>
+      ${skipBtn}
     </div>
     <div class="prologue-card">
       <div class="prologue-art">
         ${f.svg}
-        <img class="prologue-png-overlay" src="assets/art/prologue/${finalClassId}_${frameIdx + 1}.png" alt="" onerror="this.remove()">
+        <img class="prologue-png-overlay" src="assets/art/prologue/${classKey}_${frameIdx + 1}.png" alt="" onerror="this.remove()">
       </div>
       <div class="prologue-caption">${f.caption}</div>
     </div>
     <div class="prologue-footer">
-      <div class="prologue-dots">
-        ${frames.map((_, i) => `<button class="p-dot ${i === frameIdx ? 'active' : ''}" onclick="showPrologue('${finalClassId}', ${i})" title="Frame ${i + 1}"></button>`).join('')}
-      </div>
+      <div class="prologue-dots">${dotsHtml}</div>
       <div style="display:flex; gap:8px;">
-        ${frameIdx > 0 ? `<button class="btn btn-sm" onclick="showPrologue('${finalClassId}', ${frameIdx - 1})">&larr; Back</button>` : ''}
-        <button class="btn btn-gold" onclick="${isLast ? `showTrial('${finalClassId}')` : `showPrologue('${finalClassId}', ${frameIdx + 1})`}">
-          ${isLast ? 'Enter the Royal Court &rarr;' : 'Next &rarr;'}
-        </button>
+        <button class="btn btn-sm" onclick="${backAction}">${backLabel}</button>
+        <button class="btn btn-gold" onclick="${nextAction}">${nextLabel}</button>
       </div>
     </div>
   `;

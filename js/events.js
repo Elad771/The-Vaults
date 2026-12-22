@@ -358,12 +358,12 @@ const EVENTS = [
       renderActivityScene('filing_sluice', 'The Sealed Vault',
         `<ellipse cx="560" cy="296" rx="180" ry="18" fill="#38bdf8" opacity="0.16"/>`,
         [{
-          id: 'sluice_cab', x: 560, y: 200, label: '🔍 Open Archive Cabinet', labelX: 560, labelY: 298, color: '#e0a84b',
+          id: 'sluice_cab', x: 560, y: 200, label: '🔍 Open Vault Chest', labelX: 560, labelY: 298, color: '#e0a84b',
           ttTitle: 'Sealed Vault Chest', ttBody: 'Guaranteed Lead + Ring of the Blind Martyr!',
           onClick: searchFn,
           svg: `<rect x="495" y="128" width="130" height="156" rx="5" fill="#283546" stroke="#e0a84b" stroke-width="3"/><line x1="495" y1="180" x2="625" y2="180" stroke="#0b1017" stroke-width="3"/><line x1="495" y1="232" x2="625" y2="232" stroke="#0b1017" stroke-width="3"/><circle cx="560" cy="154" r="8" fill="#dc4c4c"/><circle cx="560" cy="206" r="8" fill="#e0a84b"/>`
         }]);
-      setEventUI('The Sealed Vault', 'Chain 2 Finale', 'The Jailer's key unlocks a centuries-old vault predating the palace. Click the chest to search it.',
+      setEventUI('The Sealed Vault', 'Chain 2 Finale', 'The Jailer\'s key unlocks a centuries-old vault predating the palace. Click the chest to search it.',
         [{ text: '🔍 Search the sealed vault (Lead + Ring of the Blind Martyr!)', fn: searchFn }], 'The Gatekeeper\'s Toll');
     }
   },
