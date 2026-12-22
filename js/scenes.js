@@ -274,7 +274,7 @@ const SceneEngine = (() => {
           <button class="btn btn-sm btn-gold" ${banked < 1 ? 'disabled' : ''} onclick="SceneEngine._stashTransfer(${-wdHalf})">⬆ Withdraw Half (${wdHalf})</button>
           <button class="btn btn-sm btn-gold" ${banked < 1 ? 'disabled' : ''} onclick="SceneEngine._stashTransfer(${-banked})">⬆ Withdraw All (${banked})</button>
         </div>
-        <div style="font-size:11.5px; color:var(--muted);">Banked Scraps survive Strikes and Chapter Resets. Withdraw anytime at Pipe-Hole Settlement to buy gear.</div>
+        <div style="font-size:11.5px; color:var(--muted);">Banked Scraps survive Collapse Strikes and Chapter Resets. Withdraw anytime at The Exiles' Camp to buy gear.</div>
       </div>
     `;
   }
@@ -326,7 +326,7 @@ function renderSanctuaryScene(priceFn, onRest, onStash, onBuy, onLeave, restoreA
   const hotspots = [
     {
       id: 'campfire', x: 250, y: 244, label: '🔥 Rest at Fire', labelX: 250, labelY: 296, color: '#f97316',
-      ttTitle: 'Burning Tax-Ledger Campfire', ttSub: 'Rest & Recover',
+      ttTitle: 'Exiles\' Campfire', ttSub: 'Rest & Recover',
       ttBody: `Restores +${8 + Math.floor(getStat('str')/2)*2} HP & +${8 + Math.floor(getStat('wis')/2)*2} Manergy (-1 Satiety).`,
       onClick: onRest,
       svg: `
@@ -347,8 +347,18 @@ function renderSanctuaryScene(priceFn, onRest, onStash, onBuy, onLeave, restoreA
         <rect x="97" y="240" width="14" height="16" rx="2" fill="#e0a84b" stroke="#0b1017" stroke-width="2"/>`
     },
     {
-      id: 'leave_sanc', x: 886, y: 192, label: '🚪 Explore Pipes', labelX: 884, labelY: 292, color: '#38bdf8',
-      ttTitle: 'Leave Settlement', ttBody: 'Step back out into The Moss-Choked Pipes.',
+      id: 'camp_mags', x: 318, y: 236, label: '🏮 Old Mags', labelX: 318, labelY: 296, color: '#e0a84b',
+      ttTitle: 'Old Mags (Chute-Watcher)', ttSub: 'Veteran Exile • Click to talk',
+      ttBody: 'Dry, pragmatic keeper of the camp who knows what waits below.',
+      onClick: () => DialogueEngine.start('old_mags_camp', {
+        speakerX: 318, speakerY: 168,
+        onDone: () => EVENTS.find(e => e.id === 'sanctuary').run()
+      }),
+      svg: `<g transform="translate(318, 224) scale(0.9)">${stripSvgWrap(svgNpc('old_mags'))}</g>`
+    },
+    {
+      id: 'leave_sanc', x: 886, y: 192, label: '🚪 Explore Vaults', labelX: 884, labelY: 292, color: '#38bdf8',
+      ttTitle: 'Leave Camp', ttBody: 'Step back out into The King\'s Pit.',
       onClick: onLeave,
       svg: `
         <path d="M844 274 L844 142 Q886 96 928 142 L928 274 Z" fill="#080c12" stroke="#38bdf8" stroke-width="3"/>
@@ -398,7 +408,7 @@ function renderSanctuaryScene(priceFn, onRest, onStash, onBuy, onLeave, restoreA
   const bondedComps = Object.keys(COMPANIONS).filter(cid => state.companions[cid]?.bonded);
   bondedComps.forEach((cid, idx) => {
     const cd = COMPANIONS[cid], isAct = state.activeCompanion === cid;
-    const cx = 332 + idx * 62, cy = 198;
+    const cx = 345 + idx * 56, cy = 148;
     hotspots.push({
       id: `camp_comp_${cid}`, x: cx, y: cy,
       label: ((state.companions[cid].arcStage || 0) < 3 ? '💬 ' : (isAct ? '★ ' : '')) + cd.name,
@@ -421,11 +431,11 @@ function renderSanctuaryScene(priceFn, onRest, onStash, onBuy, onLeave, restoreA
     ${basePipeRoomBg('#101722', '#1a2330')}
     <ellipse cx="250" cy="240" rx="180" ry="120" fill="#f97316" opacity="0.09"/>
     <rect x="424" y="106" width="388" height="206" rx="8" fill="#231c2b" stroke="#5e4414" stroke-width="2.5"/>
-    <text x="618" y="96" text-anchor="middle" fill="#e0a84b" font-family="Cinzel,serif" font-size="11" font-weight="700">SETTLEMENT MERCHANDISE (CLICK TO VIEW CARDS &amp; BUY)</text>
+    <text x="618" y="96" text-anchor="middle" fill="#e0a84b" font-family="Cinzel,serif" font-size="11" font-weight="700">CAMP PEDDLER (CLICK TO VIEW CARDS &amp; BUY)</text>
     <g transform="translate(178, 218) scale(0.9)">${stripSvgWrap(svgHero(state.hero.classId, state.hero.raceId, state.hero.equip))}</g>
   `;
 
-  SceneEngine.render({ sceneId: 'sanctuary', title: 'THE PIPE-HOLE SETTLEMENT', bgSvg, hotspots });
+  SceneEngine.render({ sceneId: 'sanctuary', title: 'THE EXILES\' CAMP', bgSvg, hotspots });
 }
 
 // 2. RODENT BLACK MARKET COUNTER SCENE (Zero clipping, bubble sits cleanly ABOVE Rat Fence's head!)
@@ -437,9 +447,9 @@ function renderBlackMarketScene(priceFn, onHeistTalk, onBuy, onLeave, restoreAct
       id: 'rat_fence', x: 205, y: 215,
       label: state.flags.heist_unlocked ? '🐀 Talk to Fence' : '🗺 Ask About Heist',
       labelX: 205, labelY: 296, color: '#a774e8',
-      ttTitle: 'Syndicate Rat Fence',
+      ttTitle: 'Rat Market Fence',
       ttSub: state.flags.heist_unlocked ? 'Heist Map Acquired' : 'Click to unlock Contraband Pipe Heist',
-      ttBody: 'Ted\'s underground syndicate broker dealing in seized palace goods.',
+      ttBody: 'Rocco\'s underground broker dealing in stolen palace goods.',
       onClick: () => {
         DialogueEngine.start('rat_fence', {
           speakerX: 205, speakerY: 146,
@@ -457,7 +467,7 @@ function renderBlackMarketScene(priceFn, onHeistTalk, onBuy, onLeave, restoreAct
     },
     {
       id: 'bm_leave', x: 892, y: 196, label: '🚪 Slip Out', labelX: 890, labelY: 292, color: '#38bdf8',
-      ttTitle: 'Leave Black Market', ttBody: 'Step back into the pipes.',
+      ttTitle: 'Leave Rat Market', ttBody: 'Step back into the upper Vaults.',
       onClick: onLeave,
       svg: `<rect x="854" y="136" width="72" height="136" rx="4" fill="#080c12" stroke="#33455c" stroke-width="3"/><path d="M876 204 L902 204 M892 194 L904 204 L892 214" stroke="#38bdf8" stroke-width="3" fill="none"/>`
     }
@@ -520,7 +530,7 @@ function renderBlackMarketScene(priceFn, onHeistTalk, onBuy, onLeave, restoreAct
     <text x="580" y="86" text-anchor="middle" fill="#e0a84b" font-family="Cinzel,serif" font-size="11" font-weight="700">CONTRABAND CRATE (CLICK MERCHANDISE TO VIEW CARDS)</text>
   `;
 
-  SceneEngine.render({ sceneId: 'black_market', title: 'THE RODENT BLACK MARKET', bgSvg, hotspots });
+  SceneEngine.render({ sceneId: 'black_market', title: 'THE RAT MARKET', bgSvg, hotspots });
 }
 
 // 3. INTERACTIVE WALL-MOSS PICKING SCENE
@@ -654,4 +664,60 @@ function renderActivityScene(sceneId, title, bgExtra, hotspots, showHero = true)
     : '';
   const bgSvg = `${basePipeRoomBg()}${bgExtra || ''}${heroMarkup}${compMarkup}`;
   SceneEngine.render({ sceneId, title: title.toUpperCase(), bgSvg, hotspots });
+}
+
+// 6. OPENING DROP-ZONE SCENE (Below the Monarch's Trapdoor — Old Mags & First Wall-Moss!)
+function renderDropZoneScene(phase, opts = {}) {
+  const showMags = phase !== 'wake';
+  const showMoss = phase === 'moss';
+  const showCrawler = phase === 'crawler';
+  const hotspots = [];
+
+  if (showMags) {
+    hotspots.push({
+      id: 'dz_mags', x: 525, y: 218,
+      label: '🏮 Old Mags', labelX: 525, labelY: 294, color: '#e0a84b',
+      ttTitle: 'Old Mags (Chute-Watcher)', ttBody: 'Veteran exile who watches the palace drop-zone.',
+      onClick: opts.onMagsClick || (() => {}),
+      svg: `<g transform="translate(525, 220) scale(1.12)">${stripSvgWrap(svgNpc('old_mags'))}</g>`
+    });
+  }
+
+  if (showMoss) {
+    hotspots.push({
+      id: 'dz_moss', x: 705, y: 188,
+      label: '🌿 Pluck Blue Wall-Moss', labelX: 705, labelY: 242, color: '#38bdf8',
+      ttTitle: 'Blue Wall-Moss', ttSub: 'Click to harvest or eat!',
+      ttBody: '+2 Satiety, +4 HP, +4 Manergy. Keeps exiles alive in the King\'s Pit.',
+      onClick: opts.onMossClick || (() => {}),
+      svg: `
+        <ellipse cx="705" cy="188" rx="54" ry="34" fill="#38bdf8" opacity="0.22"/>
+        <path d="M666 206 Q678 164 702 178 Q724 158 742 184 Q750 206 728 210 L674 210 Z" fill="#38bdf8" stroke="#fde047" stroke-width="2.8"/>
+        <circle cx="692" cy="190" r="4.5" fill="#fff" opacity="0.45"/>
+        <circle cx="722" cy="184" r="3.5" fill="#fff" opacity="0.5"/>`
+    });
+  }
+
+  if (showCrawler) {
+    hotspots.push({
+      id: 'dz_crawler', x: 715, y: 238,
+      label: '⚔ Fight Chute-Crawler', labelX: 715, labelY: 296, color: '#dc4c4c',
+      ttTitle: 'Starving Chute-Crawler (12 HP / 6 MN)', ttSub: 'Warm-Up Skirmish',
+      ttBody: 'Click to start the warm-up battle and loot your first armor piece!',
+      onClick: opts.onFightClick || (() => {}),
+      svg: `<g transform="translate(715, 240) scale(1.18)">${stripSvgWrap(svgEnemy('crawler'))}</g>`
+    });
+  }
+
+  const bgSvg = `
+    <rect x="-1200" y="-400" width="3360" height="1160" fill="#090e15"/>
+    <rect x="215" y="-200" width="130" height="275" fill="#05080d" stroke="#2d4057" stroke-width="4"/>
+    <polygon points="222,75 338,75 420,288 140,288" fill="#fde047" opacity="0.06"/>
+    <ellipse cx="280" cy="278" rx="110" ry="20" fill="#38bdf8" opacity="0.22"/>
+    <path d="M195 282 Q240 248 282 268 Q325 246 365 282 Z" fill="#38bdf8" opacity="0.72"/>
+    <rect x="-1200" y="284" width="3360" height="480" fill="#141e2b" stroke="#0b1017" stroke-width="3"/>
+    <g transform="translate(268, 224) scale(1.0)">${stripSvgWrap(svgHero(state.hero.classId, state.hero.raceId, state.hero.equip))}</g>
+  `;
+
+  SceneEngine.render({ sceneId: 'drop_zone', title: 'THE KING\'S PIT — DROP-ZONE', bgSvg, hotspots });
 }

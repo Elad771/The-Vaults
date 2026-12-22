@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>Oh No! The Fat Monarch Threw You to The Vaults! — M6 Branching Dialogue & Vault Stash</title>
+<title>Oh No! The Fat Monarch Threw You to The Vaults! — M7 Story Overhaul, Origins & Reactions</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="assets/art/icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=m6">
+<link rel="stylesheet" href="style.css?v=m7">
 </head>
 <body>
 
@@ -43,7 +43,7 @@
       <div class="diff-row" id="diff-selector">
         <div class="diff-pill selected" data-diff="standard"
           data-tt-title="Standard (3 Strikes)"
-          data-tt-body="0 HP or 0 Satiety drags you back to Sanctuary with Vault penalties. Strike 3 resets Chapter I (keeping level & stashed gear).">
+          data-tt-body="0 HP or 0 Satiety drags you back to The Exiles' Camp with Vault penalties. Strike 3 resets Chapter I (keeping level & stashed gear).">
           ⚖ Standard (3 Strikes)
         </div>
         <div class="diff-pill" data-diff="hardcore"
@@ -79,12 +79,12 @@
   <!-- TOP HUD -->
   <div class="panel top-hud">
     <div class="hud-group hud-title-group">
-      <span class="display hud-chapter-lbl" style="color:var(--gold); font-weight:700; font-size:12.5px;">Ch. I: Moss-Choked Pipes</span>
-      <span class="hud-chip" id="hud-leads" style="color:var(--violet);" data-tt-title="Chapter I Leads" data-tt-body="Gather 5 Leads to unlock The Drainage Auditor's chamber.">🔍 0/5</span>
+      <span class="display hud-chapter-lbl" style="color:var(--gold); font-weight:700; font-size:12.5px;">Ch. I: The King's Pit</span>
+      <span class="hud-chip" id="hud-leads" style="color:var(--violet);" data-tt-title="Chapter I Leads" data-tt-body="Gather 5 Leads to unlock The Blind Warden's gate.">🔍 0/5</span>
     </div>
 
     <div class="hud-group hud-vitals-group">
-      <div class="mini-bar-wrap" data-tt-title="Health (HP)" data-tt-body="0 HP triggers a Bureaucratic Strike.">
+      <div class="mini-bar-wrap" data-tt-title="Health (HP)" data-tt-body="0 HP triggers a Collapse Strike.">
         <span style="color:var(--crimson);">♥</span>
         <div class="mini-bar"><div id="hud-hp-fill" style="background:var(--crimson); width:100%;"></div></div>
         <span id="hud-hp-val">24/24</span>
@@ -100,8 +100,8 @@
         <span id="hud-sat-val">10/10</span>
       </div>
       <span class="hud-chip" id="hud-moss" style="color:var(--moss);" data-tt-title="Blue Moss" data-tt-body="Edible Vault moss. Eat in combat via Anchors or open Gear & Party to snack.">🌿 2</span>
-      <span class="hud-chip" id="hud-scraps" style="color:var(--gold);" data-tt-title="Scraps" data-tt-body="Vault currency for Pipe-Hole Settlement & Black Market.">🪙 15</span>
-      <span class="hud-chip" id="hud-strikes" data-tt-title="Bureaucratic Strikes" data-tt-body="Strikes raise Vault hostility. Max strikes resets chapter or ends Ironman.">☠ 0/3</span>
+      <span class="hud-chip" id="hud-scraps" style="color:var(--gold);" data-tt-title="Scraps" data-tt-body="Vault currency for The Exiles' Camp & Rat Market.">🪙 15</span>
+      <span class="hud-chip" id="hud-strikes" data-tt-title="Collapse Strikes" data-tt-body="Strikes raise Vault hostility. Max strikes resets chapter or ends Ironman.">☠ 0/3</span>
       <span class="hud-chip" id="hud-level" data-tt-title="Detainee Level" data-tt-body="Gain XP from events and combat to allocate +2 Stat Points.">Lv 1</span>
     </div>
 
@@ -142,6 +142,8 @@
 
     <!-- Live 1-Line Combat Action Banner -->
     <div id="combat-banner" class="combat-banner"></div>
+    <!-- Non-Interrupting Hero Thought Bubble -->
+    <div id="hero-thought-bubble" class="hero-thought-bubble"></div>
 
     <!-- Non-blocking Card Preview Strip (sits at bottom of stage, ABOVE the hand & actions) -->
     <div id="card-preview-bar" class="card-preview-bar"></div>
@@ -160,7 +162,7 @@
     <!-- EXPLORATION LEFT -->
     <div class="panel dock-panel" id="dock-exp-left">
       <div class="dock-head">
-        <span id="ui-room-title">THE MOSS-CHOKED PIPES</span>
+        <span id="ui-room-title">THE KING'S PIT</span>
         <span id="ui-room-tag" style="font-family:var(--font-ui); font-size:11px; color:var(--muted);"></span>
       </div>
       <div class="scroll-col" id="ui-event-body" style="font-size:13.5px;"></div>
@@ -225,15 +227,16 @@
 <div id="tooltip"></div>
 <div id="toast"></div>
 
-<script src="js/audio.js?v=m6"></script>
-<script src="js/art.js?v=m6"></script>
-<script src="js/data.js?v=m6"></script>
-<script src="js/state.js?v=m6"></script>
-<script src="js/combat.js?v=m6"></script>
-<script src="js/scenes.js?v=m6"></script>
-<script src="js/dialogue.js?v=m6"></script>
-<script src="js/events.js?v=m6"></script>
-<script src="js/ui.js?v=m6"></script>
-<script src="js/app.js?v=m6"></script>
+<script src="js/audio.js?v=m7"></script>
+<script src="js/art.js?v=m7"></script>
+<script src="js/data.js?v=m7"></script>
+<script src="js/state.js?v=m7"></script>
+<script src="js/combat.js?v=m7"></script>
+<script src="js/scenes.js?v=m7"></script>
+<script src="js/dialogue.js?v=m7"></script>
+<script src="js/reactions.js?v=m7"></script>
+<script src="js/events.js?v=m7"></script>
+<script src="js/ui.js?v=m7"></script>
+<script src="js/app.js?v=m7"></script>
 </body>
 </html>

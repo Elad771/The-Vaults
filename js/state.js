@@ -40,6 +40,13 @@ function migrateState(s) {
     });
   }
   if (typeof s.stashedScraps !== 'number') s.stashedScraps = 0;
+  if (typeof s.chapter !== 'number') s.chapter = 1;
+  if (!s.materials) s.materials = { raw_iron: 0, sun_brass: 0, singing_stone: 0, crawler_chitin: 0, spitter_bile: 0, ogre_tallow: 0 };
+  if (!s.dilemmas) s.dilemmas = {};
+  if (!Array.isArray(s.seenReactions)) s.seenReactions = [];
+  if (!Array.isArray(s.reflections)) s.reflections = [];
+  if (typeof s.classTier !== 'number') s.classTier = 1;
+  if (typeof s.tutorialDone !== 'boolean') s.tutorialDone = true;
   return s;
 }
 function showToast(msg) {
@@ -331,6 +338,10 @@ function consumeMoss(id) {
   if (m.trueSight) state.trueSight += m.trueSight;
   if (m.hallucinate) state.hallucinate += m.hallucinate;
   showToast(`Ate ${m.name}!`); updateHUD();
+  if (typeof Reactions !== 'undefined') {
+    if (id === 'neon') Reactions.trigger('moss_neon_first');
+    else Reactions.checkSatiety(true);
+  }
 }
 function xpForNext(lv) { return lv === 1 ? 100 : (lv === 2 ? 220 : (lv === 3 ? 380 : 600)); }
 function gainXP(amt) {
@@ -384,12 +395,12 @@ function triggerStrike(reason) {
       state = null; return;
     }
     state.strikes = 0; state.leads = 0; state.discoveredLeads = []; state.satiety = 10; state.hero.hp = state.hero.maxHp; state.hero.mn = state.hero.maxMn;
-    openModal('STRIKE 3 — CHAPTER RESET', [], `<p style="color:var(--crimson); margin-bottom:10px;">${reason}</p><button class="btn btn-gold" onclick="closeModal(); EVENTS.find(e=>e.id==='sanctuary').run();">Wake at Sanctuary</button>`);
+    openModal('STRIKE 3 — CHAPTER RESET', [], `<p style="color:var(--crimson); margin-bottom:10px;">${reason}</p><button class="btn btn-gold" onclick="closeModal(); EVENTS.find(e=>e.id==='sanctuary').run();">Wake at Exiles' Camp</button>`);
     return;
   }
   const lost = Math.floor(state.scraps / 2); state.scraps -= lost;
   state.hero.hp = Math.round(state.hero.maxHp * 0.7); state.hero.mn = Math.round(state.hero.maxMn * 0.7); state.satiety = Math.max(5, state.satiety);
-  openModal(`STRIKE ${state.strikes}/${state.maxStrikes}`, [], `<p style="color:var(--crimson); margin-bottom:8px;">${reason}</p><p style="margin-bottom:10px;">Lost ${lost} unbanked Scraps.</p><button class="btn btn-moss" onclick="closeModal(); EVENTS.find(e=>e.id==='sanctuary').run();">Recover at Sanctuary</button>`);
+  openModal(`STRIKE ${state.strikes}/${state.maxStrikes}`, [], `<p style="color:var(--crimson); margin-bottom:8px;">${reason}</p><p style="margin-bottom:10px;">Lost ${lost} unbanked Scraps.</p><button class="btn btn-moss" onclick="closeModal(); EVENTS.find(e=>e.id==='sanctuary').run();">Recover at Exiles' Camp</button>`);
 }
 
 function setMobileCombatTab(tab) {

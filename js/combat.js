@@ -248,15 +248,19 @@ function startCombat(encId, opts = {}) {
   if (opts.openerNote) logC(`★ ${opts.openerNote}`, 'gold');
   setCombatBanner(opts.openerNote ? `★ ${opts.openerNote}` : `⚔ ${enc.title}`, opts.openerNote ? 'gold' : 'sys');
   startPlayerTurn();
+  if (!enc.isTutorial && typeof Reactions !== 'undefined') {
+    if (enemies.some(e => e.row === 'back')) Reactions.trigger('dirty_ambush_first');
+    else Reactions.trigger('race_ambush');
+  }
 }
 
 function getEnemyNextMove(e, turn) {
   const dem = e.mn <= 0;
   if (e.isBoss) {
-    if (dem) return { type: 'atk', name: 'Weakened Stamp', dmg: Math.round(e.dmg * 0.65), drain: 0, desc: 'DEMORALIZED: Reduced strike. Excess MN drain shatters HP!' };
-    if (turn % 3 === 0) return { type: 'guard', name: 'Subpoena Guard', block: 10, desc: 'Boss gains 10 Block & bolsters Pipe-Sentry (+2 dmg).' };
-    if (turn % 2 === 0 && e.mn >= 6) return { type: 'drain', name: 'Soul Tariff', dmg: e.dmg, drain: 6, mnCost: 6, desc: `Deals ${e.dmg} dmg & drains 6 Hero Manergy!` };
-    return { type: 'special', name: 'Citation Stamp', dmg: e.specDmg, audit: true, desc: `Heavy ${e.specDmg} dmg + AUDITED debuff (+2 incoming dmg for 2T).` };
+    if (dem) return { type: 'atk', name: 'Weakened Strike', dmg: Math.round(e.dmg * 0.65), drain: 0, desc: 'DEMORALIZED: Reduced strike. Excess MN drain shatters HP!' };
+    if (turn % 3 === 0) return { type: 'guard', name: 'Iron Ward', block: 10, desc: 'Boss gains 10 Block & bolsters Pit Guard (+2 dmg).' };
+    if (turn % 2 === 0 && e.mn >= 6) return { type: 'drain', name: 'Soul Toll', dmg: e.dmg, drain: 6, mnCost: 6, desc: `Deals ${e.dmg} dmg & drains 6 Hero Manergy!` };
+    return { type: 'special', name: 'Warden\'s Seal', dmg: e.specDmg, audit: true, desc: `Heavy ${e.specDmg} dmg + MARKED debuff (+2 incoming dmg for 2T).` };
   }
   const isSpec = !dem && e.mn >= 6 && turn % 2 === 0;
   if (dem) return { type: 'atk', name: e.basicMove, dmg: Math.round(e.dmg * 0.65), drain: 0, desc: 'DEMORALIZED: Specials disabled, -35% dmg. Excess MN drain shatters HP!' };
@@ -370,7 +374,7 @@ function drainEnemyMn(e, amt) {
     logC(`${e.name} DEMORALIZED (0 MN)! Excess drain now shatters HP!`, 'gold');
     if (state.hero.equip.ring1 === 'martyr_ring' || state.hero.equip.ring2 === 'martyr_ring') {
       c.ap += 1; drawCards(1);
-      logC('Martyr Ring: +1 AP & Draw 1!', 'gold');
+      logC('Blind Martyr Ring: +1 AP & Draw 1!', 'gold');
     }
   }
   // Manergy Overflow Shatter: excess drain below 0 deals direct HP damage (bypasses Block!)
@@ -381,6 +385,7 @@ function drainEnemyMn(e, amt) {
     queueUnitAnim(e.uid, 'anim-shatter-shake');
     spawnFloat(pos.x, pos.y - 28, `-${overflow} SHATTER!`, '#c084fc');
     logC(`💥 Manergy Overflow! ${e.name} shatters for ${overflow} direct dmg!`, 'gold');
+    if (typeof Reactions !== 'undefined') Reactions.trigger('shatter_kill_first');
   }
   return { drained, overflow };
 }
@@ -705,7 +710,7 @@ function endPlayerTurn() {
           setCombatBanner(`🛡 Blocked ${e.name}'s ${mv.name}!`, 'player');
           logC(`${e.name} — BLOCKED!`, 'player');
         }
-        if (mv.audit) { cur.auditedTurns = 2; logC('You are AUDITED (+2 incoming dmg, 2T)!', 'enemy'); }
+        if (mv.audit) { cur.auditedTurns = 2; logC('You are MARKED by the Warden (+2 incoming dmg, 2T)!', 'enemy'); }
         if (mv.drain > 0) {
           const dr = Math.max(1, mv.drain - Math.floor(getStat('wis')/2));
           state.hero.mn = Math.max(0, state.hero.mn - dr);
@@ -746,13 +751,32 @@ function checkCombatEnd() {
   AudioEngine.startMusic('explore'); AudioEngine.sfx.victory();
   if (state.hallucinate > 0) { state.hallucinate--; if (Math.random()*100 < 35 + getStat('luck')*8) awardNextLead(); }
 
+  if (enc.isTutorial) {
+    state.scraps += enc.scraps;
+    const dropId = (state.hero.classId === 'rogue' || state.hero.classId === 'bard') ? 'squeaky_boots' : 'soup_pot';
+    state.inventory.push(dropId);
+    gainXP(enc.xp);
+    finishOpeningTutorial(dropId);
+    return;
+  }
+
   if (enc.isBoss) {
     unlockAch('ch1_clear'); if (state.difficulty !== 'standard') unlockAch('ironman_clear');
     const q = state.quests.find(x => x.id === 'main'); if (q) q.done = true;
-    setEventUI('Chapter I Cleared: Auditor Liquidated!', 'Victory',
-      `The Drainage Auditor shatters into stamped receipts and brass dust. Beneath the basalt arch, a deeper staircase hums toward Chapter II!`,
-      [{ text: 'Keep Exploring Chapter I', fn: () => presentPathways('The pipes are quieter now.') }, { text: 'Return to Title', fn: () => { saveCampaign(true); switchScreen('title'); } }]);
     gainXP(enc.xp);
+    const showCh1Cleared = (opt) => {
+      setEventUI('Chapter I Cleared: Past the Blind Gate!', 'Victory • Saved',
+        `The Blind Warden collapses into ancient brass dust, unsealing the stone stairs descending into <strong>Chapter II: The Buried Streets</strong>.<br><br><em style="color:var(--moss);">${opt ? opt.summary : ''}</em>`,
+        [
+          { text: 'Keep Exploring The King\'s Pit (Chapter I)', fn: () => presentPathways('The upper Vaults are quieter now, though the stairs below keep humming.') },
+          { text: 'Save & Return to Title', fn: () => { saveCampaign(true); switchScreen('title'); } }
+        ]);
+    };
+    if (typeof Reactions !== 'undefined' && !state.dilemmas?.scent_in_moss) {
+      Reactions.showDilemma1(showCh1Cleared);
+    } else {
+      showCh1Cleared(state.dilemmas?.scent_in_moss);
+    }
     return;
   }
 
@@ -792,7 +816,7 @@ function renderCombatUI() {
   if (c.block > 0) hBuffs.push({ t: `🛡 BLK ${c.block}`, cls: 'good', desc: `Blocks ${c.block} damage.` });
   if (c.tempDodge > 0) hBuffs.push({ t: `💨 +${c.tempDodge}% DDG`, cls: 'moss', desc: `Total Dodge this turn: ${getDodge()}%.` });
   if (c.bonusNextDmg > 0) hBuffs.push({ t: `⚔ +${c.bonusNextDmg} NEXT`, cls: 'gold', desc: `+${c.bonusNextDmg} damage on your next attack.` });
-  if (c.auditedTurns > 0) hBuffs.push({ t: `📋 AUDITED ${c.auditedTurns}T`, cls: 'bad', desc: '+2 incoming damage.' });
+  if (c.auditedTurns > 0) hBuffs.push({ t: `👁 MARKED ${c.auditedTurns}T`, cls: 'bad', desc: '+2 incoming damage.' });
   if (c.orcSurgeTurns > 0) hBuffs.push({ t: `🔥 SURGE ${c.orcSurgeTurns}T`, cls: 'gold', desc: '+30% dmg & healing.' });
 
   document.getElementById('combat-hero-hud').innerHTML = `

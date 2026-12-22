@@ -8,6 +8,13 @@ function awardNextLead() {
   state.leads = Math.min(5, state.discoveredLeads.length);
   AudioEngine.sfx.lead();
   updateHUD();
+  if (typeof Reactions !== 'undefined') {
+    if (state.leads === 2) Reactions.trigger('race_ancient_script');
+    if (state.leads >= 3) {
+      Reactions.trigger('lead_3_heartbeat');
+      Reactions.trigger('race_cosmic');
+    }
+  }
   openModal(`LEAD DISCOVERED (${state.leads}/5)`, [], `
     <div class="lead-card-box">
       <div class="lead-art">${next.svg}</div>
@@ -15,7 +22,7 @@ function awardNextLead() {
         <h3 class="display" style="color:var(--gold); font-size:16px;">${next.title}</h3>
         <p>${next.summary}</p>
         <p style="color:var(--moss); font-style:italic; border-left:2.5px solid var(--moss); padding-left:8px;">"${next.insight}"</p>
-        ${state.leads >= 5 ? `<p style="color:var(--violet); font-weight:700;">★ All 5 Leads found! The Drainage Auditor's chamber is now unlocked!</p>` : ''}
+        ${state.leads >= 5 ? `<p style="color:var(--violet); font-weight:700;">★ All 5 Leads found! The Blind Warden's gate is now unlocked!</p>` : ''}
         <div style="text-align:right; margin-top:4px;"><button class="btn btn-gold" onclick="closeModal()">Log in Journal</button></div>
       </div>
     </div>
@@ -221,19 +228,19 @@ function runTrapHazard(trap, spotted, onCleared) {
 // ==================== CHAPTER I EVENTS (15 EVENTS + INTERACTIVE SCENES) ====================
 const EVENTS = [
   {
-    id: 'sanctuary', secrecy: 2, insightNote: 'Warm campfires, safe resting, and affordable starter gear.', title: 'The Pipe-Hole Settlement', cat: 'safe', cue: 'campfire', weight: 16,
+    id: 'sanctuary', secrecy: 2, insightNote: 'Warm campfires, safe resting, and affordable starter gear.', title: 'The Exiles\' Camp', cat: 'safe', cue: 'campfire', weight: 16,
     sensory: 'Warm draft & faint crackling fire.',
-    clue: 'Warm campfire smoke curling from a massive rusted intake pipe, and tired voices.',
+    clue: 'Warm campfire smoke curling from a sheltered stone alcove, and quiet voices.',
     req: () => true,
     run: () => {
       state.inSanctuary = true; state.humanReroll = state.hero.raceId === 'human'; saveCampaign(true);
       const disc = getMerchantDiscount(), mk = state.strikes >= 2 ? 1.25 : 1;
       const p = id => Math.max(4, Math.round(ITEMS[id].price * (1 - disc / 100) * mk));
       const doRest = () => { healHero(8 + Math.floor(getStat('str')/2)*2, 8 + Math.floor(getStat('wis')/2)*2); state.satiety = Math.max(1, state.satiety - 1); saveCampaign(true); resetShopVisit(); SceneEngine.clear(); presentPathways('Rested and ready.'); };
-      const doLeave = () => { state.inSanctuary = false; resetShopVisit(); SceneEngine.clear(); presentPathways('You step back into the damp pipes.'); };
+      const doLeave = () => { state.inSanctuary = false; resetShopVisit(); SceneEngine.clear(); presentPathways('You step back out into the dark halls of the King\'s Pit.'); };
       const refreshSanctuaryScene = () => renderSanctuaryScene(p, doRest, doOpenStash, buyItem, doLeave, renderDockActions);
       const doOpenStash = () => SceneEngine.openStashPanel(renderDockActions, refreshSanctuaryScene);
-      const renderDockActions = () => setEventUI('The Pipe-Hole Settlement', `Sanctuary • CHA Discount ${disc}%`,
+      const renderDockActions = () => setEventUI('The Exiles\' Camp', `Sanctuary • CHA Discount ${disc}%`,
         `Click the <strong>campfire</strong> to Rest, the <strong>stash chest</strong> to deposit/withdraw Scraps, <strong>companions</strong> to talk or advance their story arcs, or <strong>gear on the blanket</strong> to view cards and buy.`,
         [
           { text: `🔥 Rest (+${8 + Math.floor(getStat('str')/2)*2} HP, +${8 + Math.floor(getStat('wis')/2)*2} MN, -1 Satiety)`, fn: doRest },
@@ -246,7 +253,7 @@ const EVENTS = [
     }
   },
   {
-    id: 'meet_ted', secrecy: 3, insightNote: 'Share Blue Moss or charm Ted to unlock the Rodent Black Market & his story arc.', title: 'Rat with a Blunderbuss', cat: 'mystery', cue: 'blunderbuss', weight: 16,
+    id: 'meet_ted', secrecy: 3, insightNote: 'Share Blue Moss or charm Rocco to unlock The Rat Market & his story arc.', title: 'Rocco the Gun-Rat', cat: 'mystery', cue: 'blunderbuss', weight: 16,
     sensory: 'Sharp black-powder smell & quiet muttering.',
     clue: 'Scratching behind a loose grate, black-powder smoke, and muttering about soup.',
     req: () => (state.companions.ted.arcStage || 0) < 3,
@@ -254,22 +261,22 @@ const EVENTS = [
       const t = state.companions.ted;
       const startTedTalk = () => DialogueEngine.start('ted_arc', {
         inCamp: false, speakerX: 600, speakerY: 142,
-        onDone: () => { SceneEngine.clear(); presentPathways('You part ways with Ted for now and head back into the pipes.'); }
+        onDone: () => { SceneEngine.clear(); presentPathways('You part ways with Rocco for now and head back into the halls.'); }
       });
       const tedHotspot = {
-        id: 'npc_ted', x: 600, y: 205, label: '🐀 Talk to Ted', labelX: 600, labelY: 282, color: '#e0a84b',
-        ttTitle: 'Ted the Sewer Rat', ttSub: `Arc ${(t.arcStage||0)+1}/3 • Bond: ${t.bond}/2`,
-        ttBody: 'Click to speak with Ted.',
+        id: 'npc_ted', x: 600, y: 205, label: '🐀 Talk to Rocco', labelX: 600, labelY: 282, color: '#e0a84b',
+        ttTitle: 'Rocco the Vault Rat', ttSub: `Arc ${(t.arcStage||0)+1}/3 • Bond: ${t.bond}/2`,
+        ttBody: 'Click to speak with Rocco.',
         onClick: startTedTalk,
         svg: `<g transform="translate(600, 212) scale(1.45)">${stripSvgWrap(svgCompanion('ted'))}</g>`
       };
-      renderActivityScene('meet_ted', 'Rat with a Blunderbuss', `<rect x="530" y="130" width="140" height="154" rx="4" fill="#090e15" stroke="#33455c" stroke-width="3"/>`, [tedHotspot]);
+      renderActivityScene('meet_ted', 'Rocco the Gun-Rat', `<rect x="530" y="130" width="140" height="154" rx="4" fill="#090e15" stroke="#33455c" stroke-width="3"/>`, [tedHotspot]);
       startTedTalk();
     }
   },
   {
-    id: 'rat_market', secrecy: 4, insightNote: 'Secret syndicate vendor stocking rare gear & the Pipe Heist map.', title: 'The Rodent Black Market', cat: 'safe', cue: 'blackmarket', weight: 22,
-    linkedTo: 'Rat with a Blunderbuss',
+    id: 'rat_market', secrecy: 4, insightNote: 'Secret rat vendor stocking rare gear & the Smugglers\' Heist map.', title: 'The Rat Market', cat: 'safe', cue: 'blackmarket', weight: 22,
+    linkedTo: 'Rocco the Gun-Rat',
     sensory: 'Clinking coins & hushed squeaking.',
     clue: 'Tiny lanterns behind a storm grate and the clink of stolen royal coins.',
     req: () => !!state.flags.spared_gun_rat,
@@ -280,57 +287,58 @@ const EVENTS = [
         onDone: () => EVENTS.find(e => e.id === 'rat_market').run()
       });
       const doLeave = () => { resetShopVisit(); SceneEngine.clear(); presentPathways('The rats extinguish their lanterns.'); };
-      const renderDockActions = () => setEventUI('The Rodent Black Market', `Secret Vendor • Discount ${disc}%`,
+      const renderDockActions = () => setEventUI('The Rat Market', `Secret Vendor • Discount ${disc}%`,
         'Click the <strong>Rat Fence</strong> to haggle or ask about syndicate jobs, or click any <strong>rare item on the crate</strong> to view its full cards and buy.',
         [
-          { text: '🐀 Talk to the Syndicate Rat Fence (Haggle / Jobs / Lore)', fn: doTalkFence },
-          { text: '🚪 Leave Black Market', fn: doLeave }
-        ], 'Rat with a Blunderbuss');
+          { text: '🐀 Talk to the Rat Market Fence (Haggle / Jobs / Lore)', fn: doTalkFence },
+          { text: '🚪 Leave Rat Market', fn: doLeave }
+        ], 'Rocco the Gun-Rat');
 
       renderBlackMarketScene(p, doTalkFence, buyItem, doLeave, renderDockActions);
       renderDockActions();
+      if (typeof Reactions !== 'undefined') Reactions.trigger('rat_market_first');
     }
   },
   {
-    id: 'pipe_heist', secrecy: 4, insightNote: 'Heavily guarded cache holding Ted\'s Sawed-Off Brass Barrel.', title: 'Contraband Pipe Heist', cat: 'combat', cue: 'heist', weight: 24,
-    linkedTo: 'The Rodent Black Market',
+    id: 'pipe_heist', secrecy: 4, insightNote: 'Guarded contraband cache holding Rocco\'s Sawed-Off Brass Barrel.', title: 'The Smugglers\' Heist', cat: 'combat', cue: 'heist', weight: 24,
+    linkedTo: 'The Rat Market',
     sensory: 'Gunpowder smell & rattling guard spears.',
     clue: 'A guarded brass supply grate smelling of gunpowder and fresh pastries.',
     req: () => !!state.flags.heist_unlocked && !state.flags.heist_done,
     run: () => {
       const raidFn = () => { state.flags.heist_done = true; SceneEngine.clear(); startCombat('heist_guards'); };
-      renderActivityScene('pipe_heist', 'Contraband Pipe Heist',
+      renderActivityScene('pipe_heist', 'The Smugglers\' Heist',
         `<rect x="520" y="190" width="130" height="94" rx="4" fill="#4f3520" stroke="#e0a84b" stroke-width="3"/>
          <g transform="translate(465, 224) scale(1.1)">${stripSvgWrap(svgEnemy('brute'))}</g>
          <g transform="translate(715, 228) scale(1.0)">${stripSvgWrap(svgEnemy('sniper'))}</g>`,
-        [{ id: 'raid_crate', x: 585, y: 225, label: '⚔ Raid Contraband Cache', labelX: 585, labelY: 304, color: '#dc4c4c', ttTitle: 'Seized Syndicate Cache', ttBody: 'Defeat the guards to claim Ted\'s Sawed-Off Brass Barrel!', onClick: raidFn, svg: `<circle cx="585" cy="236" r="24" fill="rgba(224,168,75,0.22)" stroke="#e0a84b" stroke-width="2"/>` }]);
-      setEventUI('Contraband Pipe Heist', 'Chain 1 Finale', 'Two guards protect a seized rat-syndicate cache containing Ted\'s Sawed-Off Brass Barrel!',
+        [{ id: 'raid_crate', x: 585, y: 225, label: '⚔ Raid Contraband Cache', labelX: 585, labelY: 304, color: '#dc4c4c', ttTitle: 'Seized Syndicate Cache', ttBody: 'Defeat the guards to claim Rocco\'s Sawed-Off Brass Barrel!', onClick: raidFn, svg: `<circle cx="585" cy="236" r="24" fill="rgba(224,168,75,0.22)" stroke="#e0a84b" stroke-width="2"/>` }]);
+      setEventUI('The Smugglers\' Heist', 'Chain 1 Finale', 'Two guards protect a seized contraband cache containing Rocco\'s Sawed-Off Brass Barrel!',
         [
-          { text: '⚔ Raid the cache! (Guaranteed Ted\'s Brass Barrel)', fn: raidFn },
+          { text: '⚔ Raid the cache! (Guaranteed Rocco\'s Brass Barrel)', fn: raidFn },
           { text: 'Retreat for now', fn: () => { SceneEngine.clear(); presentPathways('You slip back before the guards notice.'); } }
-        ], 'The Rodent Black Market');
+        ], 'The Rat Market');
     }
   },
   {
-    id: 'paperwork', secrecy: 4, insightNote: 'Passing WIS/CHA dialogue branches unlocks the Forgotten Filing Sluice without a fight.', title: 'The Paperwork Blockade', cat: 'mystery', cue: 'seals', weight: 16,
-    sensory: 'Furious quill scratching & heavy boots.',
-    clue: 'Furious quill scratching, red wax seals, and heavy armored footsteps.',
+    id: 'paperwork', secrecy: 4, insightNote: 'Passing WIS/CHA dialogue branches unlocks The Sealed Vault without a fight.', title: 'The Gatekeeper\'s Toll', cat: 'mystery', cue: 'seals', weight: 16,
+    sensory: 'Rattling iron keys & heavy boots.',
+    clue: 'Rattling iron keys, red wax seals, and armored footsteps behind a heavy gate.',
     req: () => true,
     run: () => {
       const flipDesk = () => { state.flags.filed_42b = true; DialogueEngine.clear(); SceneEngine.clear(); startCombat('clerk_blockade'); };
       const talkScribe = () => DialogueEngine.start('paperwork_scribe', { speakerX: 585, speakerY: 132 });
-      renderActivityScene('paperwork', 'The Paperwork Blockade',
+      renderActivityScene('paperwork', 'The Gatekeeper\'s Toll',
         `<g transform="translate(730, 224) scale(1.1)">${stripSvgWrap(svgEnemy('brute'))}</g>`,
         [
           {
-            id: 'pw_scribe', x: 585, y: 185, label: '📜 Speak to Scribe', labelX: 585, labelY: 118, color: '#38bdf8',
-            ttTitle: 'Bureaucratic Scribe', ttBody: 'Argue Form 42-B clauses or bluff your way past.',
+            id: 'pw_scribe', x: 585, y: 185, label: '🔑 Speak to Jailer', labelX: 585, labelY: 118, color: '#38bdf8',
+            ttTitle: 'Royal Jailer', ttBody: 'Challenge the old charter or bluff your way past.',
             onClick: talkScribe,
             svg: `<g transform="translate(585, 198) scale(1.15)">${stripSvgWrap(svgEnemy('clerk'))}</g>`
           },
           {
             id: 'pw_desk', x: 560, y: 262, label: '⚔ Flip Desk & Fight!', labelX: 560, labelY: 298, color: '#dc4c4c',
-            ttTitle: 'Stacked Form 42-B Desk', ttBody: 'Flip the table and launch straight into combat!',
+            ttTitle: 'Jailer\'s Desk', ttBody: 'Flip the table and launch straight into combat!',
             onClick: flipDesk,
             svg: `<rect x="495" y="242" width="130" height="44" rx="3" fill="#4f3520" stroke="#0b1017" stroke-width="2.5"/><rect x="512" y="220" width="32" height="22" fill="#e8dcc4" stroke="#0b1017" stroke-width="1.8"/><rect x="562" y="224" width="38" height="18" fill="#f5ebd6" stroke="#dc4c4c" stroke-width="1.8"/>`
           }
@@ -339,23 +347,24 @@ const EVENTS = [
     }
   },
   {
-    id: 'filing_sluice', secrecy: 5, insightNote: 'Ancient vault archive holding a Lead and the Ring of the Bureaucratic Martyr.', title: 'The Forgotten Filing Sluice', cat: 'salvage', cue: 'seals', weight: 24,
-    linkedTo: 'The Paperwork Blockade',
+    id: 'filing_sluice', secrecy: 5, insightNote: 'Ancient sealed vault holding a Lead and the Ring of the Blind Martyr.', title: 'The Sealed Vault', cat: 'salvage', cue: 'seals', weight: 24,
+    linkedTo: 'The Gatekeeper\'s Toll',
     sensory: 'Dripping blue water & wax-sealed iron drawers.',
-    clue: 'A vaulted iron cabinet half-submerged in glowing blue runoff, sealed with wax.',
+    clue: 'An ancient iron-bound chest half-submerged in glowing blue runoff, sealed with wax.',
     req: () => !!state.flags.filed_42b && !state.flags.sluice_done,
     run: () => {
-      const searchFn = () => { state.flags.sluice_done = true; state.inventory.push('martyr_ring'); gainXP(40); SceneEngine.clear(); awardNextLead(); presentPathways('Recovered a Lead & Ring of the Bureaucratic Martyr!'); };
-      renderActivityScene('filing_sluice', 'The Forgotten Filing Sluice',
+      const searchFn = () => { state.flags.sluice_done = true; state.inventory.push('martyr_ring'); gainXP(40); SceneEngine.clear(); awardNextLead(); presentPathways('Recovered a Lead & Ring of the Blind Martyr!'); };
+      if (typeof Reactions !== 'undefined') Reactions.trigger('race_stonework');
+      renderActivityScene('filing_sluice', 'The Sealed Vault',
         `<ellipse cx="560" cy="296" rx="180" ry="18" fill="#38bdf8" opacity="0.16"/>`,
         [{
           id: 'sluice_cab', x: 560, y: 200, label: '🔍 Open Archive Cabinet', labelX: 560, labelY: 298, color: '#e0a84b',
-          ttTitle: 'Vaulted Archive Cabinet', ttBody: 'Guaranteed Lead + Ring of the Bureaucratic Martyr!',
+          ttTitle: 'Sealed Vault Chest', ttBody: 'Guaranteed Lead + Ring of the Blind Martyr!',
           onClick: searchFn,
           svg: `<rect x="495" y="128" width="130" height="156" rx="5" fill="#283546" stroke="#e0a84b" stroke-width="3"/><line x1="495" y1="180" x2="625" y2="180" stroke="#0b1017" stroke-width="3"/><line x1="495" y1="232" x2="625" y2="232" stroke="#0b1017" stroke-width="3"/><circle cx="560" cy="154" r="8" fill="#dc4c4c"/><circle cx="560" cy="206" r="8" fill="#e0a84b"/>`
         }]);
-      setEventUI('The Forgotten Filing Sluice', 'Chain 2 Finale', 'Your stamped Form 42-B unlocks a centuries-old municipal archive sluice. Click the iron cabinet to search it.',
-        [{ text: '🔍 Search the archive (Lead + Ring of Bureaucratic Martyr!)', fn: searchFn }], 'The Paperwork Blockade');
+      setEventUI('The Sealed Vault', 'Chain 2 Finale', 'The Jailer's key unlocks a centuries-old vault predating the palace. Click the chest to search it.',
+        [{ text: '🔍 Search the sealed vault (Lead + Ring of the Blind Martyr!)', fn: searchFn }], 'The Gatekeeper\'s Toll');
     }
   },
   {
@@ -381,7 +390,7 @@ const EVENTS = [
     }
   },
   {
-    id: 'shrine', secrecy: 3, insightNote: 'Recharges Refillable Vials automatically; meditating reveals the Reliquary.', title: 'Shrine of Saint Soggy', cat: 'safe', cue: 'shrine', weight: 15,
+    id: 'shrine', secrecy: 3, insightNote: 'Recharges Refillable Vials automatically; meditating reveals the Reliquary.', title: 'The Weeping Shrine', cat: 'safe', cue: 'shrine', weight: 15,
     linkedTo: 'The Confused Confessional',
     sensory: 'Soft brass bell chimes & damp candle smoke.',
     clue: 'A faint chime of damp brass bells and the smell of wet candle wax.',
@@ -392,12 +401,12 @@ const EVENTS = [
       const linked = state.flags.met_gregory ? 'The Confused Confessional' : null;
       const medFn = () => statCheck('wis', 3, () => { state.flags.reliquary_unlocked = true; healHero(0, 6); gainXP(25); SceneEngine.clear(); presentPathways('A hidden chant points to the Soot-Stained Reliquary!'); }, () => { SceneEngine.clear(); presentPathways('A cold drop lands in your ear.'); });
       const tossFn = () => statCheck('luck', 3, () => { healHero(10, 10); gainXP(30); SceneEngine.clear(); presentPathways('The statue winks! (+10 HP/MN)'); }, () => { state.hero.mn = Math.max(0, state.hero.mn - 4); SceneEngine.clear(); presentPathways('Foul air (-4 MN).'); });
-      const leaveFn = () => { SceneEngine.clear(); presentPathways('You leave Saint Soggy behind.'); };
+      const leaveFn = () => { SceneEngine.clear(); presentPathways('You leave The Weeping Shrine behind.'); };
 
-      renderActivityScene('shrine', 'Shrine of Saint Soggy', '', [
+      renderActivityScene('shrine', 'The Weeping Shrine', '', [
         {
           id: 'shrine_statue', x: 480, y: 165, label: '👁 Meditate (WIS 3+)', labelX: 480, labelY: 256, color: '#38bdf8',
-          ttTitle: 'Statue of Saint Soggy', ttSub: 'WIS 3+ • Vials Recharged!', ttBody: 'Meditate for +6 MN, +25 XP & unlock the Soot-Stained Reliquary.',
+          ttTitle: 'Weeping Stone Statue', ttSub: 'WIS 3+ • Vials Recharged!', ttBody: 'Meditate for +6 MN, +25 XP & unlock the Soot-Stained Reliquary.',
           onClick: medFn,
           svg: `<path d="M446 244 L454 146 Q480 116 506 146 L514 244 Z" fill="#64748b" stroke="#0b1017" stroke-width="3"/><circle cx="480" cy="122" r="20" fill="#7c8ea3" stroke="#0b1017" stroke-width="2.5"/><circle cx="480" cy="122" r="30" fill="none" stroke="#e0a84b" stroke-width="2" stroke-dasharray="4 3"/>`
         },
@@ -415,7 +424,7 @@ const EVENTS = [
         }
       ]);
 
-      setEventUI('Shrine of Saint Soggy', 'Landmark Shrine • Vials Recharged', 'A mossy statue of a weeping medieval plumber. Click the <strong>Statue</strong> to meditate or the <strong>Basin</strong> to toss a coin!',
+      setEventUI('The Weeping Shrine', 'Landmark Shrine • Vials Recharged', 'An ancient mossy statue weeping clear blue water into a basin. Click the <strong>Statue</strong> to meditate or the <strong>Basin</strong> to toss a coin!',
         [
           { text: '👁 [WIS 3+] Meditate (+6 MN, +25 XP, Unlocks Reliquary)', fn: medFn },
           { text: '🍀 [LUCK 3+] Toss a Scrap into the Basin', fn: tossFn },
@@ -425,7 +434,7 @@ const EVENTS = [
   },
   {
     id: 'reliquary', secrecy: 5, insightNote: 'Reliquary Zealot guarding the rare Soot-Stained Relic Censer.', title: 'The Soot-Stained Reliquary', cat: 'combat', cue: 'reliquary', weight: 24,
-    linkedTo: 'Shrine of Saint Soggy',
+    linkedTo: 'The Weeping Shrine',
     sensory: 'Heavy incense smoke & rhythmic chanting.',
     clue: 'Heavy incense smoke and rhythmic chanting behind a charred iron grille.',
     req: () => !!state.flags.reliquary_unlocked && !state.flags.reliquary_done,
@@ -443,7 +452,7 @@ const EVENTS = [
         [
           { text: '⚔ Challenge the Zealot! (Guaranteed Relic Censer)', fn: fightFn },
           { text: 'Retreat', fn: () => { SceneEngine.clear(); presentPathways('You back away from the incense.'); } }
-        ], 'Shrine of Saint Soggy');
+        ], 'The Weeping Shrine');
     }
   },
   {
@@ -473,7 +482,7 @@ const EVENTS = [
     }
   },
   {
-    id: 'ogre_toll', secrecy: 2, insightNote: 'Frontline Ogre + Backline Sniper Rat; talk, bluff, or gain a WIS combat opener.', title: 'The Soup-Spoon Toll', cat: 'combat', cue: 'ogre', weight: 15,
+    id: 'ogre_toll', secrecy: 2, insightNote: 'Frontline Ogre + Backline Crossbow Rat; talk, bluff, or gain a WIS combat opener.', title: 'The Soup-Spoon Toll', cat: 'combat', cue: 'ogre', weight: 15,
     sensory: 'Heavy metallic clanking & greasy stew smell.',
     clue: 'Heavy metallic clanking, greasy stew smell, and a rat reloading in the shadows.',
     req: () => true,
@@ -557,19 +566,19 @@ const EVENTS = [
     }
   },
   {
-    id: 'auditor_boss', secrecy: 5, insightNote: 'Chapter I Boss (Cunning 6) — WIS/CHA dialogue can weaken his opening turn!', title: 'The Drainage Auditor', cat: 'combat', cue: 'seals', weight: 60,
+    id: 'auditor_boss', secrecy: 5, insightNote: 'Chapter I Boss (Cunning 6) — WIS/CHA dialogue can shake its resolve!', title: 'The Blind Warden', cat: 'combat', cue: 'seals', weight: 60,
     sensory: 'Cosmic ozone stillness & deep hum.',
     clue: 'Ancient geometric basalt arches humming with cosmic stillness and ozone.',
     req: () => state.leads >= 5,
     run: () => {
       const fightFn = () => { DialogueEngine.clear(); SceneEngine.clear(); startCombat('auditor_boss'); };
       const talkBoss = () => DialogueEngine.start('auditor_boss', { speakerX: 645, speakerY: 112 });
-      renderActivityScene('auditor_boss', 'Chamber of The Drainage Auditor',
+      renderActivityScene('auditor_boss', 'Gate of The Blind Warden',
         `<circle cx="620" cy="182" r="110" fill="#a774e8" opacity="0.09"/>
          <g transform="translate(495, 224) scale(1.1)">${stripSvgWrap(svgEnemy('brute'))}</g>`,
         [{
-          id: 'boss_auditor', x: 645, y: 185, label: '⚔ Attack Auditor', labelX: 645, labelY: 294, color: '#dc4c4c',
-          ttTitle: 'The Drainage Auditor (BOSS)', ttSub: 'Cunning 6 • Chapter I Finale',
+          id: 'boss_auditor', x: 645, y: 185, label: '⚔ Attack Warden', labelX: 645, labelY: 294, color: '#dc4c4c',
+          ttTitle: 'The Blind Warden (BOSS)', ttSub: 'Cunning 6 • Chapter I Finale',
           ttBody: 'Click to skip tribunal and fight immediately.',
           onClick: fightFn,
           svg: `<g transform="translate(645, 195) scale(1.65)">${stripSvgWrap(svgEnemy('auditor'))}</g>`
@@ -678,8 +687,8 @@ function presentPathways(intro) {
     if (trapSpotted) hint = `⚠ Spotted ${ev._trap.name} on the corridor floor!`;
     else if (showInsight && ev.insightNote) hint = `★ WIS Insight (+10 XP): ${ev.insightNote}`;
     else if (state.hero.raceId === 'elf' && ev.cat === 'combat') hint = 'Elf Perception: Danger ahead.';
-    else if (state.activeCompanion === 'ted' && ev.cat === 'combat') hint = 'Ted: "Smells like a fight, boss."';
-    else if (state.activeCompanion === 'gregory' && (ev.id === 'shrine' || ev.id === 'paperwork')) hint = 'Gregory: "Sacred or bureaucratic aura."';
+    else if (state.activeCompanion === 'ted' && ev.cat === 'combat') hint = 'Rocco: "Smells like a fight, boss."';
+    else if (state.activeCompanion === 'gregory' && (ev.id === 'shrine' || ev.id === 'paperwork')) hint = 'Gregory: "Sacred or ancient aura."';
     return { text: btnText, badge, hint, fn: () => pickPathway(i) };
   });
   setEventUI('Choose Your Pathway', 'Read the Corridors Above', intro, choices);
@@ -691,6 +700,7 @@ window.pickPathway = (idx) => {
   if (state.slowHunger > 0) state.slowHunger--; else state.satiety = Math.max(0, state.satiety - 1);
   if (state.trueSight > 0) state.trueSight--;
   if (state.satiety <= 0) { triggerStrike('STARVATION! 0 Satiety.'); return; }
+  if (typeof Reactions !== 'undefined') Reactions.checkSatiety(false);
   state.recentEvents.push(ev.id); if (state.recentEvents.length > 3) state.recentEvents.shift();
   state.eventVisits[ev.id] = (state.eventVisits[ev.id] || 0) + 1;
   renderVisualIntersection([]);
@@ -709,3 +719,88 @@ window.pickPathway = (idx) => {
   }
   enterRoom();
 };
+
+/* ============================================================================
+   OPENING SEQUENCE: THE DROP-ZONE, OLD MAGS & WARM-UP SKIRMISH
+   ============================================================================ */
+function showOpeningDropZone() {
+  const cls = CLASSES[state.hero.classId];
+  renderVisualIntersection([]);
+  renderDropZoneScene('wake');
+  setEventUI('The King\'s Pit — Drop-Zone', 'Waking Up',
+    `${cls.monologue}<br><br><em>How do you react to landing in the dark?</em>`,
+    [
+      { text: '👁 Inspect the glowing blue moss beneath you.', fn: () => startMagsGreeting('moss') },
+      { text: '⚔ Test your grip and scan the shadows for guards.', fn: () => startMagsGreeting('weapon') },
+      { text: '💬 Shout "Hello?!" up toward the trapdoor.', fn: () => startMagsGreeting('shout') }
+    ]);
+}
+
+function startMagsGreeting(openingChoice) {
+  if (openingChoice === 'moss') state.understanding = 'The blue moss glows in a slow, steady rhythm—it feels far older than the palace above.';
+  else if (openingChoice === 'weapon') state.understanding = 'The Monarch dropped me in the dark, yet whatever lurks down here isn\'t his palace guard.';
+  else state.understanding = 'Nobody upstairs answered, yet someone down here already knows the sound of the trapdoor.';
+
+  renderDropZoneScene('greet', {
+    onMagsClick: () => DialogueEngine.start('old_mags_intro', { openingChoice, speakerX: 525, speakerY: 162 })
+  });
+  DialogueEngine.start('old_mags_intro', { openingChoice, speakerX: 525, speakerY: 162 });
+}
+
+function startMagsMossStep() {
+  const onPluck = (eatNow) => {
+    AudioEngine.sfx.moss();
+    if (eatNow) {
+      state.mossBag.blue += 1;
+      consumeMoss('blue');
+    } else {
+      state.mossBag.blue += 2;
+      updateHUD();
+    }
+    startMagsWarmupStep(eatNow);
+  };
+  renderDropZoneScene('moss', {
+    onMossClick: () => onPluck(false),
+    onMagsClick: () => SceneEngine.showBubble(525, 162, 'Old Mags', '"Click that glowing blue patch on the stone wall—pocket it or eat it straight off the brick."')
+  });
+  SceneEngine.showBubble(525, 162, 'Old Mags', '"Lesson one: every hall you cross costs 1 Satiety. Click the glowing Blue Wall-Moss on the wall to keep yourself fed and your Manergy charged!"');
+  setEventUI('Old Mags — Lesson 1: Wall-Moss', 'Interactive Opening',
+    'Click the glowing <strong>Blue Wall-Moss</strong> on the right wall (or choose below). High Manergy (≥80%) grants <strong>+1 Bonus AP</strong> in combat!',
+    [
+      { text: '🌿 Pluck Blue Moss into your pouch (+2 Blue Moss)', fn: () => onPluck(false) },
+      { text: '😋 Eat Blue Moss straight off the wall (+2 Satiety, +4 HP, +4 MN)', fn: () => onPluck(true) }
+    ]);
+}
+
+function startMagsWarmupStep(ateNow) {
+  const startFight = () => {
+    SceneEngine.clear();
+    startCombat('tutorial_crawler');
+  };
+  renderDropZoneScene('crawler', {
+    onFightClick: startFight,
+    onMagsClick: () => SceneEngine.showBubble(525, 162, 'Old Mags', '"Just a starving little chute-crawler after fallen royal crumbs. Good warm-up for your cards!"')
+  });
+  SceneEngine.showBubble(525, 162, 'Old Mags', `${ateNow ? '"Good—nothing beats fresh moss. ' : '"Smart—always carry spare moss. '}Uh-oh, speak of dinner: a starving Chute-Crawler smelled your drop! Click it to test your cards!"`);
+  setEventUI('Old Mags — Lesson 2: Warm-Up Skirmish', '1-Enemy Combat Tutorial',
+    'A tiny <strong>Starving Chute-Crawler</strong> (12 HP, 6 MN) lunges out of the shadows! Click or swipe cards up to play them. Draining enemy Manergy below 0 deals direct <strong>Shatter HP damage</strong>!',
+    [
+      { text: '⚔ Fight the Starving Chute-Crawler! (Guaranteed Starter Armor Drop)', fn: startFight },
+      { text: '⏭ Skip Warm-Up & Enter the Vaults', fn: () => { state.tutorialDone = true; SceneEngine.clear(); presentPathways('Old Mags shoos the crawler off with her lantern and points toward the corridors ahead.'); } }
+    ]);
+}
+
+function finishOpeningTutorial(dropId) {
+  state.tutorialDone = true;
+  const it = ITEMS[dropId];
+  renderDropZoneScene('greet', {
+    onMagsClick: () => SceneEngine.showBubble(525, 162, 'Old Mags', '"Open Gear & Party in the top-right to equip that piece—every piece of gear replaces a Bare slot card in your deck!"')
+  });
+  SceneEngine.showBubble(525, 162, 'Old Mags', `"Clean work! You even knocked loose a <strong>${it.name}</strong>. Open <strong>Gear & Party</strong> to equip it—and hang onto any Raw Iron or monster parts you find later for the smith and moss-witch past the Blind Warden's gate!"`);
+  setEventUI('Ready for The King\'s Pit', `Looted: ${it.name}`,
+    `Old Mags raises her lantern toward the shadowed corridors ahead. "Find <strong>The Exiles' Camp</strong> to rest, trade, and bank Scraps. Gather <strong>5 Leads</strong> to reach <strong>The Blind Warden</strong>."`,
+    [
+      { text: `🎒 Open Gear & Party to Equip ${it.name}`, fn: () => openGearDrawer() },
+      { text: '🚪 Step Into The King\'s Pit →', fn: () => { SceneEngine.clear(); presentPathways('You leave the drop-zone behind and peer into the vaulted halls.'); } }
+    ]);
+}

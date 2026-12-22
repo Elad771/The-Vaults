@@ -207,6 +207,26 @@ function svgCompanion(id) {
   return `<svg viewBox="-40 -40 80 85"><g stroke="#0b1017" stroke-width="2"><path d="M-13,4 L13,4 L16,35 L-16,35 Z" fill="#6e5034"/><circle cx="0" cy="-8" r="10" fill="#e0b494"/><rect x="10" y="10" width="10" height="13" rx="2" fill="#e0a84b"/></g></svg>`;
 }
 
+function svgNpc(id) {
+  if (id === 'old_mags') {
+    return `<svg viewBox="-45 -48 90 98"><g stroke="#0b1017" stroke-width="2.2" stroke-linejoin="round">
+      <ellipse cx="0" cy="42" rx="22" ry="5.5" fill="rgba(0,0,0,0.45)" stroke="none"/>
+      <path d="M-19,2 L19,2 L24,38 L-24,38 Z" fill="#3b4958"/>
+      <path d="M-12,6 L12,6 L14,36 L-14,36 Z" fill="#5e4b3c"/>
+      <circle cx="0" cy="-12" r="12" fill="#d9b296"/>
+      <path d="M-14,-14 Q-14,-30 0,-30 Q14,-30 14,-14 L10,-20 Q0,-24 -10,-20 Z" fill="#2c3a47"/>
+      <path d="M-6,-9 L-2,-9 M2,-9 L6,-9" stroke="#1e293b" stroke-width="2" stroke-linecap="round"/>
+      <path d="M-4,-4 Q0,-2 5,-5" fill="none" stroke="#1e293b" stroke-width="1.8" stroke-linecap="round"/>
+      <line x1="18" y1="10" x2="30" y2="6" stroke="#3b4958" stroke-width="5" stroke-linecap="round"/>
+      <line x1="30" y1="6" x2="30" y2="14" stroke="#e0a84b" stroke-width="2"/>
+      <circle cx="30" cy="22" r="13" fill="#fde047" opacity="0.22" stroke="none"/>
+      <rect x="24" y="14" width="12" height="15" rx="2" fill="#e0a84b"/>
+      <rect x="27" y="17" width="6" height="9" rx="1" fill="#fef08a" stroke="none"/>
+    </g></svg>`;
+  }
+  return svgCompanion(id);
+}
+
 function svgEnemy(sprite) {
   const map = {
     ogre: `<svg viewBox="-45 -45 90 90"><g stroke="#0b1017" stroke-width="2.2"><ellipse cx="0" cy="14" rx="26" ry="24" fill="#c48a7b"/><circle cx="0" cy="-18" r="14" fill="#b57a6b"/><line x1="-32" y1="-26" x2="-16" y2="34" stroke="#64748b" stroke-width="5"/><ellipse cx="-34" cy="-28" rx="11" ry="7" fill="#94a3b8"/></g></svg>`,
@@ -268,33 +288,33 @@ function svgIcon(k) {
    ============================================================================ */
 const LEAD_ARTIFACTS = [
   {
-    id: 'lead_form42b', title: 'Stamped Form 42-B',
-    summary: 'A waterlogged parchment predating the Fat Monarch\'s dynasty by 400 years.',
-    insight: 'The Vaults were not built as a dungeon—they were filed as a "Municipal Penance Conduit."',
-    svg: `<svg viewBox="0 0 120 120"><rect x="22" y="14" width="76" height="92" rx="4" fill="#e8dcc4" stroke="#0b1017" stroke-width="3"/><line x1="34" y1="34" x2="86" y2="34" stroke="#526478" stroke-width="3"/><line x1="34" y1="48" x2="78" y2="48" stroke="#526478" stroke-width="3"/><line x1="34" y1="62" x2="82" y2="62" stroke="#526478" stroke-width="3"/><circle cx="74" cy="82" r="16" fill="#dc4c4c" opacity="0.85" stroke="#591c1c" stroke-width="2.5"/><text x="74" y="86" text-anchor="middle" fill="#fff" font-size="9" font-weight="800">42-B</text></svg>`
+    id: 'lead_form42b', title: 'The Four-Hundred-Year Writ',
+    summary: 'A waterlogged stone-stamped charter predating the Fat Monarch\'s dynasty by four centuries.',
+    insight: 'The Vaults were never built as a dungeon—they are the buried upper halls of a much older city.',
+    svg: `<svg viewBox="0 0 120 120"><rect x="22" y="14" width="76" height="92" rx="4" fill="#e8dcc4" stroke="#0b1017" stroke-width="3"/><line x1="34" y1="34" x2="86" y2="34" stroke="#526478" stroke-width="3"/><line x1="34" y1="48" x2="78" y2="48" stroke="#526478" stroke-width="3"/><line x1="34" y1="62" x2="82" y2="62" stroke="#526478" stroke-width="3"/><circle cx="74" cy="82" r="16" fill="#dc4c4c" opacity="0.85" stroke="#591c1c" stroke-width="2.5"/><text x="74" y="86" text-anchor="middle" fill="#fff" font-size="9" font-weight="800">IV</text></svg>`
   },
   {
-    id: 'lead_larder', title: 'Royal Larder Blueprint',
-    summary: 'An ink schematic showing grease chutes draining straight from the palace into the deep.',
-    insight: 'His Roundness\'s kitchens literally feed something vast sleeping beneath the pipes.',
+    id: 'lead_larder', title: 'Old Palace Foundation Map',
+    summary: 'An ink drawing showing the Inner Ring\'s throne room and waste chutes built directly over buried streets.',
+    insight: 'The Fat Monarch treats an ancient offering shaft like his personal garbage chute.',
     svg: `<svg viewBox="0 0 120 120"><rect x="14" y="20" width="92" height="80" rx="4" fill="#15324a" stroke="#38bdf8" stroke-width="2.5"/><path d="M28 36 H92 M28 56 H64 V84 M64 56 H92 V74" stroke="#7cd8fc" stroke-width="3" fill="none"/><circle cx="64" cy="84" r="7" fill="#e0a84b"/></svg>`
   },
   {
-    id: 'lead_root', title: 'Bioluminescent Root Sample',
-    summary: 'Blue moss filaments pulsing in a rhythmic 4-beat cadence like a slow heartbeat.',
-    insight: 'The moss isn\'t plant life—it\'s a nervous system threading through the stone.',
+    id: 'lead_root', title: 'Pulsing Blue Moss',
+    summary: 'Glowing blue filaments beating in a slow, steady 4-beat cadence—smelling faintly of cathedral smoke.',
+    insight: 'The blue moss isn\'t ordinary mold—it breathes, and carries the exact sharp scent of the Church\'s sacred incense.',
     svg: `<svg viewBox="0 0 120 120"><path d="M60 18 C60 44 34 52 28 96 M60 18 C60 46 86 54 92 96 M60 36 V100" stroke="#38bdf8" stroke-width="4.5" stroke-linecap="round" fill="none"/><circle cx="60" cy="24" r="10" fill="#7cd8fc" opacity="0.85"/><circle cx="34" cy="76" r="5" fill="#38bdf8"/><circle cx="86" cy="76" r="5" fill="#38bdf8"/></svg>`
   },
   {
-    id: 'lead_seal', title: 'Cracked Archivist Seal',
-    summary: 'A heavy brass wax-seal bearing blindfolded scales and a tiny engraved soup ladle.',
-    insight: 'An entity called "The Drainage Auditor" collects unpaid spiritual tariffs below Sub-Level 2.',
+    id: 'lead_seal', title: 'The Warden\'s Brass Seal',
+    summary: 'A heavy seal etched with blindfolded scales, older than the Empire itself.',
+    insight: 'A Blind Warden guards the lower gate—not for the Fat Monarch, but to keep the deeper Vaults sealed.',
     svg: `<svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="40" fill="#5e4414" stroke="#e0a84b" stroke-width="4"/><circle cx="60" cy="60" r="28" fill="none" stroke="#e0a84b" stroke-width="2" stroke-dasharray="4 3"/><path d="M40 52 H80 M60 38 V80" stroke="#fde047" stroke-width="3"/><path d="M52 24 L64 62 L76 92" stroke="#0b1017" stroke-width="3" fill="none"/></svg>`
   },
   {
-    id: 'lead_rubbing', title: 'Acoustic Ledger Rubbing',
-    summary: 'Charcoal rubbings of geometric basalt glyphs that hum when held near your ear.',
-    insight: 'The Fat Monarch is just a noisy tenant sitting on top of a cosmic filtration engine.',
+    id: 'lead_rubbing', title: 'The Singing Stone',
+    summary: 'Charcoal rubbings of ancient carvings that hum softly whenever you hold them near your ear.',
+    insight: 'Something vast and dreaming sleeps far beneath the capital, and the glowing moss is its living breath.',
     svg: `<svg viewBox="0 0 120 120"><rect x="20" y="16" width="80" height="88" rx="4" fill="#232c38" stroke="#a774e8" stroke-width="2.5"/><polygon points="60,28 84,60 60,92 36,60" fill="none" stroke="#a774e8" stroke-width="3"/><circle cx="60" cy="60" r="11" fill="#38bdf8" opacity="0.8"/></svg>`
   }
 ];
@@ -566,7 +586,7 @@ function renderVisualIntersection(picked) {
       <circle cx="${cx+22}" cy="${cy+56}" r="4.5" fill="#a774e8" opacity="0.8"/>`;
   };
 
-  let layoutTitle = picked.length === 1 ? 'SINGLE VAULT GATE' : (picked.length === 2 ? 'T-JUNCTION CORRIDOR' : 'X-JUNCTION CROSSROADS');
+  let layoutTitle = picked.length === 1 ? 'SEALED VAULT GATE' : (picked.length === 2 ? 'FORKED STONE HALL' : 'VAULT CROSSROADS');
   const slots = picked.length === 1 ? [{ x: 480, w: 230, arr: '▲' }]
     : (picked.length === 2 ? [{ x: 270, w: 220, arr: '◄' }, { x: 690, w: 220, arr: '►' }]
     : [{ x: 185, w: 200, arr: '◄' }, { x: 480, w: 210, arr: '▲' }, { x: 775, w: 200, arr: '►' }]);

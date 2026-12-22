@@ -113,24 +113,60 @@ function showCreate() {
 }
 window.setDraft = (k, v) => { AudioEngine.sfx.click(); draft[k] = v; showCreate(); };
 window.setDraftStep = (s) => { AudioEngine.sfx.click(); draft.step = s; showCreate(); };
-window.nextCreate = () => { AudioEngine.sfx.click(); if (draft.classId === 'priest') showPriestFork(); else showTrial(draft.classId); };
+window.nextCreate = () => { AudioEngine.sfx.click(); if (draft.classId === 'priest') showPriestFork(); else showPrologue(draft.classId, 0); };
 
 function showPriestFork() {
   document.getElementById('create-content').innerHTML = `
     <h2 class="display" style="color:var(--violet); font-size:17px;">Solitary Confinement: The Confession</h2>
     <p>After the church burned your beloved Angela, you were locked in a pitch-black cell until you confessed. Stepping into daylight, what settles in your heart?</p>
     <div class="opt-grid-2">
-      <div class="opt-card" onclick="showTrial('true_priest')">
+      <div class="opt-card" onclick="showPrologue('true_priest', 0)">
         <h4>"I'm thankful it's all over." (True Priest)</h4>
         <ul class="perk-list">${CLASSES.true_priest.perks.map(p => `<li>• ${p}</li>`).join('')}</ul>
       </div>
-      <div class="opt-card" onclick="showTrial('anti_priest')">
+      <div class="opt-card" onclick="showPrologue('anti_priest', 0)">
         <h4>"I'm thankful God forgave my sins." (Anti-Priest)</h4>
         <ul class="perk-list">${CLASSES.anti_priest.perks.map(p => `<li>• ${p}</li>`).join('')}</ul>
       </div>
     </div>
   `;
 }
+
+
+window.showPrologue = (finalClassId, frameIdx = 0) => {
+  AudioEngine.sfx.click();
+  draft.finalClassId = finalClassId;
+  const frames = (typeof PROLOGUE_FRAMES !== 'undefined' && PROLOGUE_FRAMES[finalClassId]) ? PROLOGUE_FRAMES[finalClassId] : null;
+  if (!frames || frameIdx >= frames.length) { showTrial(finalClassId); return; }
+  const f = frames[frameIdx];
+  const cls = CLASSES[finalClassId];
+  const isLast = frameIdx >= frames.length - 1;
+
+  document.getElementById('create-content').innerHTML = `
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+      <h2 class="display" style="color:var(--gold); font-size:16px;">${cls.name} Backstory — ${f.title}</h2>
+      <button class="btn btn-sm" onclick="showTrial('${finalClassId}')">Skip to Court &raquo;</button>
+    </div>
+    <div class="prologue-card">
+      <div class="prologue-art">
+        ${f.svg}
+        <img class="prologue-png-overlay" src="assets/art/prologue/${finalClassId}_${frameIdx + 1}.png" alt="" onerror="this.remove()">
+      </div>
+      <div class="prologue-caption">${f.caption}</div>
+    </div>
+    <div class="prologue-footer">
+      <div class="prologue-dots">
+        ${frames.map((_, i) => `<button class="p-dot ${i === frameIdx ? 'active' : ''}" onclick="showPrologue('${finalClassId}', ${i})" title="Frame ${i + 1}"></button>`).join('')}
+      </div>
+      <div style="display:flex; gap:8px;">
+        ${frameIdx > 0 ? `<button class="btn btn-sm" onclick="showPrologue('${finalClassId}', ${frameIdx - 1})">&larr; Back</button>` : ''}
+        <button class="btn btn-gold" onclick="${isLast ? `showTrial('${finalClassId}')` : `showPrologue('${finalClassId}', ${frameIdx + 1})`}">
+          ${isLast ? 'Enter the Royal Court &rarr;' : 'Next &rarr;'}
+        </button>
+      </div>
+    </div>
+  `;
+};
 
 window.showTrial = (finalClassId) => {
   AudioEngine.sfx.click(); AudioEngine.startMusic('court');
@@ -210,8 +246,16 @@ function startNewRun() {
     },
     activeCompanion: null, flags: {},
     recentEvents: [], eventVisits: {}, enemyEncounters: {},
-    quests: [{ id: 'main', title: 'The Unfathomable Truth', desc: 'Gather 5 Leads in Chapter I to unlock The Drainage Auditor.', done: false }],
-    understanding: 'I was dropped down a royal garbage chute into a damp, glowing sewer. I have no idea how deep this goes.',
+    chapter: 1,
+    materials: { raw_iron: 0, sun_brass: 0, singing_stone: 0, crawler_chitin: 0, spitter_bile: 0, ogre_tallow: 0 },
+    dilemmas: {},
+    seenReactions: [],
+    reflections: [],
+    classTier: 1,
+    advancedClass: null,
+    tutorialDone: false,
+    quests: [{ id: 'main', title: 'The Unfathomable Truth', desc: 'Gather 5 Leads in Chapter I to unlock The Blind Warden\'s gate.', done: false }],
+    understanding: 'I was dropped down the Fat Monarch\'s chute into a damp, glowing pit. I have no idea how deep this goes.',
     inSanctuary: false, currentPathways: [], combat: null
   };
   saveCampaign(true);
@@ -220,7 +264,7 @@ function startNewRun() {
   AudioEngine.sfx.moss();
   AudioEngine.startMusic('explore');
   updateHUD();
-  showOpeningMonologue();
+  showOpeningDropZone();
 }
 
 function showOpeningMonologue() {
@@ -617,7 +661,7 @@ function openGearDrawer() {
                 const cs = state.companions[cd.id];
                 if (!cs.bonded) return `<span class="pill">${cd.name} (${cs.bond}/2)</span>`;
                 if (state.activeCompanion === cd.id) return `<span class="pill" style="border-color:var(--gold); color:var(--gold);">${cd.name} (Active)</span>`;
-                return state.inSanctuary ? `<button class="btn btn-sm btn-gold" onclick="swapComp('${cd.id}')">Swap ${cd.name}</button>` : `<span class="pill">${cd.name} (Sanctuary Only)</span>`;
+                return state.inSanctuary ? `<button class="btn btn-sm btn-gold" onclick="swapComp('${cd.id}')">Swap ${cd.name}</button>` : `<span class="pill">${cd.name} (Exiles' Camp Only)</span>`;
               }).join('')}
             </div>
           </div>
@@ -798,18 +842,26 @@ function openJournal(tab = 'story') {
   let html = '';
   if (tab === 'story') {
     const bondedCount = Object.values(state.companions).filter(c => c.bonded).length;
-    const evolved = state.leads >= 4 ? 'The Vaults are an ancient cosmic filtration engine, and the Fat Monarch is merely a noisy tenant sitting on top.'
-      : (state.leads >= 2 ? 'Paperwork, blue moss, and old blueprints all point to something older and far stranger than a royal dungeon.' : state.understanding);
+    const evolved = state.leads >= 4 ? 'The capital was built atop an ancient sunken world where something vast sleeps—and the glowing moss is its living breath.'
+      : (state.leads >= 2 ? 'Old charters, humming stone, and glowing blue moss all point to a buried world far older than the Fat Monarch\'s palace.' : state.understanding);
+    const reflHtml = (state.reflections?.length)
+      ? `<h4 class="display" style="color:var(--moss); margin:10px 0 6px;">Personal Reflections (${state.reflections.length})</h4>` +
+        state.reflections.slice(-5).reverse().map(r => `<div class="panel-2" style="padding:6px 9px; margin-bottom:5px; font-size:12px;"><strong style="color:var(--gold);">💭 ${r.label}:</strong> <em>${r.text}</em></div>`).join('')
+      : '';
+    const dilHtml = state.dilemmas?.scent_in_moss
+      ? `<div class="panel-2" style="padding:7px 10px; margin-bottom:8px; border-color:var(--violet);"><strong style="color:var(--violet);">★ Dilemma I (${state.dilemmas.scent_in_moss.choice.toUpperCase()}):</strong> <span style="font-size:12px;">${state.dilemmas.scent_in_moss.summary}</span></div>`
+      : '';
     html = `<div class="panel-2" style="padding:9px 11px; margin-bottom:10px; border-color:var(--moss);">
         <div class="display" style="font-size:11.5px; color:var(--moss); margin-bottom:3px;">VAULT UNDERSTANDING (Leads: ${state.leads}/5 • Allies: ${bondedCount}/2)</div>
         <p style="font-style:italic;">"${evolved}"</p>
       </div>
+      ${dilHtml}
       <h4 class="display" style="color:var(--gold); margin-bottom:6px;">Quests</h4>` +
       state.quests.map(q => `<div class="panel-2" style="padding:7px 9px; margin-bottom:6px;"><strong>${q.done?'✅ ':'📜 '}${q.title}</strong><div style="font-size:12px; color:var(--muted);">${q.desc}</div></div>`).join('') +
       `<h4 class="display" style="color:var(--violet); margin:10px 0 6px;">Discovered Lead Artifacts (${state.discoveredLeads.length}/5)</h4>` +
       (state.discoveredLeads.length ? `<div style="display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:8px;">
         ${state.discoveredLeads.map(id => { const a = LEAD_ARTIFACTS.find(x => x.id === id); return `<div class="panel-2" style="padding:8px; display:flex; gap:8px; align-items:center;"><div style="width:48px; height:48px; flex-shrink:0;">${a.svg}</div><div><strong style="color:var(--gold); font-size:12px;">${a.title}</strong><div style="font-size:11px; color:var(--muted);">${a.insight}</div></div></div>`; }).join('')}
-      </div>` : '<p style="color:var(--muted);">No Lead artifacts discovered yet.</p>');
+      </div>` : '<p style="color:var(--muted);">No Lead artifacts discovered yet.</p>') + reflHtml;
   } else if (tab === 'moss') {
     html = Object.values(MOSSES).map(m => `<div class="panel-2" style="padding:7px 9px; margin-bottom:6px;"><strong style="color:${m.color};">${m.name}</strong>: ${state.knownMosses.includes(m.id)?m.known:'???'}</div>`).join('');
   } else if (tab === 'deck') {

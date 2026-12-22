@@ -2,7 +2,7 @@
    15. BRANCHING DIALOGUE ENGINE (PLAYER-PACED, RELATIVE CHA/WIS & COMPANION ARCS)
    ============================================================================ */
 const DialogueEngine = (() => {
-  let active = null; // { treeId, ctx, nodeId }
+  let active = null;
 
   function clear() {
     active = null;
@@ -42,13 +42,11 @@ const DialogueEngine = (() => {
     const tag = node.tag || tree.tag || 'Conversation';
     const text = node.text || '';
 
-    // Persistent speech bubble on stage (stays visible until player clicks a choice!)
     if (typeof SceneEngine !== 'undefined' && ctx.speakerX && ctx.speakerY) {
       const bubbleLine = node.bubble || text.replace(/<[^>]+>/g, '');
       SceneEngine.showBubble(ctx.speakerX, ctx.speakerY, speaker, bubbleLine);
     }
 
-    // Build player choices (evaluating relative WIS/CHA/Class visibility & gates)
     const rawChoices = typeof node.choices === 'function' ? node.choices(ctx) : (node.choices || []);
     const dockChoices = [];
 
@@ -116,39 +114,115 @@ const DialogueEngine = (() => {
 })();
 
 /* ============================================================================
-   DIALOGUE TREES:
-   - NON-COMPANIONS (2–3 Turn Comedic Exchanges w/ Relative CHA & WIS Scaling)
-   - COMPANIONS (Full 3-Stage Multi-Visit Story Arcs + Campfire Hub)
+   DIALOGUE TREES (PLAIN-LANGUAGE STORY CANON + DRY COMEDY + COSMIC FORESHADOWING)
    ============================================================================ */
 const DIALOGUE_TREES = {
-  // 1. SYNDICATE RAT FENCE (Black Market — 3-Turn Comedic Haggling & Lore)
+  // 0A. OLD MAGS — POST-FALL CHUTE-WATCHER GUIDE & INTERACTIVE TUTORIAL
+  old_mags_intro: (ctx) => {
+    const clsId = state.hero.classId;
+    const choiceKey = ctx.openingChoice || 'moss';
+    const openers = {
+      moss: `"Smart. First rule of the King's Pit: don't step on dinner. That blue moss cushioned your spine, and it's the only thing keeping exiles alive down here."`,
+      weapon: `"Whoa, easy with the steel! Royal guards never climb down this chute, and nobody else down here is worth stabbing on an empty stomach."`,
+      shout: `"Keep it down! You want every starving crawler in the upper vaults thinking His Chubbiness just dropped a fresh roast?"`
+    };
+    const classQuips = {
+      knight: `"Hold on—that's Lady Margaret's Guard crest on your blade. Rough two weeks, eh? Keep your chin up; down here, nobody bows."`,
+      rogue: `"Nice pastry knife. Let me guess—made it all the way into the Monarch's kitchens before the guards caught up?"`,
+      true_priest: `"Smell like church smoke and wet fields. If you came to preach charity to the fat bastard upstairs, welcome to the club."`,
+      anti_priest: `"Whew—strong incense. Look, whatever G-O-D told you upstairs, down here the dark doesn't care who's devout."`,
+      bard: `"A cracked lute and a brass kazoo? Please tell me you didn't try playing during His Roundness's dinner."`
+    };
+
+    return {
+      speaker: 'Old Mags',
+      tag: 'Chute-Watcher • The King\'s Pit',
+      start: 'greet',
+      nodes: {
+        greet: {
+          text: `${openers[choiceKey]} ${classQuips[clsId] || ''}<br><br>"Name's <strong>Old Mags</strong>. I watch the drop-zone when the trapdoor slams. Want the quick survival tour before you wander off?"`,
+          choices: [
+            {
+              arcTag: 'GUIDE',
+              text: '🌿 "Show me how things work down here." (Interactive Moss & Combat Warm-Up)',
+              exitAction: () => startMagsMossStep()
+            },
+            {
+              text: '⏭ "I\'ll figure it out myself." (Skip Tutorial & Explore Immediately)',
+              exitAction: () => {
+                state.tutorialDone = true;
+                SceneEngine.clear();
+                presentPathways('Old Mags shrugs and points down the corridor. "Don\'t say I didn\'t warn you about the Blind Warden."');
+              }
+            }
+          ]
+        }
+      }
+    };
+  },
+
+  // 0B. OLD MAGS AT THE EXILES' CAMP (Persistent Camp Anchor + Chapter 2 Foreshadowing)
+  old_mags_camp: () => ({
+    speaker: 'Old Mags',
+    tag: 'Keeper of The Exiles\' Camp',
+    start: 'hub',
+    nodes: {
+      hub: {
+        text: `"Still breathing—already beats half the newcomers His Chubbiness drops down the chute. Need advice, or just warming your boots?"`,
+        choices: [
+          { text: '🔍 "How do we get deeper into the Vaults?"', next: 'warden_tip' },
+          { text: '⚒ "What\'s past the Blind Warden\'s gate?"', next: 'ch2_hook' },
+          {
+            showIf: () => state.leads >= 2,
+            text: '👁 "These carvings are centuries older than the palace. What IS this place?"',
+            next: 'old_city_hint'
+          },
+          { text: '🚪 "Just checking in, Mags."', next: 'END' }
+        ]
+      },
+      warden_tip: {
+        text: `"Gather <strong>5 Leads</strong> from the upper halls to map the lower gate. Behind it waits <strong>The Blind Warden</strong>. Bank your Scraps in the Stash Chest before picking a fight—you'll thank me."`,
+        choices: [{ text: '← Back', next: 'hub' }]
+      },
+      ch2_hook: {
+        text: `"Buried streets older than the Empire. Word is a stubborn blacksmith named <strong>Gort</strong> set up a forge down there, and a strange <strong>Moss-Witch</strong> brews tonics from monster parts. Hang onto any <strong>Raw Iron</strong> or creature parts you spot later."`,
+        choices: [{ text: '← Back', next: 'hub' }]
+      },
+      old_city_hint: {
+        text: `"Quiet now... Most exiles think this is just a cellar. Truth is, the Inner Ring was built right on top of something nobody talks about. Keep digging, and watch what the glowing moss does to your head."`,
+        choices: [{ text: '← Back', next: 'hub' }]
+      }
+    }
+  }),
+
+  // 1. RAT MARKET FENCE (3-Turn Comedic Haggling & Lore)
   rat_fence: () => ({
-    speaker: 'Syndicate Rat Fence',
-    tag: 'Rodent Black Market',
-    linkedTo: 'Rat with a Blunderbuss',
+    speaker: 'Rat Market Fence',
+    tag: 'The Rat Market',
+    linkedTo: 'Rocco the Gun-Rat',
     start: 'greet',
     nodes: {
       greet: {
-        text: `"Keep your boots off the velvet, surface-dweller. Ted vouched for you, which means I only charge <em>moderate</em> extortion. What's your business?"`,
+        text: `"Keep your boots off the velvet, surface-dweller. Rocco vouched for you, which means I only charge <em>moderate</em> extortion. What's your business?"`,
         choices: [
           {
             showIf: () => !state.flags.heist_unlocked,
-            arcTag: 'SYNDICATE JOB',
-            text: '🗺 "Ted mentioned the guards seized a syndicate stash nearby."',
+            arcTag: 'SMUGGLER JOB',
+            text: '🗺 "Rocco mentioned the Pit Guards seized a contraband stash nearby."',
             next: 'heist_pitch'
           },
           {
             showIf: () => !state.flags.fence_haggled,
             statGate: { stat: 'cha', rating: 4, label: 'haggle' },
             text: '💬 "For a rat sitting on stolen royal silverware, your prices are awfully bold."',
-            onSuccess: () => { state.flags.fence_haggled = true; AudioEngine.sfx.coin(); gainXP(20); showToast('★ Permanent +8% Black Market Discount!'); },
+            onSuccess: () => { state.flags.fence_haggled = true; AudioEngine.sfx.coin(); gainXP(20); showToast('★ Permanent +8% Rat Market Discount!'); },
             nextSuccess: 'haggle_win',
             nextFail: 'haggle_fail'
           },
           {
             showIf: () => !state.flags.fence_lore,
             statGate: { stat: 'wis', rating: 4, label: 'spot provenance' },
-            text: '👁 "Wait—that crate has Palace Larder wax seals on it. How are you getting fresh palace gear down here?"',
+            text: '👁 "Wait—half this crate has Inner Ring wax seals. How are you getting fresh palace gear down here?"',
             onSuccess: () => { state.flags.fence_lore = true; gainXP(25); },
             nextSuccess: 'lore_reveal',
             nextFail: 'lore_brushoff'
@@ -157,115 +231,115 @@ const DIALOGUE_TREES = {
         ]
       },
       heist_pitch: {
-        text: `"Oh, you've got nerve. Two Pipe-Sentries impounded Ted's custom <strong>Sawed-Off Brass Barrel</strong> behind a locked supply grate. Take the grease-stained map—if you pry it back, it's yours."`,
+        text: `"Oh, you've got nerve. Two Pit Guards impounded Rocco's custom <strong>Sawed-Off Brass Barrel</strong> behind a locked iron grate. Take this grease-stained map—pry it back and it's yours."`,
         choices: [
           {
-            text: '🗺 Take the Heist Map (+20 XP • Unlocks Contraband Pipe Heist)',
-            effect: () => { state.flags.heist_unlocked = true; gainXP(20); showToast('Unlocked: Contraband Pipe Heist!'); },
+            text: '🗺 Take the Heist Map (+20 XP • Unlocks The Smugglers\' Heist)',
+            effect: () => { state.flags.heist_unlocked = true; gainXP(20); showToast('Unlocked: The Smugglers\' Heist!'); },
             next: 'heist_done'
           },
-          { text: '🤔 "What does the Fat Monarch even want with rat gunpowder?"', next: 'heist_joke' }
+          { text: '🤔 "Why did the Pit Guards even care about a rat\'s blunderbuss?"', next: 'heist_joke' }
         ]
       },
       heist_joke: {
-        text: `"Nothing! His clerks just stamped 'CONFISCATED' on it because Ted forgot to pay the <em>Sub-Sewer Blunderbuss Tax</em>. Bureaucracy down here is worse than the crocodiles."`,
+        text: `"Because Rocco fired it in the pantry stairwell and ruined a perfectly good tray of royal duck tarts! Nobody down here gets forgiven for ruining the Monarch's dessert."`,
         choices: [
           {
             text: '🗺 "Fair enough—hand over the map." (+20 XP)',
-            effect: () => { state.flags.heist_unlocked = true; gainXP(20); showToast('Unlocked: Contraband Pipe Heist!'); },
+            effect: () => { state.flags.heist_unlocked = true; gainXP(20); showToast('Unlocked: The Smugglers\' Heist!'); },
             next: 'END'
           }
         ]
       },
       heist_done: {
-        text: `"Good hunting. Look for a guarded brass crate smelling of gunpowder and fresh strudel."`,
+        text: `"Good hunting. Look for a guarded brass crate smelling of black powder and warm crust."`,
         choices: [{ text: '🛒 Back to the crate', next: 'END' }]
       },
       haggle_win: {
-        text: `"Hah! Sharp tongue—I respect a hustler. Fine: permanent <strong>8% Syndicate Discount</strong> on this crate, and don't tell Ted I went soft."`,
+        text: `"Hah! Sharp tongue—I respect a hustler. Fine: permanent <strong>8% Rat Market Discount</strong> on this crate, and don't tell Rocco I went soft."`,
         choices: [{ text: '🛒 Browse with new discount', next: 'END' }]
       },
       haggle_fail: {
-        text: `"Bold? Try hauling a halberd down three flights of slick turnip-sludge! Prices stay firm, pal."`,
+        text: `"Bold? Try hauling a halberd down three flights of wet dungeon stone! Prices stay firm, pal."`,
         choices: [{ text: '🛒 Back to the crate', next: 'END' }]
       },
       lore_reveal: {
-        text: `"Lower your voice! The Monarch's kitchen chutes don't just dump leftovers—something <em>ancient</em> below Sub-Level 2 pulls heavy brass and magic downward like a drain. We just skim the top before the Auditor collects it."`,
+        text: `"Lower your voice! Stuff falls down the palace chutes every night—leftovers, forgotten prisoners, even bags of church incense. Stranger still: heavy brass and glowing moss keep drifting <em>downward</em> past the Blind Warden's gate, like something below is pulling them in."`,
         choices: [
           {
             text: '📖 "Noted. Thanks for the tip." (+25 XP)',
-            effect: () => { state.understanding = 'Even the Rat Syndicate knows the Vaults pull magic and metal downward toward something older than the palace.'; },
+            effect: () => { state.understanding = 'Even the Rat Market smugglers notice that magic and fallen palace relics drift deeper toward something buried beneath the city.'; },
             next: 'END'
           }
         ]
       },
       lore_brushoff: {
-        text: `"Trade secret, friend. Ask fewer questions and buy a knife."`,
+        text: `"Trade secret, friend. Ask fewer questions and buy a blade."`,
         choices: [{ text: '🛒 Back to the crate', next: 'END' }]
       }
     }
   }),
 
-  // 2. BUREAUCRATIC SCRIBE (Paperwork Blockade — 2–3 Turn Kafkaesque Exchange)
+  // 2. ROYAL JAILER (The Gatekeeper's Toll — 2–3 Turn Comedic Standoff)
   paperwork_scribe: () => ({
-    speaker: 'Bureaucratic Scribe',
-    tag: 'Chain 2 • Form 42-B Tribunal',
+    speaker: 'Royal Jailer',
+    tag: 'The Gatekeeper\'s Toll',
     start: 'halt',
     nodes: {
       halt: {
-        text: `"HALT! Unregistered Detainee detected in Sluice Corridor 7-B! Present stamped <strong>Form 42-B (Inmate Transit Waiver)</strong> in triplicate immediately!"`,
+        text: `"HALT! Nobody crosses the Lower Gate without a stamped <strong>Royal Transit Writ</strong>! Look, I've been sitting at this damp desk for nine years—don't make me wake the Pit Guard."`,
         choices: [
           {
-            statGate: { stat: 'wis', rating: 3, label: 'counter-audit' },
-            text: '👁 "Sub-Clause 9 exempts detainees dropped via royal trapdoor without a receipt."',
+            statGate: { stat: 'wis', rating: 3, label: 'spot old charter' },
+            text: '👁 "Wait—that charter on your desk is four hundred years old. The Fat Monarch\'s dynasty didn\'t even write it."',
             nextSuccess: 'clause_win',
             nextFail: 'clause_fail'
           },
           {
             statGate: { stat: 'cha', rating: 4, label: 'bluff' },
-            text: '💬 "I\'m not a detainee—I\'m delivering the Auditor\'s warm soup. Want to sign for it going cold?"',
+            text: '💬 "Relax—I\'m carrying fresh dinner down for the Blind Warden. Want to explain why it arrived cold?"',
             nextSuccess: 'bluff_win',
             nextFail: 'bluff_fail'
           },
           {
             showIf: () => state.hero.classId === 'rogue',
             classTag: 'ROGUE',
-            text: '🗝 Pretend to reach for forms while swiping the Sluice Key off his belt [DEX 3+]',
+            text: '🗝 Pretend to check your pockets while swiping the Sealed Vault Key off his belt [DEX 3+]',
             exitAction: () => statCheck('dex', 3, () => {
               state.flags.filed_42b = true; state.scraps += 10; AudioEngine.sfx.coin(); gainXP(35);
-              SceneEngine.clear(); presentPathways('Swiped the Sluice Key and 10 Scraps while he adjusted his spectacles!');
+              SceneEngine.clear(); presentPathways('Swiped the Sealed Vault Key and 10 Scraps while he blinked!');
             }, () => { state.flags.filed_42b = true; SceneEngine.clear(); startCombat('clerk_blockade'); })
           },
           {
             showIf: () => state.hero.classId === 'bard',
             classTag: 'BARD',
-            text: '🐸 Break into a booming three-part Gregorian Audit Chant [CHA 3+]',
+            text: '🐸 Belt out a booming three-part Royal Gatekeeper Anthem [CHA 3+]',
             exitAction: () => statCheck('cha', 3, () => {
               state.flags.filed_42b = true; AudioEngine.sfx.frog(); gainXP(35);
               SceneEngine.clear(); awardNextLead();
-              presentPathways('The Scribe applauds in triplicate and hands over the Sluice Key!');
+              presentPathways('Moved to tears by the first applause in nine years, the Jailer hands you the Sealed Vault Key!');
             }, () => { state.flags.filed_42b = true; SceneEngine.clear(); startCombat('clerk_blockade'); })
           },
           {
-            text: '⚔ Flip the desk straight into the Pipe-Sentry!',
+            text: '⚔ Flip the desk straight into the Pit Guard!',
             exitAction: () => { state.flags.filed_42b = true; SceneEngine.clear(); startCombat('clerk_blockade'); }
           }
         ]
       },
       clause_win: {
-        text: `"W-wait... Sub-Clause 9?! Let me check the binder—by the Great Ledger, you're right! We're liable for an <em>Improper Chute Grievance</em>! Take this archive stamp and please don't report us!"`,
+        text: `"W-wait... four hundred years?! Let me squint at this seal—oh dear. I've been guarding a pre-Empire vault door for a king who doesn't remember my name! Take the spare key to the <strong>Sealed Vault</strong> and pretend we never met!"`,
         choices: [
           {
-            text: '🔍 Claim the stamped Form 42-B (Lead + Unlocks Forgotten Filing Sluice!)',
+            text: '🔍 Take the old Charter & Key (Lead + Unlocks The Sealed Vault!)',
             exitAction: () => {
               state.flags.filed_42b = true; gainXP(35); SceneEngine.clear(); awardNextLead();
-              presentPathways('Stamped in awe! They point you toward the Forgotten Filing Sluice.');
+              presentPathways('The Jailer hands over the old charter and points toward The Sealed Vault.');
             }
           }
         ]
       },
       clause_fail: {
-        text: `"Sub-Clause 9 was repealed four hundred years ago! Sentry—issue this fraud a physical citation!"`,
+        text: `"Old charter, new charter—my orders are to keep the gate shut! Guard—seize this troublemaker!"`,
         choices: [
           {
             text: '⚔ Draw weapon!',
@@ -274,19 +348,19 @@ const DIALOGUE_TREES = {
         ]
       },
       bluff_win: {
-        text: `"Cold soup?! The Drainage Auditor would dock my pension for a century! Go, go—here's the Filing Sluice shortcut key, run!"`,
+        text: `"Cold dinner for the Blind Warden?! I am NOT getting blamed for that! Here—take the <strong>Sealed Vault</strong> shortcut key and run!"`,
         choices: [
           {
-            text: '🔑 Pocket the Sluice Key & move on (+30 XP)',
+            text: '🔑 Pocket the Sealed Vault Key & move on (+30 XP)',
             exitAction: () => {
               state.flags.filed_42b = true; gainXP(30); SceneEngine.clear();
-              presentPathways('Waved past with the Forgotten Filing Sluice key!');
+              presentPathways('Waved straight past with the key to The Sealed Vault!');
             }
           }
         ]
       },
       bluff_fail: {
-        text: `"Nice try—the Auditor only consumes dry receipts and ozone! Sentry, seize them!"`,
+        text: `"Nice try—the Blind Warden hasn't eaten a meal in two hundred years! Guard, grab them!"`,
         choices: [
           {
             text: '⚔ Defend yourself!',
@@ -300,21 +374,21 @@ const DIALOGUE_TREES = {
   // 3. SOUP-SPOON OGRE (The Soup-Spoon Toll — 2–3 Turn Comedic Culinary Debate)
   ogre_toll: () => ({
     speaker: 'Soup-Spoon Ogre',
-    tag: 'Valve Checkpoint',
+    tag: 'Cellar Checkpoint',
     start: 'halt',
     nodes: {
       halt: {
-        text: `"STOP, TINY SNACK! Eight Scraps to cross the Gravy Valve—or I stir you with the big ladle! And don't look at Ricky up on the pipe, he gets shy with his rifle."`,
+        text: `"STOP, TINY SNACK! Eight Scraps to cross my hall—or I stir you with the big ladle! And don't stare at Ricky on the ledge, he gets nervous with his crossbow."`,
         choices: [
           {
-            statGate: { stat: 'cha', rating: 4, label: 'soup inspector bluff' },
-            text: '💬 "Wait—is that ladle regulation bronze? I\'m the Royal Soup Inspector, and this broth smells under-seasoned."',
+            statGate: { stat: 'cha', rating: 4, label: 'soup critic bluff' },
+            text: '💬 "Wait—is that ladle seasoned iron? I\'m the Royal Kitchen Inspector, and this stew smells under-salted."',
             nextSuccess: 'inspector_win',
             nextFail: 'inspector_fail'
           },
           {
             statGate: { stat: 'wis', rating: 3, label: 'spot blind spot' },
-            text: '👁 Study Ricky the Sniper Rat\'s sightline while keeping the Ogre talking.',
+            text: '👁 Study Ricky the Crossbow Rat\'s sightline while keeping the Ogre talking.',
             nextSuccess: 'tactical_edge',
             nextFail: 'inspector_fail'
           },
@@ -348,16 +422,16 @@ const DIALOGUE_TREES = {
         ]
       },
       inspector_win: {
-        text: `"U-UNDER-SEASONED?! Ricky, hide the mystery meat! Look, Inspector, just pass right through—we'll add garlic, I swear!"`,
+        text: `"U-UNDER-SALTED?! Ricky, hide the mystery turnips! Look, Inspector, pass right through—we'll add garlic, I swear!"`,
         choices: [
           {
             text: '🚶 Stride past majestically (+35 XP)',
-            exitAction: () => { gainXP(35); SceneEngine.clear(); presentPathways('They panic about royal health codes and wave you through!'); }
+            exitAction: () => { gainXP(35); SceneEngine.clear(); presentPathways('They panic about kitchen standards and wave you through!'); }
           }
         ]
       },
       tactical_edge: {
-        text: `While the Ogre brags about his turnip-water reduction, you spot a rusted support pillar blocking Ricky's opening shot. You can charge in with cover—or still pay the toll.`,
+        text: `While the Ogre brags about his turnip-broth reduction, you spot a stone pillar blocking Ricky's opening shot. You can charge in with cover—or still pay the toll.`,
         choices: [
           {
             text: '⚔ Ambush from cover! (Start combat with +6 Block & Enemies Rattled!)',
@@ -385,42 +459,42 @@ const DIALOGUE_TREES = {
     }
   }),
 
-  // 4. THE DRAINAGE AUDITOR (Chapter I Boss Pre-Fight Tribunal)
+  // 4. THE BLIND WARDEN (Chapter I Boss Pre-Fight Tribunal)
   auditor_boss: () => ({
-    speaker: 'The Drainage Auditor',
-    tag: 'Chapter I Finale • Cosmic Audit',
+    speaker: 'The Blind Warden',
+    tag: 'Chapter I Boss • The Lower Gate',
     start: 'summons',
     nodes: {
       summons: {
-        text: `"DETAINEE. FIVE ARCHIVE LEADS DETECTED IN YOUR POSSESSION. BY MUNICIPAL STATUTE ZERO, YOUR MOSS CONSUMPTION, BREATHING, AND EXISTENCE ARE OVERDUE FOR LIQUIDATION."`,
+        text: `"TRESPASSER. FIVE RELICS OF THE OLD CITY HUM IN YOUR HANDS. NONE OF THE SURFACE FOLK MAY DESCEND PAST THIS ARCH—THE SLEEPER BELOW MUST NOT BE DISTURBED."`,
         choices: [
           {
-            statGate: { stat: 'wis', rating: 4, label: 'expose filtration truth' },
-            text: '👁 "You don\'t work for the Fat Monarch. These vaults are an ancient filtration engine—and he\'s clogging your pipes."',
+            statGate: { stat: 'wis', rating: 4, label: 'expose the truth' },
+            text: '👁 "You\'re already failing. The Church harvests its glowing moss upstairs, and the Fat Monarch dumps his refuse straight onto your seal!"',
             nextSuccess: 'wis_rattle',
             nextFail: 'boss_dismiss'
           },
           {
-            statGate: { stat: 'cha', rating: 4, label: 'file recess motion' },
-            text: '💬 "Objection! I demand a 30-second procedural recess to inspect your blindfold\'s calibration certificate!"',
+            statGate: { stat: 'cha', rating: 4, label: 'challenge its oath' },
+            text: '💬 "How can a blindfolded Warden guard a gate when you don\'t even know who sits on the throne above you?"',
             nextSuccess: 'cha_stall',
             nextFail: 'boss_dismiss'
           },
           {
-            text: '⚔ "Audit THIS." (Begin Boss Fight)',
+            text: '⚔ "Step aside—I\'m going down." (Begin Boss Fight)',
             exitAction: () => { SceneEngine.clear(); startCombat('auditor_boss'); }
           },
           {
-            text: '🚪 Step back from the basalt arch to prepare',
-            exitAction: () => { SceneEngine.clear(); presentPathways('You step back from the humming basalt arch.'); }
+            text: '🚪 Step back from the singing stone arch to prepare',
+            exitAction: () => { SceneEngine.clear(); presentPathways('You step back from the humming stone arch.'); }
           }
         ]
       },
       wis_rattle: {
-        text: `"SILENCE! ...HOW DO YOU KNOW THE FILTRATION MANDATE?! HIS ROUNDNESS'S GRAVY RUNOFF IS A TEMPORARY CLERICAL ANOMALY! MY LEDGER—IT'S VIBRATING!"`,
+        text: `"WHAT?! THE SURFACE PRIESTS HARVEST THE BREATH OF THE DEEP?! NO... THE SEAL IS CRACKING FROM ABOVE! MY SCALES—THEY ARE SHAKING!"`,
         choices: [
           {
-            text: '⚔ Strike while the Auditor is shaken! (Enemies start -8 Manergy!)',
+            text: '⚔ Strike while the Warden is shaken! (Enemies start -8 Manergy!)',
             exitAction: () => {
               SceneEngine.clear();
               startCombat('auditor_boss', { enemyMnPenalty: 8, openerNote: 'WIS Truth Exposed: Enemies start -8 Manergy!' });
@@ -429,22 +503,22 @@ const DIALOGUE_TREES = {
         ]
       },
       cha_stall: {
-        text: `"A... PROCEDURAL RECESS?! THE BLINDFOLD WAS CALIBRATED IN THE THIRD AGE—WAIT, WHERE IS MY STAMP?! SENTRY, HOLD POSITION WHILE I CHECK!"`,
+        text: `"A NEW DYNASTY?! FOUR CENTURIES ALREADY?! ...HOLD, GUARD—WAIT—MY BLINDFOLD WAS NEVER MEANT TO BE REMOVED, YET—"`,
         choices: [
           {
             text: '⚔ Seize the opening! (Start with +7 Block & Foes Rattled 2T!)',
             exitAction: () => {
               SceneEngine.clear();
-              startCombat('auditor_boss', { startBlock: 7, startRattled: true, openerNote: 'CHA Procedural Stall: +7 Block & Foes Rattled!' });
+              startCombat('auditor_boss', { startBlock: 7, startRattled: true, openerNote: 'CHA Doubt Sown: +7 Block & Foes Rattled!' });
             }
           }
         ]
       },
       boss_dismiss: {
-        text: `"APPEAL DENIED IN TRIPLICATE. COMMENCING PHYSICAL LIQUIDATION."`,
+        text: `"WORDS MEAN NOTHING TO STONE. TURN BACK OR BE SEALED FOREVER."`,
         choices: [
           {
-            text: '⚔ Confront The Drainage Auditor!',
+            text: '⚔ Confront The Blind Warden!',
             exitAction: () => { SceneEngine.clear(); startCombat('auditor_boss'); }
           }
         ]
@@ -452,7 +526,7 @@ const DIALOGUE_TREES = {
     }
   }),
 
-  // 5. TED'S MULTI-VISIT COMPANION STORY ARC (3 Full Chapters + Campfire Hub)
+  // 5. ROCCO'S MULTI-VISIT COMPANION STORY ARC (3 Full Chapters + Campfire Hub)
   ted_arc: (ctx) => {
     const t = state.companions.ted;
     const stage = t.arcStage || 0;
@@ -460,14 +534,14 @@ const DIALOGUE_TREES = {
 
     if (stage === 0) {
       return {
-        speaker: 'Ted',
+        speaker: 'Rocco',
         tag: `Companion Arc 1/3 • Bond ${t.bond}/2`,
         start: 'standoff',
         nodes: {
           standoff: {
-            text: `"Easy there, tall-stuff. One more step and this blunderbuss turns your kneecaps into confetti. Nobody gave Ted enough soup upstairs, so I'm not feeling charitable down here."`,
+            text: `"Easy there, tall-stuff. One more step and this blunderbuss turns your kneecaps into confetti. Nobody gave Rocco a fair share of soup upstairs, so I'm not feeling charitable down here."`,
             choices: [
-              { text: '🤔 "Wait—the Fat Monarch threw a rat down the chute over soup?"', next: 'gravy_story' },
+              { text: '🤔 "Wait—the Fat Monarch threw a giant rat down the chute over soup?"', next: 'gravy_story' },
               {
                 text: '🌿 Hold out 1 Blue Moss peacefully (+1 Bond)',
                 disabled: state.mossBag.blue < 1,
@@ -486,17 +560,17 @@ const DIALOGUE_TREES = {
             ]
           },
           gravy_story: {
-            text: `"I chewed <em>one</em> tiny hole in the Royal Gravy Pipe! Suddenly it's 'treason' and 'call the exterminator.' If you've got moss or decent manners, maybe we don't shoot each other."`,
+            text: `"I chewed <em>one</em> tiny hole into the Royal Larder! Suddenly it's 'treason' and 'call the guards.' If you've got moss or decent manners, maybe we don't shoot each other."`,
             choices: [
               {
-                text: '🌿 Toss him 1 Blue Moss (+1 Bond • Unlocks Black Market)',
+                text: '🌿 Toss him 1 Blue Moss (+1 Bond • Unlocks The Rat Market)',
                 disabled: state.mossBag.blue < 1,
                 effect: () => { state.mossBag.blue--; state.flags.spared_gun_rat = true; t.arcStage = 1; bondComp('ted', 1); gainXP(25); },
                 next: 'moss_accept'
               },
               {
                 statGate: { stat: 'cha', rating: 3, label: 'win him over' },
-                text: '💬 "Any rat brave enough to tap the Royal Gravy Pipe is a friend of mine."',
+                text: '💬 "Anyone brave enough to raid the Royal Larder is a friend of mine."',
                 onSuccess: () => { state.flags.spared_gun_rat = true; t.arcStage = 1; bondComp('ted', 1); gainXP(25); },
                 nextSuccess: 'banter_win',
                 onFail: () => damageHero(4),
@@ -506,16 +580,16 @@ const DIALOGUE_TREES = {
             ]
           },
           moss_accept: {
-            text: `"Huh. Fresh blue stuff, too. Alright, boss—you're alright. Tell the boys behind the storm grate that Ted sent you; they'll open the <strong>Rodent Black Market</strong>."`,
-            choices: [{ text: '🤝 "See you around, Ted." (Continue)', next: 'END' }]
+            text: `"Huh. Fresh blue stuff, too. Alright, boss—you're alright. Tell the boys behind the iron grate that Rocco sent you; they'll open <strong>The Rat Market</strong>."`,
+            choices: [{ text: '🤝 "See you around, Rocco." (Continue)', next: 'END' }]
           },
           banter_win: {
-            text: `"Ha! Finally someone with taste. Tell the syndicate behind the storm grate that Ted cleared your name—they'll open the <strong>Rodent Black Market</strong> for you."`,
-            choices: [{ text: '🤝 "Appreciate it, Ted." (Continue)', next: 'END' }]
+            text: `"Ha! Finally someone with taste. Tell the boys behind the iron grate that Rocco cleared your name—they'll open <strong>The Rat Market</strong> for you."`,
+            choices: [{ text: '🤝 "Appreciate it, Rocco." (Continue)', next: 'END' }]
           },
           banter_fail: {
             text: `"Don't butter me up, surface-slick!" <em>(BOOM! A warning blast grazes your boot for -4 HP.)</em>`,
-            choices: [{ text: '🏃 Retreat down the pipe', next: 'END' }]
+            choices: [{ text: '🏃 Retreat down the hall', next: 'END' }]
           }
         }
       };
@@ -523,29 +597,29 @@ const DIALOGUE_TREES = {
 
     if (stage === 1) {
       return {
-        speaker: 'Ted',
+        speaker: 'Rocco',
         tag: `Companion Arc 2/3 • Bond ${t.bond}/2`,
         start: 'gun_talk',
         nodes: {
           gun_talk: {
-            text: `"Look who survived the pipes. Pull up a brick—I'm polishing the brass blunderbuss I lifted off a sleeping palace watchman. Ever wonder why the pipes hum louder the deeper we go?"`,
+            text: `"Look who survived the upper cells. Pull up a brick—I'm polishing the brass blunderbuss I lifted off a sleeping palace watchman. Ever notice how the walls hum louder the deeper you walk?"`,
             choices: [
-              { text: '👁 "I\'ve been finding old blueprints. This place wasn\'t built as a dungeon."', next: 'deep_truth' },
-              { text: '🔫 "How does a sewer rat even reload a blunderbuss?"', next: 'reload_joke' }
+              { text: '👁 "I\'ve been finding old clues. This place wasn\'t built as a dungeon."', next: 'deep_truth' },
+              { text: '🔫 "How does a vault rat even reload a blunderbuss?"', next: 'reload_joke' }
             ]
           },
           reload_joke: {
-            text: `"Thumb dexterity, black powder, and pure spite, boss. ${state.flags.heist_done ? 'Especially now that you rescued my Sawed-Off Brass Barrel!' : 'Though if you find my seized Brass Barrel at the Pipe Heist, I can clear whole rooms.'}"`,
+            text: `"Thumb dexterity, black powder, and pure spite, boss. ${state.flags.heist_done ? 'Especially now that you rescued my Sawed-Off Brass Barrel!' : 'Though if you find my seized Brass Barrel at the Smugglers\' Heist, I can clear whole rooms.'}"`,
             choices: [{ text: '🤝 "Watch my back down here, and I\'ll watch yours."', next: 'bond_seal' }]
           },
           deep_truth: {
-            text: `"Smart. My cousins chewed down near Sub-Level 2 once—said the stone walls aren't mortar at all, just giant brass gears ticking under the moss. Whatever's down there, I don't fancy facing it solo."`,
-            choices: [{ text: '🤝 "Then stick with me. We\'re getting out together."', next: 'bond_seal' }]
+            text: `"Smart. My cousins dug past the lower gate once—said there's whole buried streets down there, stone arches still lit by blue moss. Whatever's sleeping under the capital, I don't fancy facing it solo."`,
+            choices: [{ text: '🤝 "Then stick with me. We\'re getting through this together."', next: 'bond_seal' }]
           },
           bond_seal: {
             onEnter: () => { t.arcStage = 2; bondComp('ted', 2 - t.bond); gainXP(30); },
-            text: `"Deal, boss. Ted's officially on your payroll—payable in strudel once we topple the Auditor. My Gunshot card is now in your deck whenever I'm your active companion!"`,
-            choices: [{ text: '★ "Welcome aboard, Ted."', next: 'END' }]
+            text: `"Deal, boss. Rocco's officially on your payroll—payable in strudel once we pass the Blind Warden. My Gunshot card is now in your deck whenever I'm your active companion!"`,
+            choices: [{ text: '★ "Welcome aboard, Rocco."', next: 'END' }]
           }
         }
       };
@@ -553,18 +627,18 @@ const DIALOGUE_TREES = {
 
     if (stage === 2) {
       return {
-        speaker: 'Ted',
+        speaker: 'Rocco',
         tag: 'Companion Arc 3/3 • Bonded Climax',
         start: 'biscuit',
         nodes: {
           biscuit: {
-            text: `"Hey, boss. Quiet minute before the pipes start screaming again. Saved an intact royal biscuit from the grease chute—didn't even touch the floor. Mostly."`,
+            text: `"Hey, boss. Quiet minute before the dark starts howling again. Saved an intact royal biscuit from the kitchen chute—didn't even touch the floor. Mostly."`,
             choices: [
               { text: '🍪 Split the biscuit and sit beside him', next: 'heart_to_heart' }
             ]
           },
           heart_to_heart: {
-            text: `"Look, I'm a sewer rat with a firearm—I don't do mushy speeches. ...Still, nobody's ever looked out for me like you have. If we make it past the Auditor, what's the plan?"`,
+            text: `"Look, I'm a vault rat with a firearm—I don't do mushy speeches. ...Still, nobody's ever looked out for me like you have. If we make it past the Blind Warden, what's the plan?"`,
             choices: [
               {
                 arcTag: 'ROMANCE',
@@ -574,7 +648,7 @@ const DIALOGUE_TREES = {
               },
               {
                 arcTag: 'SWORN ALLIES',
-                text: '🤝 "We crack open the Vaults, rob the royal pantry blind, and retire rich."',
+                text: '🤝 "We crack open the Vaults, rob the royal larder blind, and retire rich."',
                 effect: () => { t.arcStage = 3; state.scraps += 20; AudioEngine.sfx.coin(); gainXP(35); },
                 next: 'partner_end'
               }
@@ -582,19 +656,18 @@ const DIALOGUE_TREES = {
           },
           romance_end: {
             text: `${COMPANIONS.ted.romanceLine} <em>(+6 HP, +6 MN, +35 XP)</em>`,
-            choices: [{ text: '♥ "It\'s a date, Ted."', next: 'END' }]
+            choices: [{ text: '♥ "It\'s a date, Rocco."', next: 'END' }]
           },
           partner_end: {
-            text: `"Now you're speaking my language! Here—my emergency rainy-day stash: <strong>+20 Scraps</strong>. Let's go ruin the Auditor's afternoon."`,
+            text: `"Now you're speaking my language! Here—my emergency rainy-day stash: <strong>+20 Scraps</strong>. Let's go ruin the Blind Warden's century."`,
             choices: [{ text: '🪙 "Let\'s move."', next: 'END' }]
           }
         }
       };
     }
 
-    // Stage 3: Persistent Campfire Hub
     return {
-      speaker: 'Ted',
+      speaker: 'Rocco',
       tag: t.romanced ? 'Bonded • Strudel Partner' : 'Bonded Companion',
       start: 'camp_hub',
       nodes: {
@@ -605,11 +678,11 @@ const DIALOGUE_TREES = {
           choices: [
             ...(isCamp && state.activeCompanion !== 'ted' ? [{
               arcTag: 'PARTY',
-              text: '★ Make Ted your Active Companion',
-              effect: () => { state.activeCompanion = 'ted'; AudioEngine.sfx.equip(); showToast('★ Ted is now active!'); },
+              text: '★ Make Rocco your Active Companion',
+              effect: () => { state.activeCompanion = 'ted'; AudioEngine.sfx.equip(); showToast('★ Rocco is now active!'); },
               next: 'swapped'
             }] : []),
-            { text: '💬 "What do you make of the Drainage Auditor?"', next: 'lore_auditor' },
+            { text: '💬 "What do you make of the Blind Warden?"', next: 'lore_warden' },
             { text: '🚪 "Catch you in a minute."', next: 'END' }
           ]
         },
@@ -617,8 +690,8 @@ const DIALOGUE_TREES = {
           text: `"Locked and loaded, boss. Lead the way."`,
           choices: [{ text: '← Back to Camp', next: 'END' }]
         },
-        lore_auditor: {
-          text: `"Blindfolded creep with a giant red stamp. Keep draining his Manergy—once he hits zero, every extra drop shatters right through his pompous robes."`,
+        lore_warden: {
+          text: `"Tall blindfolded creep guarding the lower stairs. Keep draining its Manergy—once it hits zero, every extra drop shatters right through its armor."`,
           choices: [{ text: '← Back', next: 'camp_hub' }]
         }
       }
@@ -643,7 +716,7 @@ const DIALOGUE_TREES = {
             choices: [
               {
                 statGate: { stat: 'wis', rating: 3, label: 'theological ruling' },
-                text: '👁 "If it grows on masonry rather than soil, monastic canon classifies it as mineral—fasting intact."',
+                text: '👁 "If it grows on stone rather than soil, monastic canon classifies it as mineral—fasting intact."',
                 onSuccess: () => { state.flags.met_gregory = true; g.arcStage = 1; bondComp('gregory', 1); gainXP(25); },
                 nextSuccess: 'debate_win',
                 nextFail: 'debate_fail'
@@ -658,7 +731,7 @@ const DIALOGUE_TREES = {
                 classTag: 'PRIEST',
                 text: state.hero.classId === 'true_priest'
                   ? '✝ "Mercy comes before fasting, brother. Eat, survive, and tend the forgotten."'
-                  : '🔥 "The church burned brighter things than moss. Eat it and fuel your vengeance."',
+                  : '🔥 "The high clergy burned brighter things than moss. Eat it and stay strong for G-O-D."',
                 effect: () => { state.flags.met_gregory = true; g.arcStage = 1; bondComp('gregory', 1); gainXP(25); },
                 next: 'priest_kin'
               }] : []),
@@ -666,7 +739,7 @@ const DIALOGUE_TREES = {
             ]
           },
           debate_win: {
-            text: `"A <em>mineral</em>! Brilliant! Saint Soggy himself would weep with relief! If you spot his shrine down the pipes, meditate by the statue—it hides an old reliquary."`,
+            text: `"A <em>mineral</em>! Brilliant! If you spot <strong>The Weeping Shrine</strong> down these halls, meditate by the statue—it hides an old sealed reliquary."`,
             choices: [{ text: '🙏 "I\'ll look for the shrine, Gregory."', next: 'END' }]
           },
           debate_fail: {
@@ -674,11 +747,11 @@ const DIALOGUE_TREES = {
             choices: [{ text: '🚪 Leave him to his pamphlets', next: 'END' }]
           },
           moss_gift: {
-            text: `"For purely... theological inspection! <em>(crunch)</em> Heavens, it tastes like minty drywall. Thank you, friend—seek out the Shrine of Saint Soggy if you can!"`,
+            text: `"For purely... theological inspection! <em>(crunch)</em> Heavens, it tastes like minty chalk—and oddly like high-altar smoke. Thank you, friend—seek out <strong>The Weeping Shrine</strong> if you can!"`,
             choices: [{ text: '🙏 "Stay safe, Gregory."', next: 'END' }]
           },
           priest_kin: {
-            text: `"Wait—you wear the collar! After what the high clergy did, finding another soul who still walks the dark... please, let me walk beside you soon."`,
+            text: `"Wait—you wear the collar! After what the high clergy became, finding another soul who still walks the dark... please, let me walk beside you soon."`,
             choices: [{ text: '✝ "We\'ll speak again soon, brother."', next: 'END' }]
           }
         }
@@ -692,18 +765,18 @@ const DIALOGUE_TREES = {
         start: 'ledgers',
         nodes: {
           ledgers: {
-            text: `"Ah, my friend! I've been translating the scratched margins of my abbey hymnal. Do you know why the Fat Monarch never sends soldiers past Sub-Level 1?"`,
+            text: `"Ah, my friend! I've been translating the old margins of my abbey hymnal. Do you know why the Fat Monarch never sends soldiers past the Blind Warden's gate?"`,
             choices: [
-              { text: '👁 "Because the Vaults don\'t belong to him."', next: 'abbey_secret' },
-              { text: '💬 "Because the stairs are bad for his knees?"', next: 'knees_joke' }
+              { text: '👁 "Because the deeper Vaults don\'t belong to him."', next: 'abbey_secret' },
+              { text: '💬 "Because stairs are terrible for his knees?"', next: 'knees_joke' }
             ]
           },
           knees_joke: {
-            text: `"Well, yes, primarily the stairs! <em>And</em> because our abbey records show this entire conduit was built four centuries before his dynasty to filter stray magic out of the city."`,
+            text: `"Well, yes, primarily the stairs! <em>And</em> because our abbey records whisper that the Inner Ring was built atop a sunken kingdom—and that the Church's sacred incense comes from the glowing moss down here."`,
             choices: [{ text: '🤝 "Come with me, Gregory. We\'ll uncover the rest of it."', next: 'bond_seal' }]
           },
           abbey_secret: {
-            text: `"Precisely! The abbey records call it the Municipal Penance Conduit—and the blue moss is its living wick. You carry yourself with real purpose; let me carry part of the burden."`,
+            text: `"Precisely! Our oldest abbey margins say the Church's mind-altering incense is scraped from the deep Vaults—from the breath of something ancient sleeping below. You carry real courage; let me share the burden."`,
             choices: [{ text: '🤝 "I\'d be glad to have you at my side."', next: 'bond_seal' }]
           },
           bond_seal: {
@@ -736,7 +809,7 @@ const DIALOGUE_TREES = {
               },
               {
                 arcTag: 'FELLOWSHIP',
-                text: '✝ "To true fellowship—and to uncovering the truth beneath the palace."',
+                text: '✝ "To true fellowship—and to uncovering what sleeps beneath the palace."',
                 effect: () => { g.arcStage = 3; healHero(8, 8); gainXP(35); if (state.leads < 5) awardNextLead(); },
                 next: 'fellow_end'
               }
@@ -747,14 +820,13 @@ const DIALOGUE_TREES = {
             choices: [{ text: '♥ "Cheers, Gregory."', next: 'END' }]
           },
           fellow_end: {
-            text: `"To fellowship! Look—I even kept an old wax-sealed rubbing tucked in my robe for you. (+8 HP, +8 MN, +35 XP)"`,
+            text: `"To fellowship! Look—I even kept an old charcoal rubbing tucked in my robe for you. (+8 HP, +8 MN, +35 XP)"`,
             choices: [{ text: '🙏 "Thank you, brother."', next: 'END' }]
           }
         }
       };
     }
 
-    // Stage 3: Persistent Campfire Hub
     return {
       speaker: 'Brother Gregory',
       tag: g.romanced ? 'Bonded • Miracle Companion' : 'Bonded Companion',
@@ -763,7 +835,7 @@ const DIALOGUE_TREES = {
         camp_hub: {
           text: g.romanced
             ? `${COMPANIONS.gregory.romanceLine}`
-            : `"Peace be upon this camp! Burning unpaid tax ledgers gives off a remarkably righteous warmth."`,
+            : `"Peace be upon this camp! The fire keeps the chill off our bones—and keeps the humming stone quiet."`,
           choices: [
             ...(isCamp && state.activeCompanion !== 'gregory' ? [{
               arcTag: 'PARTY',
@@ -771,16 +843,16 @@ const DIALOGUE_TREES = {
               effect: () => { state.activeCompanion = 'gregory'; AudioEngine.sfx.equip(); showToast('★ Brother Gregory is now active!'); },
               next: 'swapped'
             }] : []),
-            { text: '💬 "Any advice for the deeper pipes?"', next: 'lore_advice' },
+            { text: '💬 "Any advice for the halls ahead?"', next: 'lore_advice' },
             { text: '🚪 "Rest easy, brother."', next: 'END' }
           ]
         },
         swapped: {
-          text: `"My pack is strapped—may Saint Soggy watch our boots."`,
+          text: `"My pack is strapped—may mercy watch our boots."`,
           choices: [{ text: '← Back to Camp', next: 'END' }]
         },
         lore_advice: {
-          text: `"Never let your Manergy hit zero if you can help it—and remember that the Shrine of Saint Soggy always refills your Holy Grease vial for free!"`,
+          text: `"Never let your Manergy hit zero if you can help it—and remember that The Weeping Shrine always refills your Holy Grease vial for free!"`,
           choices: [{ text: '← Back', next: 'camp_hub' }]
         }
       }
