@@ -51,7 +51,7 @@ function clearCombatOverlays() {
 }
 
 function safeAffSum(prop) {
-  return (typeof getAfflictionSum === 'function') ? safeAffSum(prop) : 0;
+  return (typeof getAfflictionSum === 'function') ? getAfflictionSum(prop) : 0;
 }
 
 /* ==================== RANGE BANDS & SPATIAL HELPERS ==================== */
