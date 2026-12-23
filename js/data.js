@@ -219,6 +219,15 @@ const ITEMS = {
     ],
     desc: 'Tuned for echoing underground stone.'
   },
+  gamblers_cane: {
+    id: 'gamblers_cane', name: 'Crooked Gambler\'s Cane', slot: 'mainHand', icon: 'dice', rarity: 'rare', price: 38,
+    req: { luck: 3 }, scaleStat: 'luck', bonuses: { crit: 12, dodge: 4 },
+    cards: [
+      { id: 'roll_bones', name: 'Roll the Bones', ap: 1, scope: 'FRONT', bar: 'melee', icon: 'dice', anim: 'slam', dmg: 3, scale: 'luck', wildLuck: true, pills: ['⚔ 3+LUCK', '🎲 Wild!'], desc: 'Deal 3+LUCK dmg & trigger 1 of 4 wacky LUCK tricks!' },
+      { id: 'cane_yank', name: 'Hooked Cane-Yank', ap: 1, scope: 'ANY', bar: 'ranged', icon: 'hook', anim: 'projectile', dmg: 3, scale: 'luck', pull: true, pills: ['⚔ 3+LUCK', '◄ Pull'], desc: 'Deal 3+LUCK dmg & Pull Backline enemy to Frontline!' }
+    ],
+    desc: 'Weighted with loaded dice—unpredictable, loud, and oddly lucky.'
+  },
 
   // === LIGHT WEAPONS (fit in EITHER Main Hand or Off-Hand & can swap hands!) ===
   pie_shiv: {
@@ -266,6 +275,15 @@ const ITEMS = {
     ],
     desc: 'Balanced for quick counter-cuts.'
   },
+  meat_hook: {
+    id: 'meat_hook', name: 'Butcher\'s Meat-Hook', slot: 'offHand', light: true, icon: 'hook', rarity: 'uncommon', price: 24,
+    req: { dex: 2 }, scaleStat: 'dex', bonuses: { crit: 6, dodge: 4 },
+    cards: [
+      { id: 'yank_forward', name: 'Yank Forward', ap: 1, scope: 'ANY', bar: 'ranged', icon: 'hook', anim: 'projectile', dmg: 4, scale: 'dex', pull: true, pills: ['⚔ 4+DEX', '◄ Pull'], desc: 'Deal 4+DEX dmg & Pull Backline enemy to Frontline!' },
+      { id: 'hook_bleed', name: 'Hook Bleed', ap: 1, scope: 'FRONT', bar: 'melee', icon: 'hook', anim: 'slash', dmg: 5, scale: 'dex', bleed: 2, pills: ['⚔ 5+DEX', '🩸 Bleed'], desc: 'Deal 5+DEX dmg & inflict Bleed (2T).' }
+    ],
+    desc: 'Heavy kitchen meat-hook that drags cowards straight into melee.'
+  },
 
   // === TWO-HANDED WEAPONS (3 STRONGER CARDS — OCCUPIES MAIN + OFF-HAND) ===
   bent_ladle: {
@@ -288,6 +306,16 @@ const ITEMS = {
     ],
     desc: 'Heavy old polearm salvaged from the upper Vaults.'
   },
+  ram_pole: {
+    id: 'ram_pole', name: 'Rusted Ram-Pole', slot: 'mainHand', twoHanded: true, icon: 'sword', rarity: 'uncommon', price: 32,
+    req: { str: 3 }, scaleStat: 'str', bonuses: { def: 2, crit: 5 },
+    cards: [
+      { id: 'corridor_shove', name: 'Corridor Shove', ap: 1, scope: 'FRONT', bar: 'melee', icon: 'sword', anim: 'slam', dmg: 6, scale: 'str', push: true, pills: ['⚔ 6+STR', '► Push'], desc: 'Deal 6+STR dmg & Push enemy to Backline (or slam for Rattle).' },
+      { id: 'iron_rebound', name: 'Iron Rebound', ap: 2, scope: 'FRONT', bar: 'melee', icon: 'shield', anim: 'slam', dmg: 5, blockDmg: 1, scale: 'str', pills: ['⚔ 5+STR+BLK'], desc: 'Deal 5+STR + your current Block as heavy dmg!' },
+      { id: 'brace_pike', name: 'Brace Pike', ap: 1, scope: 'SELF', bar: 'defense', icon: 'shield', block: 8, nextDmg: 3, pills: ['🛡 +8 Blk', '⚔ +3 Next'], desc: 'Gain 8 Block & +3 dmg on next attack.' }
+    ],
+    desc: 'Iron-tipped battering pole built to smash shields and scatter lines.'
+  },
 
   // === DEDICATED OFF-HAND (SHIELDS & TOMES: 2 CARDS EACH) ===
   tin_lid: {
@@ -307,6 +335,15 @@ const ITEMS = {
       { id: 'soothing_verse', name: 'Soothing Verse', ap: 1, scope: 'SELF', bar: 'defense', icon: 'heal', healHp: 4, healScale: 'wis', gainMn: 4, pills: ['♥ +4+WIS', '💧 +4 MN'], desc: 'Heal 4+WIS HP & restore +4 Manergy.' }
     ],
     desc: 'Damp pages humming with solemn verses.'
+  },
+  battering_shield: {
+    id: 'battering_shield', name: 'Iron-Studded Buckler', slot: 'offHand', icon: 'shield', rarity: 'uncommon', price: 26,
+    req: { str: 3 }, bonuses: { def: 3, guardBonus: 2 },
+    cards: [
+      { id: 'shield_slam', name: 'Shield Slam', ap: 1, scope: 'FRONT', bar: 'melee', icon: 'shield', anim: 'slam', dmg: 2, blockDmg: 1, scale: 'str', scaleMult: 0.5, pills: ['⚔ BLK+2+STR/2'], desc: 'Deal your current Block + 2+floor(STR/2) dmg!' },
+      { id: 'vault_shove', name: 'Vault Shove', ap: 1, scope: 'FRONT', bar: 'melee', icon: 'shield', anim: 'slam', dmg: 3, scale: 'str', block: 5, push: true, pills: ['⚔ 3+STR', '🛡 +5', '► Push'], desc: 'Gain 5 Block, deal 3+STR dmg & Push foe to Backline!' }
+    ],
+    desc: 'Riveted iron buckler that turns heavy Guard turns into crushing blows.'
   },
 
   // === HEAD (1 CARD EACH — SECONDARY STATS ONLY) ===
@@ -397,7 +434,7 @@ const ITEMS = {
   ted_barrel: { id: 'ted_barrel', name: 'Rocco\'s Sawed-Off Brass Barrel', slot: 'compGear', forComp: 'ted', icon: 'gun', rarity: 'rare', price: 55, desc: 'Upgrades Rocco\'s Gunshot into AOE Brass Scattershot!' }
 };
 
-const CH1_LOOT_POOL = ['soup_pot', 'fungal_hood', 'bakers_apron', 'damp_greaves', 'rat_leggings', 'squeaky_boots', 'iron_clogs', 'parrying_cleaver', 'echo_mandolin', 'brawn_band', 'nimble_loop', 'larder_charm'];
+const CH1_LOOT_POOL = ['soup_pot', 'fungal_hood', 'bakers_apron', 'damp_greaves', 'rat_leggings', 'squeaky_boots', 'iron_clogs', 'parrying_cleaver', 'echo_mandolin', 'meat_hook', 'battering_shield', 'ram_pole', 'gamblers_cane', 'brawn_band', 'nimble_loop', 'larder_charm'];
 
 const COMPANIONS = {
   ted: {
@@ -418,14 +455,14 @@ const COMPANIONS = {
 // Enemy Templates with Relative Cunning Ratings for CHA-Scaled "Read the Room" Intents
 const ENEMY_TEMPLATES = {
   chute_crawler: { name: 'Starving Chute-Crawler', sprite: 'crawler', cunning: 1, maxHp: 12, maxMn: 6, dmg: 4, specDmg: 6, role: 'front', basicMove: 'Hungry Nip', specMove: 'Shell Lunge' },
-  ogre: { name: 'Soup-Spoon Ogre', sprite: 'ogre', cunning: 2, maxHp: 30, maxMn: 12, dmg: 8, specDmg: 13, role: 'front', basicMove: 'Ladle Swipe', specMove: 'Ladle Slam' },
-  crawler: { name: 'Armored Crawler', sprite: 'crawler', cunning: 2, maxHp: 24, maxMn: 10, dmg: 7, specDmg: 11, role: 'front', basicMove: 'Chitin Bite', specMove: 'Shell Rush' },
-  brute: { name: 'Pit Guard', sprite: 'brute', cunning: 3, maxHp: 26, maxMn: 10, dmg: 7, specDmg: 11, role: 'front', basicMove: 'Club Bash', specMove: 'Shield Ram' },
-  spitter: { name: 'Spore-Spitter', sprite: 'spitter', cunning: 3, maxHp: 18, maxMn: 12, dmg: 6, specDmg: 9, drainAtk: 4, role: 'back', basicMove: 'Spore Glob', specMove: 'Mind Haze' },
+  ogre: { name: 'Soup-Spoon Ogre', scavengeMat: 'ogre_tallow', sprite: 'ogre', cunning: 2, maxHp: 30, maxMn: 12, dmg: 8, specDmg: 13, role: 'front', basicMove: 'Ladle Swipe', specMove: 'Ladle Slam' },
+  crawler: { name: 'Armored Crawler', scavengeMat: 'crawler_chitin', sprite: 'crawler', cunning: 2, maxHp: 24, maxMn: 10, dmg: 7, specDmg: 11, role: 'front', basicMove: 'Chitin Bite', specMove: 'Shell Rush' },
+  brute: { name: 'Pit Guard', scavengeMat: 'raw_iron', sprite: 'brute', cunning: 3, maxHp: 26, maxMn: 10, dmg: 7, specDmg: 11, role: 'front', basicMove: 'Club Bash', specMove: 'Shield Ram' },
+  spitter: { name: 'Spore-Spitter', scavengeMat: 'spitter_bile', sprite: 'spitter', cunning: 3, maxHp: 18, maxMn: 12, dmg: 6, specDmg: 9, drainAtk: 4, role: 'back', basicMove: 'Spore Glob', specMove: 'Mind Haze' },
   sniper: { name: 'Crossbow Rat', sprite: 'sniper', cunning: 3, maxHp: 16, maxMn: 10, dmg: 7, specDmg: 12, role: 'back', basicMove: 'Snap Shot', specMove: 'Kneecapper' },
   clerk: { name: 'Royal Jailer', sprite: 'clerk', cunning: 4, maxHp: 20, maxMn: 14, dmg: 5, specDmg: 9, drainAtk: 5, role: 'back', basicMove: 'Keyring Jab', specMove: 'Iron Shackle' },
-  zealot: { name: 'Reliquary Zealot', sprite: 'zealot', cunning: 4, maxHp: 34, maxMn: 14, dmg: 8, specDmg: 13, drainAtk: 4, role: 'front', basicMove: 'Censer Strike', specMove: 'Ashen Rebuke' },
-  auditor: { name: 'The Blind Warden', sprite: 'auditor', cunning: 6, isBoss: true, maxHp: 60, maxMn: 22, dmg: 9, specDmg: 15, drainAtk: 6, role: 'back', basicMove: 'Warden\'s Seal', specMove: 'Soul Toll' }
+  zealot: { name: 'Reliquary Zealot', scavengeMat: 'raw_iron', sprite: 'zealot', cunning: 4, maxHp: 34, maxMn: 14, dmg: 8, specDmg: 13, drainAtk: 4, role: 'front', basicMove: 'Censer Strike', specMove: 'Ashen Rebuke' },
+  auditor: { name: 'The Blind Warden', scavengeMat: 'sun_brass', sprite: 'auditor', cunning: 6, isBoss: true, maxHp: 60, maxMn: 22, dmg: 9, specDmg: 15, drainAtk: 6, role: 'back', basicMove: 'Warden\'s Seal', specMove: 'Soul Toll' }
 };
 
 const ENCOUNTERS = {

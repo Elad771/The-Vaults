@@ -63,6 +63,8 @@ function showCardPreview(idx) {
 
   const bar = document.getElementById('card-preview-bar');
   if (!bar) return;
+  const isHeld = c.heldUid === card.uid;
+  const blkNote = card.blockDmg ? ` <strong style="color:var(--moss);">(Current Block: +${Math.round((c.block || 0) * card.blockDmg)} dmg)</strong>` : '';
   bar.innerHTML = `
     <div class="cpb-info">
       <div class="cpb-title">
@@ -71,10 +73,11 @@ function showCardPreview(idx) {
         <span class="pill">${card.scope}</span>
         ${card.sourceName ? `<span class="pill cpb-source-pill" style="border-color:${card.isBare ? 'var(--muted)' : 'var(--moss)'}; color:${card.isBare ? 'var(--muted)' : 'var(--moss)'};">${slotBadgeIcon(card.sourceSlot, 12)} ${card.sourceName}</span>` : ''}
       </div>
-      <div class="cpb-desc">${card.desc}</div>
-      <div class="cpb-hint">${canPlay ? '▲ Swipe card up onto the stage (or tap Play) to cast.' : (c.turnLocked ? 'Enemy turn in progress...' : 'Not enough AP this turn.')}</div>
+      <div class="cpb-desc">${card.desc}${blkNote}</div>
+      <div class="cpb-hint">${canPlay ? '▲ Swipe card up onto the stage (or tap Play) to cast. Pin 1 card to Hold it for next turn.' : (c.turnLocked ? 'Enemy turn in progress...' : 'Not enough AP this turn (you can still Pin it to Hold for next turn).')}</div>
     </div>
     <div class="cpb-actions">
+      <button class="btn btn-sm ${isHeld ? 'btn-moss' : ''}" ${c.turnLocked ? 'disabled' : ''} onclick="toggleHoldCard(${idx}, event)">${isHeld ? '📌 Held' : '📌 Hold'}</button>
       <button class="btn btn-sm btn-gold" ${canPlay ? '' : 'disabled'} onclick="playPreviewedCard()">▶ Play</button>
       <button class="btn btn-sm" onclick="hideCardPreview()">✕</button>
     </div>
@@ -104,6 +107,7 @@ function cleanupSwipePortal() {
 
 function attachCardSwipe(el, idx, canPlay) {
   el.addEventListener('pointerdown', e => {
+    if (e.target.closest('.card-hold-btn')) return;
     if (e.button && e.button !== 0) return;
     if (!state?.combat || state.combat.resolving || state.combat.turnLocked) return;
     e.preventDefault();
@@ -240,7 +244,7 @@ function startCombat(encId, opts = {}) {
     turn: 1, ap: 3, maxAp: 3, block: 0, tempDodge: 0, openingBlock: opts.startBlock || 0,
     anchorCd: 0, usedAnchors: { class: false, guard: false, moss: false },
     orcSurgeUsed: false, orcSurgeTurns: 0, bonusNextDmg: 0, auditedTurns: 0,
-    deck: shuffle(buildDeck()), hand: [], discard: [], log: []
+    heldUid: null, deck: shuffle(buildDeck()), hand: [], discard: [], log: []
   };
   AudioEngine.startMusic('battle');
   setDockMode('combat');
@@ -312,8 +316,15 @@ function startPlayerTurn() {
   else if (state.hero.mn <= 0) { ap = 1; logC('EXHAUSTED (0 MN): 1 AP, -2 rolls, WIS regen disabled!', 'enemy'); }
   c.ap = ap; c.maxAp = ap;
 
-  c.discard.push(...c.hand); c.hand = [];
-  drawCards(3);
+  const kept = [];
+  c.hand.forEach(card => {
+    if (c.heldUid && card.uid === c.heldUid && kept.length === 0) kept.push(card);
+    else c.discard.push(card);
+  });
+  c.hand = kept;
+  if (kept.length) logC(`📌 Held "${kept[0].name}" into Turn ${c.turn}!`, 'gold');
+  c.heldUid = null;
+  drawCards(Math.max(0, 3 - c.hand.length));
   checkFrontlineAdvance();
   renderCombatUI();
 }
@@ -505,6 +516,66 @@ window.useBeltItem = (kind, id) => {
   hideTT(); hideCardPreview(); checkFrontlineAdvance(); checkCombatEnd(); if (state.combat) renderCombatUI();
 };
 
+
+window.toggleHoldCard = (idx, ev) => {
+  if (ev) { ev.stopPropagation(); ev.preventDefault(); }
+  const c = state.combat;
+  if (!c || c.resolving || c.turnLocked) return;
+  const card = c.hand[idx];
+  if (!card) return;
+  AudioEngine.sfx.click();
+  c.heldUid = (c.heldUid === card.uid) ? null : card.uid;
+  if (c.heldUid) showToast(`📌 Holding "${card.name}" for next turn (draws 2 fresh cards).`);
+  renderCombatUI();
+  if (previewCardIdx === idx) showCardPreview(idx);
+};
+
+function pullEnemy(e) {
+  const c = state.combat;
+  if (!c || !e || e.hp <= 0) return false;
+  if (e.row === 'back') {
+    e.row = 'front';
+    const pos = getEnemyFXPos(e.uid, 'front');
+    AudioEngine.sfx.whoosh();
+    queueUnitAnim(e.uid, 'anim-row-pull');
+    spawnFloat(pos.x, pos.y - 34, '◄ PULLED!', '#38bdf8');
+    logC(`◄ ${e.name} yanked into the FRONTLINE!`, 'gold');
+    return true;
+  }
+  return false;
+}
+
+function pushEnemy(e) {
+  const c = state.combat;
+  if (!c || !e || e.hp <= 0) return false;
+  if (e.row === 'front') {
+    const backAllies = c.enemies.filter(x => x.hp > 0 && x.uid !== e.uid && x.row === 'back');
+    const otherFront = c.enemies.filter(x => x.hp > 0 && x.uid !== e.uid && x.row === 'front');
+    if (backAllies.length > 0 || otherFront.length > 0) {
+      e.row = 'back';
+      queueUnitAnim(e.uid, 'anim-row-push');
+      if (otherFront.length === 0 && backAllies.length > 0) {
+        backAllies[0].row = 'front';
+        queueUnitAnim(backAllies[0].uid, 'anim-row-pull');
+        logC(`► Shoved ${e.name} to Backline — ${backAllies[0].name} exposed in FRONTLINE!`, 'gold');
+      } else {
+        logC(`► Shoved ${e.name} into the BACKLINE!`, 'gold');
+      }
+      const pos = getEnemyFXPos(e.uid, 'back');
+      spawnFloat(pos.x, pos.y - 34, '► SHOVED!', '#e0a84b');
+      return true;
+    }
+    addEnemyBuff(e, 'rattled', 'Rattled', '🐸', 'violet', 2);
+    drainEnemyMn(e, 3);
+    const pos = getEnemyFXPos(e.uid, e.row);
+    queueUnitAnim(e.uid, 'anim-hit-shake');
+    spawnFloat(pos.x, pos.y - 34, '💥 WALL SLAM!', '#e0a84b');
+    logC(`💥 ${e.name} slammed into the back wall (Rattled 2T & -3 MN)!`, 'gold');
+    return true;
+  }
+  return false;
+}
+
 function calcCardDamage(card, target) {
   const c = state.combat;
   let total = 0;
@@ -518,6 +589,7 @@ function calcCardDamage(card, target) {
       total += Math.round(getStat(statKey) * (card.scaleMult || 1));
     }
   }
+  if (card.blockDmg) total += Math.round((c.block || 0) * card.blockDmg);
   if (card.challengedBonus && target?.buffs?.some(b => b.id === 'challenged')) total += card.challengedBonus;
   return total + (c.bonusNextDmg || 0);
 }
@@ -537,13 +609,13 @@ function playCard(idx) {
   }
   if (card.scope === 'ANY' && !target) return;
 
-  c.ap -= card.ap; c.hand.splice(idx, 1); AudioEngine.sfx.card(); hideTT(); hideCardPreview();
+  c.ap -= card.ap; c.hand.splice(idx, 1); if (c.heldUid === card.uid) c.heldUid = null; AudioEngine.sfx.card(); hideTT(); hideCardPreview();
   const anim = card.anim || 'slash';
   const hasAttack = !!(card.dmg || card.dice);
   const targets = card.scope === 'ALL' ? living : ((card.scope === 'FRONT' || card.scope === 'ANY') && target ? [target] : []);
   const hPos = getHeroFXPos();
 
-  if (targets.length && (hasAttack || card.drain || card.bleed || card.blind || card.rattle)) {
+  if (targets.length && (hasAttack || card.drain || card.bleed || card.blind || card.rattle || card.pull || card.push || card.wildLuck)) {
     const consumeBonus = hasAttack && c.bonusNextDmg > 0;
     if (card.rattle) AudioEngine.sfx.frog();
     targets.forEach(e => {
@@ -557,6 +629,29 @@ function playCard(idx) {
         const res = drainEnemyMn(e, card.drain);
         logC(`${card.name} → ${e.name}: -${res.drained} MN${res.overflow ? ` (+${res.overflow} Shatter)` : ''}`, 'player');
         setCombatBanner(`${card.name} → ${e.name}: -${card.drain} MN${res.overflow ? ` • ${res.overflow} Shatter!` : ''}`, res.overflow ? 'gold' : 'player');
+      }
+      if (e.hp > 0 && card.pull) pullEnemy(e);
+      if (e.hp > 0 && card.push) pushEnemy(e);
+      if (card.wildLuck) {
+        const lk = getStat('luck');
+        const roll = Math.floor(Math.random() * 4);
+        if (roll === 0) {
+          state.scraps += 6; AudioEngine.sfx.coin();
+          if (e.hp > 0) hitEnemy(e, lk + 2, 0, 'Jackpot!', 'slam');
+          spawnFloat(hPos.x, hPos.y - 34, '🎲 JACKPOT +6🪙', '#e0a84b');
+          logC(`🎲 Wild LUCK (Jackpot!): +6 Scraps & bonus hit!`, 'gold');
+        } else if (roll === 1) {
+          const b = 6 + lk; c.block += b; AudioEngine.sfx.block();
+          spawnFloat(hPos.x, hPos.y - 24, `🎲 +${b} BLK`, '#45b572');
+          logC(`🎲 Wild LUCK (Fool's Guard!): +${b} Block!`, 'gold');
+        } else if (roll === 2) {
+          if (e.hp > 0) { addEnemyBuff(e, 'blind', 'Blinded', '💨', 'bad', 2); drainEnemyMn(e, 5 + lk); }
+          logC(`🎲 Wild LUCK (Jester's Hex!): -${5 + lk} MN & Blind 2T!`, 'gold');
+        } else {
+          c.ap += 1; drawCards(1); AudioEngine.sfx.chime();
+          spawnFloat(hPos.x, hPos.y - 28, '🎲 +1 AP & DRAW!', '#38bdf8');
+          logC(`🎲 Wild LUCK (Hot Streak!): +1 AP & Draw 1 card!`, 'gold');
+        }
       }
     });
     if (consumeBonus) c.bonusNextDmg = 0;
@@ -763,19 +858,42 @@ function checkCombatEnd() {
   if (enc.isBoss) {
     unlockAch('ch1_clear'); if (state.difficulty !== 'standard') unlockAch('ironman_clear');
     const q = state.quests.find(x => x.id === 'main'); if (q) q.done = true;
+    state.materials = state.materials || { raw_iron: 0, sun_brass: 0, singing_stone: 0, crawler_chitin: 0, spitter_bile: 0, ogre_tallow: 0 };
+    state.materials.raw_iron += 2;
+    state.materials.sun_brass += 1;
+    state.scraps += enc.scraps;
+    state.flags.ch1_cleared = true;
     gainXP(enc.xp);
-    const showCh1Cleared = (opt) => {
-      setEventUI('Chapter I Cleared: Past the Blind Gate!', 'Victory • Saved',
-        `The Blind Warden collapses into ancient brass dust, unsealing the stone stairs descending into <strong>Chapter II: The Buried Streets</strong>.<br><br><em style="color:var(--moss);">${opt ? opt.summary : ''}</em>`,
+    const showCh1Summary = (opt) => {
+      saveCampaign(true);
+      const m = state.materials;
+      const bondedNames = Object.keys(COMPANIONS).filter(k => state.companions[k]?.bonded).map(k => COMPANIONS[k].name);
+      const matSummary = Object.values(MATERIALS)
+        .filter(mt => (m[mt.id] || 0) > 0)
+        .map(mt => `<span class="pill" style="border-color:var(--moss); color:#dff6ff;">${mt.name} x${m[mt.id]}</span>`).join(' ') || '<span style="color:var(--muted);">None gathered yet</span>';
+      const dilTxt = opt ? `<strong>${opt.choiceKey ? opt.choiceKey.toUpperCase() : (opt.choice || '').toUpperCase()}</strong> — ${opt.summary}` : 'Unresolved';
+      setEventUI('Chapter I Complete: Descent to The Buried Streets', 'Auto-Saved • Chapter II Ready',
+        `<div class="ch1-summary-card">
+          <p>The Blind Warden collapses into ancient brass dust, unsealing the wide stone stairs descending into <strong>Chapter II: The Buried Streets</strong>. (+2 Raw Iron, +1 Sun-Brass, +${enc.scraps} Scraps)</p>
+          <div class="ch1-sum-grid">
+            <div><span class="ch1-lbl">Hero:</span> Lv ${state.hero.level} ${CLASSES[state.hero.classId].name} (${RACES[state.hero.raceId].name})</div>
+            <div><span class="ch1-lbl">Leads & Strikes:</span> ${state.leads}/5 Leads • ${state.strikes}/${state.maxStrikes} Strikes</div>
+            <div><span class="ch1-lbl">Allies:</span> ${bondedNames.length ? bondedNames.join(', ') : 'Solo'}</div>
+            <div><span class="ch1-lbl">Scraps:</span> ${state.scraps} Carried • ${state.stashedScraps} Banked</div>
+          </div>
+          <div style="font-size:12px;"><span class="ch1-lbl">Dilemma I:</span> ${dilTxt}</div>
+          <div style="display:flex; gap:5px; flex-wrap:wrap; align-items:center; font-size:11.5px;"><span class="ch1-lbl">Stockpiled for Ch. II Forge & Witch:</span> ${matSummary}</div>
+        </div>`,
         [
-          { text: 'Keep Exploring The King\'s Pit (Chapter I)', fn: () => presentPathways('The upper Vaults are quieter now, though the stairs below keep humming.') },
-          { text: 'Save & Return to Title', fn: () => { saveCampaign(true); switchScreen('title'); } }
+          { text: "🧭 Continue Exploring The King's Pit (Prepare & Gather for Ch. II)", fn: () => presentPathways('The upper Vaults are quieter now, while the humming stairs to The Buried Streets await.') },
+          { text: '💾 Save & Open Journal (Copy Save JSON)', fn: () => { saveCampaign(true); openJournal('save'); } },
+          { text: '🏠 Save & Return to Title', fn: () => { saveCampaign(true); switchScreen('title'); } }
         ]);
     };
     if (typeof Reactions !== 'undefined' && !state.dilemmas?.scent_in_moss) {
-      Reactions.showDilemma1(showCh1Cleared);
+      Reactions.showDilemma1(showCh1Summary);
     } else {
-      showCh1Cleared(state.dilemmas?.scent_in_moss);
+      showCh1Summary(state.dilemmas?.scent_in_moss);
     }
     return;
   }
@@ -798,7 +916,18 @@ function checkCombatEnd() {
       state.inventory.push(dropId);
       dropTxt = ` Looted: <strong>${ITEMS[dropId].name}</strong> (${SLOT_LABELS[ITEMS[dropId].slot]})!`;
     }
-    setEventUI(`Victory: ${enc.title}`, 'Looted', `Gained ${enc.xp} XP & ${scrapGain} Scraps${cls === 'rogue' ? ' (Slippery Fingers +25%)' : ''}.${dropTxt}`,
+    state.materials = state.materials || { raw_iron: 0, sun_brass: 0, singing_stone: 0, crawler_chitin: 0, spitter_bile: 0, ogre_tallow: 0 };
+    const scavChance = Math.min(0.95, 0.50 + getStat('dex') * 0.05 + getStat('luck') * 0.04);
+    const scavFound = [];
+    enc.units.forEach(uKey => {
+      const mId = ENEMY_TEMPLATES[uKey]?.scavengeMat;
+      if (mId && MATERIALS[mId] && Math.random() < scavChance) {
+        state.materials[mId] = (state.materials[mId] || 0) + 1;
+        scavFound.push(MATERIALS[mId].name);
+      }
+    });
+    const scavTxt = scavFound.length ? ` Scavenged: <strong style="color:var(--moss);">${scavFound.join(', ')}</strong>!` : '';
+    setEventUI(`Victory: ${enc.title}`, 'Looted', `Gained ${enc.xp} XP & ${scrapGain} Scraps${cls === 'rogue' ? ' (Slippery Fingers +25%)' : ''}.${dropTxt}${scavTxt}`,
       [{ text: 'Continue Exploring', fn: () => presentPathways('You scan the corridors ahead.') }]);
   }
   gainXP(enc.xp);
@@ -910,12 +1039,26 @@ function renderCombatUI() {
 
   const handEl = document.getElementById('ui-hand-row'); handEl.innerHTML = '';
   c.hand.forEach((card, idx) => {
-    const canPlay = !locked && c.ap >= card.ap, el = document.createElement('div');
-    el.className = `game-card ${canPlay ? '' : 'disabled'}`;
+    const canPlay = !locked && c.ap >= card.ap;
+    const isHeld = c.heldUid === card.uid;
+    const blkHint = card.blockDmg ? ` [Current Block: +${Math.round((c.block || 0) * card.blockDmg)}]` : '';
+    const el = document.createElement('div');
+    el.className = `game-card ${canPlay ? '' : 'disabled'} ${isHeld ? 'is-held' : ''}`;
     el.dataset.ttTitle = card.name;
     el.dataset.ttSub = `${card.ap} AP • ${card.scope}${card.sourceName ? ' • ' + card.sourceName : ''}`;
-    el.dataset.ttBody = card.desc;
-    el.innerHTML = `<div class="card-bar bar-${card.bar}"><span>⚡ ${card.ap} AP</span><span>${card.scope}</span></div><div class="card-name">${card.name}</div><div class="card-icon">${svgIcon(card.icon)}</div><div class="card-pills">${(card.pills||[]).map(p=>`<span class="pill">${p}</span>`).join('')}</div><div class="card-source-foot ${card.isBare ? 'bare' : ''}">${slotBadgeIcon(card.sourceSlot, 11)}<span>${card.sourceName || ''}</span></div>`;
+    el.dataset.ttBody = card.desc + blkHint;
+    el.innerHTML = `
+      <div class="card-bar bar-${card.bar}">
+        <span>⚡ ${card.ap} AP</span>
+        <span style="display:inline-flex; align-items:center; gap:4px;">
+          <span>${card.scope}</span>
+          <button class="card-hold-btn ${isHeld ? 'held' : ''}" ${locked ? 'disabled' : ''} onclick="toggleHoldCard(${idx}, event)" title="${isHeld ? 'Unpin card' : 'Hold this card for next turn (keeps 3-card hand)'}">📌</button>
+        </span>
+      </div>
+      <div class="card-name">${card.name}</div>
+      <div class="card-icon">${svgIcon(card.icon)}</div>
+      <div class="card-pills">${(card.pills||[]).map(p=>`<span class="pill">${p}</span>`).join('')}</div>
+      <div class="card-source-foot ${card.isBare ? 'bare' : ''}">${slotBadgeIcon(card.sourceSlot, 11)}<span>${isHeld ? 'HELD • ' : ''}${card.sourceName || ''}</span></div>`;
     attachCardSwipe(el, idx, canPlay);
     handEl.appendChild(el);
   });

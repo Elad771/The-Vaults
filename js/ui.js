@@ -749,6 +749,20 @@ function openGearDrawer() {
           </div>
         </div>
 
+        <div>
+          <div class="display" style="font-size:11.5px; color:var(--gold); margin-bottom:4px;">MATERIALS POUCH (For Ch. II Forge &amp; Brewing — Sellable in Camp)</div>
+          <div class="mat-strip">
+            ${Object.values(MATERIALS).map(m => {
+              const q = (state.materials && state.materials[m.id]) || 0;
+              return `<div class="mat-chip ${q > 0 ? 'has-qty' : ''}" data-tt-title="${m.name} (x${q})" data-tt-sub="${m.kind === 'metal' ? 'Forge Metal • Tier ' + m.tier : 'Brewing Catalyst'} • Sell Value: ${m.price} Scraps" data-tt-body="${m.desc}">
+                <span class="mat-chip-ico">${svgIcon(m.kind === 'metal' ? 'ore' : 'part')}</span>
+                <span class="mat-chip-name">${m.name}</span>
+                <strong class="mat-chip-qty">x${q}</strong>
+              </div>`;
+            }).join('')}
+          </div>
+        </div>
+
         ${renderBelowPouchPreview(selCtx)}
       </div>
     </div>
@@ -858,6 +872,9 @@ window.tryEquip = (idx, forced = null) => {
   AudioEngine.sfx.equip();
   updateHUD();
   if (state.combat) renderCombatUI();
+  if (state.tutorialDropId && !state.combat && Object.values(state.hero.equip).includes(state.tutorialDropId)) {
+    finishOpeningTutorial(state.tutorialDropId);
+  }
   openGearDrawer();
 };
 

@@ -98,6 +98,28 @@ function renderWeaponGraphic(itemId, side) {
       <rect x="24" y="12" width="15" height="6" rx="2.5" transform="rotate(-18 31 15)" fill="#e0a84b"/>
       <polygon points="36,8 46,2 48,14 38,14" fill="#f5c96b"/>
       <path d="M49,3 Q53,7 49,11" fill="none" stroke="#45b572" stroke-width="2" stroke-linecap="round"/>`;
+  } else if (itemId === 'meat_hook') {
+    g = `
+      <rect x="24" y="14" width="5" height="10" rx="1.5" fill="#6b4c33"/>
+      <path d="M27,15 L37,-4 Q46,-10 46,1 Q46,9 39,9" fill="none" stroke="#cbd5e1" stroke-width="4" stroke-linecap="round"/>
+      <polygon points="39,6 35,12 42,12" fill="#e2e8f0" stroke="none"/>`;
+  } else if (itemId === 'battering_shield') {
+    g = `
+      <path d="M21,5 L39,5 L39,22 Q30,33 21,22 Z" fill="#526478"/>
+      <path d="M24,8 L36,8 L36,20 Q30,28 24,20 Z" fill="#6d8199"/>
+      <circle cx="25" cy="11" r="1.8" fill="#e0a84b" stroke="none"/><circle cx="35" cy="11" r="1.8" fill="#e0a84b" stroke="none"/>
+      <circle cx="30" cy="18" r="4" fill="#cbd5e1"/>`;
+  } else if (itemId === 'ram_pole') {
+    g = `
+      <line x1="16" y1="32" x2="40" y2="-24" stroke="#6b4c33" stroke-width="5" stroke-linecap="round"/>
+      <rect x="33" y="-32" width="16" height="16" rx="3" transform="rotate(-24 41 -24)" fill="#64748b"/>
+      <line x1="34" y1="-26" x2="48" y2="-20" stroke="#e0a84b" stroke-width="2.5"/>`;
+  } else if (itemId === 'gamblers_cane') {
+    g = `
+      <line x1="25" y1="30" x2="36" y2="-16" stroke="#5e2a4a" stroke-width="4.2" stroke-linecap="round"/>
+      <path d="M36,-16 Q42,-28 48,-18 Q50,-12 44,-10" fill="none" stroke="#e0a84b" stroke-width="4" stroke-linecap="round"/>
+      <rect x="39" y="-8" width="8" height="8" rx="1.5" fill="#f8fafc"/>
+      <circle cx="43" cy="-4" r="1.5" fill="#dc4c4c" stroke="none"/>`;
   } else if (itemId === 'tin_lid') {
     g = `
       <ellipse cx="29" cy="17" rx="11" ry="13" fill="#8296ad"/>
@@ -278,7 +300,11 @@ function svgIcon(k) {
     mana: `<svg viewBox="0 0 48 48"><path d="M24 8 Q36 24 34 32 Q24 42 14 32 Q12 24 24 8 Z" fill="#38bdf8" stroke="#0b1017" stroke-width="2.5"/></svg>`,
     heal: `<svg viewBox="0 0 48 48"><path d="M20 10 L28 10 L28 20 L38 20 L38 28 L28 28 L28 38 L20 38 L20 28 L10 28 L10 20 L20 20 Z" fill="#45b572" stroke="#0b1017" stroke-width="2.5"/></svg>`,
     lute: `<svg viewBox="0 0 48 48"><line x1="34" y1="8" x2="24" y2="20" stroke="#87502c" stroke-width="4" stroke-linecap="round"/><ellipse cx="19" cy="29" rx="10" ry="12" transform="rotate(35 19 29)" fill="#d49450" stroke="#0b1017" stroke-width="2.5"/><circle cx="19" cy="29" r="3.5" fill="#1e120a"/></svg>`,
-    frog: `<svg viewBox="0 0 48 48"><ellipse cx="24" cy="29" rx="14" ry="10" fill="#45b572" stroke="#0b1017" stroke-width="2.5"/><circle cx="17" cy="18" r="5" fill="#45b572" stroke="#0b1017" stroke-width="2"/><circle cx="31" cy="18" r="5" fill="#45b572" stroke="#0b1017" stroke-width="2"/><circle cx="17" cy="18" r="2" fill="#fde047"/><circle cx="31" cy="18" r="2" fill="#fde047"/><path d="M15 31 Q24 36 33 31" fill="none" stroke="#0b1017" stroke-width="2.2" stroke-linecap="round"/></svg>`
+    frog: `<svg viewBox="0 0 48 48"><ellipse cx="24" cy="29" rx="14" ry="10" fill="#45b572" stroke="#0b1017" stroke-width="2.5"/><circle cx="17" cy="18" r="5" fill="#45b572" stroke="#0b1017" stroke-width="2"/><circle cx="31" cy="18" r="5" fill="#45b572" stroke="#0b1017" stroke-width="2"/><circle cx="17" cy="18" r="2" fill="#fde047"/><circle cx="31" cy="18" r="2" fill="#fde047"/><path d="M15 31 Q24 36 33 31" fill="none" stroke="#0b1017" stroke-width="2.2" stroke-linecap="round"/></svg>`,
+    hook: `<svg viewBox="0 0 48 48"><rect x="11" y="31" width="9" height="10" rx="2" transform="rotate(-35 15 36)" fill="#87502c" stroke="#0b1017" stroke-width="2"/><path d="M18 32 L30 14 Q38 6 40 16 Q41 25 31 24" fill="none" stroke="#cbd5e1" stroke-width="4.5" stroke-linecap="round"/><polygon points="28,23 34,19 34,27" fill="#f8fafc"/></svg>`,
+    dice: `<svg viewBox="0 0 48 48"><rect x="10" y="10" width="28" height="28" rx="6" fill="#f8fafc" stroke="#0b1017" stroke-width="2.6"/><circle cx="18" cy="18" r="2.8" fill="#dc4c4c"/><circle cx="30" cy="18" r="2.8" fill="#0b1017"/><circle cx="24" cy="24" r="2.8" fill="#e0a84b"/><circle cx="18" cy="30" r="2.8" fill="#0b1017"/><circle cx="30" cy="30" r="2.8" fill="#dc4c4c"/></svg>`,
+    ore: `<svg viewBox="0 0 48 48"><polygon points="10,34 16,14 30,11 39,23 35,36 16,38" fill="#64748b" stroke="#0b1017" stroke-width="2.5"/><polygon points="18,22 28,16 33,24 24,31" fill="#cbd5e1" opacity="0.8"/><circle cx="29" cy="27" r="2.5" fill="#e0a84b"/></svg>`,
+    part: `<svg viewBox="0 0 48 48"><path d="M14 34 Q12 16 24 11 Q36 16 34 34 Q24 39 14 34 Z" fill="#5e3a6e" stroke="#0b1017" stroke-width="2.5"/><path d="M19 26 Q24 18 29 26" fill="none" stroke="#38bdf8" stroke-width="3" stroke-linecap="round"/><circle cx="24" cy="30" r="3" fill="#a774e8"/></svg>`
   };
   return m[k] || m.sword;
 }
@@ -572,6 +598,13 @@ function renderVisualIntersection(picked) {
         <line x1="${cx-28}" y1="${cy+44}" x2="${cx+28}" y2="${cy+44}" stroke="#e0a84b" stroke-width="3"/>
         <line x1="${cx-40}" y1="${cy-10}" x2="${cx+36}" y2="${cy+66}" stroke="#94a3b8" stroke-width="3.5"/>
         <line x1="${cx+40}" y1="${cy-10}" x2="${cx-36}" y2="${cy+66}" stroke="#94a3b8" stroke-width="3.5"/>`;
+    }
+    if (cue === 'ore') {
+      return `
+        <polygon points="${cx-40},${cy+66} ${cx-26},${cy+18} ${cx-4},${cy+26} ${cx+12},${cy+66}" fill="#475569" stroke="#0b1017" stroke-width="2.5"/>
+        <polygon points="${cx-8},${cy+66} ${cx+12},${cy+10} ${cx+36},${cy+24} ${cx+44},${cy+66}" fill="#64748b" stroke="#0b1017" stroke-width="2.5"/>
+        <polygon points="${cx+10},${cy+34} ${cx+22},${cy+24} ${cx+28},${cy+40} ${cx+14},${cy+46}" fill="#cbd5e1" opacity="0.85"/>
+        <circle cx="${cx-18}" cy="${cy+46}" r="4.5" fill="#e0a84b"/><circle cx="${cx+22}" cy="${cy+30}" r="3.5" fill="#fde047"/>`;
     }
     if (cue === 'reliquary') {
       return `

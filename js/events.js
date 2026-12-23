@@ -240,11 +240,13 @@ const EVENTS = [
       const doLeave = () => { state.inSanctuary = false; resetShopVisit(); SceneEngine.clear(); presentPathways('You step back out into the dark halls of the King\'s Pit.'); };
       const refreshSanctuaryScene = () => renderSanctuaryScene(p, doRest, doOpenStash, buyItem, doLeave, renderDockActions);
       const doOpenStash = () => SceneEngine.openStashPanel(renderDockActions, refreshSanctuaryScene);
+      const doOpenSell = () => SceneEngine.openSellPanel("The Exiles' Camp", renderDockActions, refreshSanctuaryScene);
       const renderDockActions = () => setEventUI('The Exiles\' Camp', `Sanctuary • CHA Discount ${disc}%`,
-        `Click the <strong>campfire</strong> to Rest, the <strong>stash chest</strong> to deposit/withdraw Scraps, <strong>companions</strong> to talk or advance their story arcs, or <strong>gear on the blanket</strong> to view cards and buy.`,
+        `Click the <strong>campfire</strong> to Rest, the <strong>stash chest</strong> to bank Scraps, <strong>Old Mags &amp; allies</strong> to talk, or <strong>gear on the blanket</strong> to preview cards and buy.`,
         [
           { text: `🔥 Rest (+${8 + Math.floor(getStat('str')/2)*2} HP, +${8 + Math.floor(getStat('wis')/2)*2} MN, -1 Satiety)`, fn: doRest },
           { text: `📦 Open Stash Chest (Carried: ${state.scraps} • Banked: ${state.stashedScraps})`, fn: doOpenStash },
+          { text: `🪙 Sell Spare Gear & Materials (${state.inventory.length} in Bag)`, fn: doOpenSell },
           { text: '🚪 Leave & Explore', fn: doLeave }
         ]);
 
@@ -287,14 +289,17 @@ const EVENTS = [
         onDone: () => EVENTS.find(e => e.id === 'rat_market').run()
       });
       const doLeave = () => { resetShopVisit(); SceneEngine.clear(); presentPathways('The rats extinguish their lanterns.'); };
+      const refreshBmScene = () => renderBlackMarketScene(p, doTalkFence, buyItem, doLeave, renderDockActions);
+      const doOpenSell = () => SceneEngine.openSellPanel('The Rat Market', renderDockActions, refreshBmScene);
       const renderDockActions = () => setEventUI('The Rat Market', `Secret Vendor • Discount ${disc}%`,
-        'Click the <strong>Rat Fence</strong> to haggle or ask about syndicate jobs, or click any <strong>rare item on the crate</strong> to view its full cards and buy.',
+        'Click the <strong>Rat Fence</strong> to haggle or ask about jobs, click any <strong>rare item on the crate</strong> to view cards &amp; buy, or sell spare gear below.',
         [
           { text: '🐀 Talk to the Rat Market Fence (Haggle / Jobs / Lore)', fn: doTalkFence },
+          { text: `🪙 Sell Spare Gear & Materials (${state.inventory.length} in Bag)`, fn: doOpenSell },
           { text: '🚪 Leave Rat Market', fn: doLeave }
         ], 'Rocco the Gun-Rat');
 
-      renderBlackMarketScene(p, doTalkFence, buyItem, doLeave, renderDockActions);
+      refreshBmScene();
       renderDockActions();
       if (typeof Reactions !== 'undefined') Reactions.trigger('rat_market_first');
     }
@@ -519,6 +524,52 @@ const EVENTS = [
         [
           { text: '⚔ Stand and fight!', fn: fightFn },
           { text: '⚡ [DEX 4+] Roll past the ambush (+30 XP)', fn: () => statCheck('dex', 4, () => { gainXP(30); SceneEngine.clear(); presentPathways('Vaulted past cleanly!'); }, () => { damageHero(3); fightFn(); }) }
+        ]);
+    }
+  },
+  {
+    id: 'iron_seam', secrecy: 2, insightNote: 'Exposed Raw Iron seam — STR mines the most metal; DEX & LUCK pry loose shards.', title: 'The Rusted Iron Seam', cat: 'salvage', cue: 'ore', weight: 14,
+    sensory: 'Metallic tang & flaking iron veins along the wall.',
+    clue: 'A cracked stone wall glittering with raw iron seams and loose metal chips.',
+    req: () => true,
+    run: () => {
+      state.materials = state.materials || { raw_iron: 0, sun_brass: 0, singing_stone: 0, crawler_chitin: 0, spitter_bile: 0, ogre_tallow: 0 };
+      const dwarfExtra = state.hero.raceId === 'dwarf' ? 1 : 0;
+      const mineFn = () => statCheck('str', 3, () => {
+        const amt = 2 + dwarfExtra;
+        state.materials.raw_iron += amt;
+        AudioEngine.sfx.thud(); gainXP(20); SceneEngine.clear();
+        if (typeof Reactions !== 'undefined') Reactions.trigger('race_stonework');
+        presentPathways(`Mined +${amt} Raw Iron for Chapter II forging!`);
+      }, () => {
+        state.materials.raw_iron += 1; damageHero(2); SceneEngine.clear();
+        presentPathways('Strained your grip (-2 HP), but still chipped loose +1 Raw Iron.');
+      });
+      const pryFn = () => statCheck('dex', 3, () => {
+        state.materials.raw_iron += 1; state.scraps += 8;
+        AudioEngine.sfx.coin(); gainXP(18); SceneEngine.clear();
+        presentPathways('Pried loose +1 Raw Iron & +8 Scraps cleanly!');
+      }, () => { SceneEngine.clear(); presentPathways('Your tool slipped off the wet stone.'); });
+      const luckFn = () => statCheck('luck', 3, () => {
+        state.materials.raw_iron += 1;
+        if (Math.random() < 0.45) {
+          state.materials.sun_brass += 1; AudioEngine.sfx.chime(); gainXP(25); SceneEngine.clear();
+          presentPathways('Jackpot! Found +1 Raw Iron AND a gleaming chunk of ancient Sun-Brass!');
+        } else {
+          state.scraps += 14; AudioEngine.sfx.coin(); gainXP(20); SceneEngine.clear();
+          presentPathways('Found +1 Raw Iron & 14 tucked-away Scraps!');
+        }
+      }, () => { SceneEngine.clear(); presentPathways('Nothing behind the crack but damp cobwebs.'); });
+      const leaveFn = () => { SceneEngine.clear(); presentPathways('You leave the iron seam behind.'); };
+
+      renderIronSeamScene(mineFn, pryFn, luckFn, leaveFn);
+      setEventUI('The Rusted Iron Seam', 'Gathering Room • Raw Iron',
+        `Exposed veins of <strong>Raw Iron</strong> glint in the damp masonry. Click a vein on the wall to gather forging metal for Chapter II (or sell at camp for Scraps).${dwarfExtra ? ' <em>(Dwarf: +1 bonus iron!)</em>' : ''}`,
+        [
+          { text: `⛏ [STR 3+] Mine the Main Vein (+${2 + dwarfExtra} Raw Iron, +20 XP)`, fn: mineFn },
+          { text: '⚡ [DEX 3+] Pry Loose Shards (+1 Raw Iron, +8 Scraps, +18 XP)', fn: pryFn },
+          { text: '🍀 [LUCK 3+] Check Behind Cracked Masonry (+1 Raw Iron & Rare Find)', fn: luckFn },
+          { text: '🚪 Move On', fn: leaveFn }
         ]);
     }
   },
@@ -793,14 +844,28 @@ function startMagsWarmupStep(ateNow) {
 function finishOpeningTutorial(dropId) {
   state.tutorialDone = true;
   const it = ITEMS[dropId];
+  const isEquipped = Object.values(state.hero.equip).includes(dropId);
+  state.tutorialDropId = isEquipped ? null : dropId;
+
   renderDropZoneScene('greet', {
-    onMagsClick: () => SceneEngine.showBubble(525, 162, 'Old Mags', '"Open Gear & Party in the top-right to equip that piece—every piece of gear replaces a Bare slot card in your deck!"')
+    onMagsClick: () => SceneEngine.showBubble(525, 162, 'Old Mags', isEquipped
+      ? '"Looking sharper already! Remember—you can pin 1 card in combat to Hold it for next turn."'
+      : '"Open Gear & Party in the top-right to equip that piece—every piece of gear replaces a Bare slot card in your deck!"')
   });
-  SceneEngine.showBubble(525, 162, 'Old Mags', `"Clean work! You even knocked loose a <strong>${it.name}</strong>. Open <strong>Gear & Party</strong> to equip it—and hang onto any Raw Iron or monster parts you find later for the smith and moss-witch past the Blind Warden's gate!"`);
-  setEventUI('Ready for The King\'s Pit', `Looted: ${it.name}`,
+  SceneEngine.showBubble(525, 162, 'Old Mags', isEquipped
+    ? `"Looking sharper already with that <strong>${it.name}</strong> equipped! Find <strong>The Exiles' Camp</strong> to rest, sell spare gear, and stash Scraps—and hold onto Raw Iron &amp; monster parts for the smith and witch past the Blind Warden!"`
+    : `"Clean work! You even knocked loose a <strong>${it.name}</strong>. Open <strong>Gear & Party</strong> to equip it—and hang onto any Raw Iron or monster parts you find later for the smith and moss-witch past the Blind Warden's gate!"`);
+
+  const choices = [];
+  if (!isEquipped) {
+    choices.push({ text: `🎒 Open Gear & Party to Equip ${it.name}`, fn: () => openGearDrawer() });
+  }
+  choices.push({
+    text: "🚪 Step Into The King's Pit →",
+    fn: () => { state.tutorialDropId = null; SceneEngine.clear(); presentPathways('You leave the drop-zone behind and peer into the vaulted halls.'); }
+  });
+
+  setEventUI("Ready for The King's Pit", isEquipped ? `✓ Equipped: ${it.name}` : `Looted: ${it.name}`,
     `Old Mags raises her lantern toward the shadowed corridors ahead. "Find <strong>The Exiles' Camp</strong> to rest, trade, and bank Scraps. Gather <strong>5 Leads</strong> to reach <strong>The Blind Warden</strong>."`,
-    [
-      { text: `🎒 Open Gear & Party to Equip ${it.name}`, fn: () => openGearDrawer() },
-      { text: '🚪 Step Into The King\'s Pit →', fn: () => { SceneEngine.clear(); presentPathways('You leave the drop-zone behind and peer into the vaulted halls.'); } }
-    ]);
+    choices);
 }

@@ -279,10 +279,105 @@ const SceneEngine = (() => {
     `;
   }
 
+  let sellingLock = false;
+
+  function getSellPrice(itemId) {
+    const it = ITEMS[itemId];
+    if (!it) return 3;
+    return Math.max(3, Math.floor((it.price || 10) * 0.5));
+  }
+
+  function openSellPanel(shopName, restoreActionsFn, refreshSceneFn) {
+    activeShopInspect = { restoreActionsFn };
+    const headEl = document.getElementById('ui-right-head');
+    const listEl = document.getElementById('ui-choices-list');
+    if (!listEl) return;
+    if (headEl) headEl.textContent = `SELL TO ${shopName.toUpperCase()} (50% VALUE)`;
+
+    const bagRows = state.inventory.map((id, idx) => {
+      const it = ITEMS[id];
+      if (!it) return '';
+      const val = getSellPrice(id);
+      return `
+        <div class="sell-row">
+          <div class="sell-ico">${svgIcon(it.icon)}</div>
+          <div class="sell-info">
+            <div class="sell-name">${it.name}</div>
+            <div class="sell-sub">${itemSlotLabel(it)} • ${it.rarity.toUpperCase()}</div>
+          </div>
+          <button class="btn btn-sm btn-gold" onclick="SceneEngine._sellBag(${idx})">+🪙 ${val}</button>
+        </div>`;
+    }).join('');
+
+    const mats = state.materials || {};
+    const matRows = Object.values(MATERIALS)
+      .filter(m => (mats[m.id] || 0) > 0)
+      .map(m => `
+        <div class="sell-row mat">
+          <div class="sell-ico">${svgIcon(m.kind === 'metal' ? 'ore' : 'part')}</div>
+          <div class="sell-info">
+            <div class="sell-name">${m.name} <span style="color:var(--moss);">x${mats[m.id]}</span></div>
+            <div class="sell-sub">${m.kind === 'metal' ? 'Forge Metal (Ch. II)' : 'Brew Ingredient (Ch. II)'}</div>
+          </div>
+          <button class="btn btn-sm btn-moss" onclick="SceneEngine._sellMat('${m.id}')">Sell 1 (+🪙 ${m.price})</button>
+        </div>`).join('');
+
+    SceneEngine._sellBag = (idx) => {
+      if (sellingLock) return;
+      const id = state.inventory[idx];
+      if (!id || !ITEMS[id]) return;
+      sellingLock = true;
+      try {
+        const val = getSellPrice(id);
+        state.inventory.splice(idx, 1);
+        state.scraps += val;
+        AudioEngine.sfx.coin();
+        showToast(`Sold ${ITEMS[id].name} for +${val} Scraps!`);
+        updateHUD();
+        if (typeof refreshSceneFn === 'function') refreshSceneFn();
+        openSellPanel(shopName, restoreActionsFn, refreshSceneFn);
+      } finally {
+        sellingLock = false;
+      }
+    };
+
+    SceneEngine._sellMat = (matId) => {
+      if (sellingLock) return;
+      const m = MATERIALS[matId];
+      if (!m || !(state.materials?.[matId] > 0)) return;
+      sellingLock = true;
+      try {
+        state.materials[matId]--;
+        state.scraps += m.price;
+        AudioEngine.sfx.coin();
+        showToast(`Sold 1 ${m.name} for +${m.price} Scraps!`);
+        updateHUD();
+        if (typeof refreshSceneFn === 'function') refreshSceneFn();
+        openSellPanel(shopName, restoreActionsFn, refreshSceneFn);
+      } finally {
+        sellingLock = false;
+      }
+    };
+
+    listEl.innerHTML = `
+      <div class="shop-dock-inspector">
+        <div class="stash-balance-row">
+          <span class="pill" style="border-color:var(--gold); color:var(--gold);">🪙 Scraps: <strong>${state.scraps}</strong></span>
+          <span style="font-size:11px; color:var(--muted);">Sell spare bag items or hoard materials for Ch. II</span>
+          <button class="btn btn-sm" style="margin-left:auto;" onclick="SceneEngine.closeShopInspect(true)">← Back</button>
+        </div>
+        <div class="sell-panel-list">
+          ${bagRows || '<div style="font-size:12px; color:var(--muted); padding:4px 2px;">No unequipped items in your Bag to sell.</div>'}
+          ${matRows ? `<div class="sell-divider">GATHERED MATERIALS (HOLD FOR CH. II FORGE/WITCH OR SELL NOW)</div>${matRows}` : ''}
+        </div>
+      </div>
+    `;
+  }
+
   return {
     render, clear, invoke, showBubble, hideBubble,
     openShopInspect, closeShopInspect, confirmShopBuy, getSelectedShopSlot,
-    openStashPanel
+    openStashPanel, openSellPanel
   };
 })();
 
@@ -322,7 +417,7 @@ function basePipeRoomBg(tint = '#0d131c', floor = '#16202e') {
 // 1. SANCTUARY CAMP SCENE (Campfire, Stash Chest, Merchandise Blanket, Bonded Companions)
 function renderSanctuaryScene(priceFn, onRest, onStash, onBuy, onLeave, restoreActionsFn) {
   ensureShopVisit('sanctuary');
-  const stockIds = ['stale_hardtack', 'pocket_sand', 'bakers_apron', 'damp_greaves', 'patchwork_mail', 'brawn_band', 'nimble_loop'];
+  const stockIds = ['stale_hardtack', 'pocket_sand', 'meat_hook', 'battering_shield', 'bakers_apron', 'damp_greaves', 'brawn_band', 'nimble_loop'];
   const hotspots = [
     {
       id: 'campfire', x: 250, y: 244, label: '🔥 Rest at Fire', labelX: 250, labelY: 296, color: '#f97316',
@@ -441,7 +536,7 @@ function renderSanctuaryScene(priceFn, onRest, onStash, onBuy, onLeave, restoreA
 // 2. RODENT BLACK MARKET COUNTER SCENE (Zero clipping, bubble sits cleanly ABOVE Rat Fence's head!)
 function renderBlackMarketScene(priceFn, onHeistTalk, onBuy, onLeave, restoreActionsFn) {
   ensureShopVisit('rat_market');
-  const wares = ['martyr_ring', 'pastry_knife', 'parrying_cleaver', 'fungal_hood', 'drain_halberd', 'echo_mandolin'];
+  const wares = ['martyr_ring', 'pastry_knife', 'parrying_cleaver', 'gamblers_cane', 'fungal_hood', 'ram_pole', 'echo_mandolin', 'drain_halberd'];
   const hotspots = [
     {
       id: 'rat_fence', x: 205, y: 215,
@@ -478,8 +573,8 @@ function renderBlackMarketScene(priceFn, onHeistTalk, onBuy, onLeave, restoreAct
     const it = ITEMS[id], cost = priceFn(id);
     const slotKey = `bm_slot_${idx}_${id}`;
     const sold = isShopSlotSold('rat_market', slotKey);
-    const col = idx % 3, row = Math.floor(idx / 3);
-    const ix = 425 + col * 155, iy = 148 + row * 98;
+    const col = idx % 4, row = Math.floor(idx / 4);
+    const ix = 398 + col * 120, iy = 148 + row * 98;
     const canAfford = state.scraps >= cost;
     const rCol = it.rarity === 'rare' ? '#e0a84b' : '#38bdf8';
 
@@ -487,7 +582,7 @@ function renderBlackMarketScene(priceFn, onHeistTalk, onBuy, onLeave, restoreAct
       hotspots.push({
         id: slotKey, x: ix, y: iy, disabled: true,
         label: '✓ SOLD', labelX: ix, labelY: iy + 36, color: '#33455c', labelColor: '#64748b',
-        svg: `<rect x="${ix-36}" y="${iy-24}" width="72" height="48" rx="7" fill="rgba(12,17,24,0.6)" stroke="#2b3b4e" stroke-width="1.6" stroke-dasharray="4 3"/>`
+        svg: `<rect x="${ix-32}" y="${iy-22}" width="64" height="44" rx="7" fill="rgba(12,17,24,0.6)" stroke="#2b3b4e" stroke-width="1.6" stroke-dasharray="4 3"/>`
       });
       return;
     }
@@ -508,7 +603,7 @@ function renderBlackMarketScene(priceFn, onHeistTalk, onBuy, onLeave, restoreAct
         }
       }),
       svg: `
-        <rect x="${ix-36}" y="${iy-24}" width="72" height="48" rx="7" fill="#171326" stroke="${canAfford ? rCol : '#33455c'}" stroke-width="2.2"/>
+        <rect x="${ix-32}" y="${iy-22}" width="64" height="44" rx="7" fill="#171326" stroke="${canAfford ? rCol : '#33455c'}" stroke-width="2.2"/>
         <g transform="translate(${ix-19}, ${iy-19}) scale(0.8)">${stripSvgWrap(svgIcon(it.icon))}</g>`
     });
   });
@@ -720,4 +815,50 @@ function renderDropZoneScene(phase, opts = {}) {
   `;
 
   SceneEngine.render({ sceneId: 'drop_zone', title: 'THE KING\'S PIT — DROP-ZONE', bgSvg, hotspots });
+}
+
+// 7. INTERACTIVE IRON SEAM MINING & SCAVENGING SCENE (Chapter I Raw Iron Gathering)
+function renderIronSeamScene(onMine, onPry, onLuckCheck, onLeave) {
+  const hotspots = [
+    {
+      id: 'ore_main', x: 435, y: 195, label: '⛏ Mine Vein (STR 3+)', labelX: 435, labelY: 268, color: '#e0a84b',
+      ttTitle: 'Main Raw Iron Vein', ttSub: 'STR 3+ • High Metal Yield',
+      ttBody: `Chip out +${state.hero.raceId === 'dwarf' ? 3 : 2} Raw Iron for Gort's Forge (+20 XP).`,
+      onClick: onMine,
+      svg: `
+        <polygon points="380,248 408,142 465,134 494,248" fill="#475569" stroke="#0b1017" stroke-width="3"/>
+        <polygon points="415,212 438,162 464,190 442,228" fill="#cbd5e1" opacity="0.88"/>
+        <circle cx="436" cy="184" r="5" fill="#fde047"/>`
+    },
+    {
+      id: 'ore_loose', x: 610, y: 222, label: '⚡ Pry Shards (DEX 3+)', labelX: 610, labelY: 282, color: '#45b572',
+      ttTitle: 'Loose Iron Shards & Scrap', ttSub: 'DEX 3+ • Clean Salvage',
+      ttBody: 'Pry out +1 Raw Iron & +8 Scraps (+18 XP).',
+      onClick: onPry,
+      svg: `
+        <polygon points="570,256 592,196 634,202 652,256" fill="#334155" stroke="#0b1017" stroke-width="2.5"/>
+        <polygon points="592,238 614,212 630,236" fill="#94a3b8"/>`
+    },
+    {
+      id: 'ore_crack', x: 750, y: 174, label: '🍀 Check Crack (LUCK 3+)', labelX: 750, labelY: 238, color: '#a774e8',
+      ttTitle: 'Deep Cracked Masonry', ttSub: 'LUCK 3+ • Rare Find',
+      ttBody: 'Search behind the old masonry for Raw Iron and a chance at ancient Sun-Brass!',
+      onClick: onLuckCheck,
+      svg: `
+        <path d="M748 118 L734 166 L758 186 L742 224" fill="none" stroke="#0b1017" stroke-width="6" stroke-linecap="round"/>
+        <circle cx="752" cy="176" r="7" fill="#e0a84b" opacity="0.85"/>`
+    },
+    {
+      id: 'ore_leave', x: 882, y: 204, label: '🚪 Move On', labelX: 880, labelY: 292, color: '#38bdf8',
+      ttTitle: 'Leave Iron Seam', ttBody: 'Step back out into the corridors.',
+      onClick: onLeave,
+      svg: `<path d="M844 276 L844 156 Q882 118 920 156 L920 276 Z" fill="#080c12" stroke="#38bdf8" stroke-width="2.5"/>`
+    }
+  ];
+
+  const bgSvg = `
+    ${basePipeRoomBg('#0e141e', '#17212e')}
+    <g transform="translate(160, 224) scale(0.95)">${stripSvgWrap(svgHero(state.hero.classId, state.hero.raceId, state.hero.equip))}</g>
+  `;
+  SceneEngine.render({ sceneId: 'iron_seam', title: 'THE RUSTED IRON SEAM', bgSvg, hotspots });
 }
