@@ -536,7 +536,7 @@ function renderSanctuaryScene(priceFn, onRest, onStash, onBuy, onLeave, restoreA
 // 2. RODENT BLACK MARKET COUNTER SCENE (Zero clipping, bubble sits cleanly ABOVE Rat Fence's head!)
 function renderBlackMarketScene(priceFn, onHeistTalk, onBuy, onLeave, restoreActionsFn) {
   ensureShopVisit('rat_market');
-  const wares = ['martyr_ring', 'pastry_knife', 'parrying_cleaver', 'gamblers_cane', 'fungal_hood', 'ram_pole', 'echo_mandolin', 'drain_halberd'];
+  const wares = ['martyr_ring', 'long_sling', 'parrying_cleaver', 'gamblers_cane', 'fungal_hood', 'ram_pole', 'echo_mandolin', 'drain_halberd'];
   const hotspots = [
     {
       id: 'rat_fence', x: 205, y: 215,

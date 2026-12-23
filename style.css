@@ -1224,3 +1224,151 @@
     padding: 7px 9px; font-size: 12px;
   }
   .ch1-lbl { color: var(--gold); font-weight: 700; }
+
+  /* ==================== MILESTONE 8.2: 5-TILE CORRIDOR & VAULT-SWAP ==================== */
+  .combat-arena {
+    display: none; flex-direction: column; justify-content: space-between;
+    padding: 8px 12px 10px; gap: 6px;
+  }
+  .combat-arena.active { display: flex; }
+
+  .combat-top-row {
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;
+    width: 100%; pointer-events: none;
+  }
+  .combat-top-row > * { pointer-events: auto; }
+  .corridor-legend {
+    background: rgba(14, 20, 29, 0.88); border: 1px solid var(--border);
+    border-radius: 6px; padding: 4px 9px; font-size: 10.5px; color: var(--muted);
+    display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  }
+
+  .combat-lane {
+    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 8px; width: 100%; flex: 1; align-items: end; padding-bottom: 4px;
+  }
+  .lane-tile {
+    height: 100%; min-height: 175px; max-height: 245px;
+    background: linear-gradient(180deg, rgba(16,24,36,0.22) 0%, rgba(16,24,36,0.78) 82%, rgba(28,40,56,0.92) 100%);
+    border: 1.5px solid rgba(74, 96, 122, 0.35); border-radius: 8px;
+    padding: 6px 5px 4px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center;
+    gap: 4px; position: relative; transition: border-color 0.16s, box-shadow 0.16s, background 0.16s;
+  }
+  .lane-tile.is-hero-tile {
+    border-color: rgba(56, 189, 248, 0.65);
+    box-shadow: inset 0 -16px 26px rgba(56, 189, 248, 0.14);
+  }
+  .lane-tile.can-click-step { cursor: pointer; }
+  .lane-tile.can-click-step:hover {
+    border-color: var(--moss); background: rgba(56, 189, 248, 0.14);
+  }
+  .lane-tile.tile-in-range {
+    border-color: var(--gold) !important;
+    box-shadow: inset 0 -22px 30px rgba(224, 168, 75, 0.24), 0 0 12px rgba(224, 168, 75, 0.3);
+  }
+  .lane-tile.tile-step-opt {
+    border-color: var(--emerald) !important; cursor: pointer;
+    box-shadow: inset 0 -22px 30px rgba(69, 181, 114, 0.28), 0 0 12px rgba(69, 181, 114, 0.35);
+  }
+  .lane-tile.tile-swap-opt {
+    border-color: var(--moss) !important; cursor: pointer;
+    box-shadow: inset 0 -22px 30px rgba(56, 189, 248, 0.32), 0 0 14px rgba(56, 189, 248, 0.45);
+  }
+
+  .tile-floor-foot {
+    width: 100%; display: flex; justify-content: space-between; align-items: center;
+    font-family: var(--font-display); font-size: 9.5px; font-weight: 700;
+    color: var(--muted); padding: 2px 4px 0; border-top: 1px solid rgba(255,255,255,0.08);
+  }
+  .tile-d-lbl { font-family: var(--font-ui); font-size: 9.5px; color: #94a3b8; }
+  .tile-empty {
+    flex: 1; width: 100%; display: flex; align-items: center; justify-content: center;
+  }
+  .tile-empty-hint {
+    font-size: 10px; color: var(--moss); opacity: 0.72; text-align: center;
+    background: rgba(12, 18, 28, 0.75); padding: 2px 6px; border-radius: 999px;
+    border: 1px dashed rgba(56, 189, 248, 0.4);
+  }
+
+  .lane-hero-wrap {
+    width: 100%; flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 2px;
+  }
+  .lane-hero-tag {
+    font-family: var(--font-display); font-size: 9.5px; font-weight: 700;
+    color: var(--moss); background: rgba(10, 16, 24, 0.85);
+    border: 1px solid rgba(56, 189, 248, 0.45); border-radius: 999px; padding: 1px 7px;
+  }
+  .lane-hero-actors {
+    display: flex; align-items: flex-end; justify-content: center; position: relative;
+  }
+  .combat-lane .hero-sprite-box {
+    width: 96px; height: 96px; transition: transform 0.22s ease;
+  }
+  .combat-lane .hero-sprite-box.face-left svg { transform: scaleX(-1); }
+  .comp-sprite-mini {
+    width: 48px; height: 48px; margin-left: -18px; margin-bottom: 2px;
+    filter: drop-shadow(0 2px 4px rgba(0,0,0,0.65));
+  }
+
+  .combat-lane .enemy-unit {
+    width: 100%; max-width: none; padding: 5px 6px; gap: 3px;
+  }
+  .combat-lane .enemy-sprite-mini { width: 46px; height: 46px; flex-shrink: 0; }
+  .combat-lane .enemy-sprite-mini.face-right svg { transform: scaleX(-1); }
+  .dist-chip {
+    font-size: 9.5px; font-weight: 800; color: var(--gold);
+    background: rgba(10,15,22,0.85); border: 1px solid rgba(224,168,75,0.45);
+    border-radius: 4px; padding: 0 4px; flex-shrink: 0;
+  }
+  .intent-row { display: flex; justify-content: flex-start; }
+  .intent-badge.move { border-color: #38bdf8; color: #bae6fd; }
+
+  .step-btn-row {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-bottom: 2px;
+  }
+  .step-btn-row .btn {
+    padding: 5px 4px; font-size: 11px; justify-content: center;
+  }
+
+  .game-card.out-of-range { opacity: 0.62; }
+
+  @keyframes vaultRight {
+    0% { transform: translate(-75px, 0) scale(0.95); }
+    48% { transform: translate(-35px, -36px) scale(1.06); }
+    100% { transform: translate(0, 0) scale(1); }
+  }
+  @keyframes vaultLeft {
+    0% { transform: translate(75px, 0) scale(0.95); }
+    48% { transform: translate(35px, -36px) scale(1.06); }
+    100% { transform: translate(0, 0) scale(1); }
+  }
+  @keyframes swapLeft {
+    0% { transform: translateX(70px); }
+    100% { transform: translateX(0); }
+  }
+  @keyframes swapRight {
+    0% { transform: translateX(-70px); }
+    100% { transform: translateX(0); }
+  }
+  @keyframes stepRight {
+    0% { transform: translateX(-55px); }
+    100% { transform: translateX(0); }
+  }
+  @keyframes stepLeft {
+    0% { transform: translateX(55px); }
+    100% { transform: translateX(0); }
+  }
+  .anim-vault-right { animation: vaultRight 0.34s cubic-bezier(0.22, 1, 0.36, 1); }
+  .anim-vault-left { animation: vaultLeft 0.34s cubic-bezier(0.22, 1, 0.36, 1); }
+  .anim-swap-left { animation: swapLeft 0.3s ease-out; }
+  .anim-swap-right { animation: swapRight 0.3s ease-out; }
+  .anim-step-right { animation: stepRight 0.24s ease-out; }
+  .anim-step-left { animation: stepLeft 0.24s ease-out; }
+
+  @media (max-width: 760px) {
+    .corridor-legend { display: none; }
+    .combat-lane { gap: 4px; }
+    .lane-tile { min-height: 145px; padding: 4px 3px 3px; }
+    .combat-lane .hero-sprite-box { width: 66px; height: 66px; }
+    .combat-lane .enemy-sprite-mini { width: 34px; height: 34px; }
+  }

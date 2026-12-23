@@ -1,9 +1,11 @@
 /* ============================================================================
-   9. MULTI-ENEMY COMBAT + MANERGY OVERFLOW SHATTER + PACED VFX ENGINE
+   9. 5-TILE TACTICAL CORRIDOR COMBAT + RANGE BANDS + VAULT-SWAP + COLLISION BONKS
    ============================================================================ */
 let previewCardIdx = null;
 let swipeState = null;
 let combatSessionId = 0;
+let pendingMoveCardIdx = null;
+let hoveredCardIdx = null;
 
 function setCombatBanner(text, kind = '') {
   const el = document.getElementById('combat-banner');
@@ -12,7 +14,7 @@ function setCombatBanner(text, kind = '') {
   el.textContent = text;
   el.className = `combat-banner active ${kind}`;
   clearTimeout(el._t);
-  el._t = setTimeout(() => { el.classList.remove('active'); }, 2200);
+  el._t = setTimeout(() => { el.classList.remove('active'); }, 2300);
 }
 
 function queueUnitAnim(targetKey, animCls) {
@@ -39,6 +41,8 @@ function flushPendingUnitAnims() {
 function clearCombatOverlays() {
   combatSessionId++;
   previewCardIdx = null;
+  pendingMoveCardIdx = null;
+  hoveredCardIdx = null;
   hideCardPreview();
   cleanupSwipePortal();
   hideTouchInspector();
@@ -46,35 +50,160 @@ function clearCombatOverlays() {
   setCombatBanner('');
 }
 
+/* ==================== RANGE BANDS & SPATIAL HELPERS ==================== */
+function getCardRange(card) {
+  if (!card) return null;
+  if (Array.isArray(card.range)) return card.range;
+  if (card.scope === 'SELF') return null;
+  if (card.scope === 'FRONT') return [1, 1];
+  if (card.scope === 'ALL') return [1, 4];
+  if (card.bar === 'ranged') return [2, 3];
+  return [1, 4];
+}
+
+function formatRangeBadge(card) {
+  const r = getCardRange(card);
+  if (!r) return card.moveChoice ? 'MOVE' : 'SELF';
+  if (card.scope === 'ALL') return (r[0] === 1 && r[1] === 4) ? 'ALL' : `ALL D${r[0]}-${r[1]}`;
+  if (r[0] === r[1]) return `D${r[0]}`;
+  return `D${r[0]}-${r[1]}`;
+}
+
+function tileDist(t1, t2) { return Math.abs((t1 || 1) - (t2 || 1)); }
+
+function isEnemyInCardRange(card, e) {
+  const c = state?.combat;
+  if (!c || !e || e.hp <= 0) return false;
+  const r = getCardRange(card);
+  if (!r) return true;
+  const d = tileDist(c.heroTile, e.tile);
+  return d >= r[0] && d <= r[1];
+}
+
+function getValidTargetsForCard(card) {
+  const c = state?.combat;
+  if (!c || !card) return [];
+  const living = c.enemies.filter(e => e.hp > 0);
+  if (card.scope === 'SELF') return [];
+  return living.filter(e => isEnemyInCardRange(card, e));
+}
+
+function getOccupantAt(tile) {
+  const c = state?.combat;
+  if (!c || tile < 1 || tile > 5) return 'wall';
+  if (c.heroTile === tile) return 'hero';
+  const en = c.enemies.find(e => e.hp > 0 && e.tile === tile);
+  return en || null;
+}
+
+function updateHeroFacing() {
+  const c = state?.combat;
+  if (!c) return;
+  const t = c.enemies.find(e => e.uid === c.targetUid && e.hp > 0) || c.enemies.find(e => e.hp > 0);
+  if (t && t.tile !== c.heroTile) {
+    c.heroFacing = t.tile < c.heroTile ? 'left' : 'right';
+  }
+}
+
+function applyTileRangeHighlights(card = null) {
+  const c = state?.combat;
+  const tiles = document.querySelectorAll('#combat-lane .lane-tile');
+  tiles.forEach(tEl => {
+    tEl.classList.remove('tile-in-range', 'tile-step-opt', 'tile-swap-opt');
+    if (!c || c.turnLocked || c.resolving) return;
+    const tNum = Number(tEl.dataset.tile);
+    const d = tileDist(c.heroTile, tNum);
+    if (card) {
+      if (card.moveChoice) {
+        if (d === 1) {
+          const occ = getOccupantAt(tNum);
+          tEl.classList.add(occ && occ !== 'hero' ? 'tile-swap-opt' : 'tile-step-opt');
+        }
+      } else {
+        const r = getCardRange(card);
+        if (r && d >= r[0] && d <= r[1]) tEl.classList.add('tile-in-range');
+      }
+    } else if (pendingMoveCardIdx !== null) {
+      if (d === 1) {
+        const occ = getOccupantAt(tNum);
+        tEl.classList.add(occ && occ !== 'hero' ? 'tile-swap-opt' : 'tile-step-opt');
+      }
+    }
+  });
+}
+
+/* ==================== CARD PREVIEW & MOVE DIRECTION PICKER ==================== */
 function hideCardPreview() {
   previewCardIdx = null;
+  pendingMoveCardIdx = null;
   const bar = document.getElementById('card-preview-bar');
   if (bar) { bar.classList.remove('active'); bar.innerHTML = ''; }
   document.querySelectorAll('.game-card.selected-preview').forEach(el => el.classList.remove('selected-preview'));
+  applyTileRangeHighlights(null);
+}
+
+function showMoveChoiceBar(idx) {
+  const c = state?.combat;
+  if (!c || !c.hand[idx] || c.turnLocked) return;
+  const card = c.hand[idx];
+  pendingMoveCardIdx = idx;
+  previewCardIdx = idx;
+  document.querySelectorAll('.game-card').forEach((el, i) => el.classList.toggle('selected-preview', i === idx));
+  applyTileRangeHighlights(card);
+
+  const leftTile = c.heroTile - 1, rightTile = c.heroTile + 1;
+  const leftOcc = leftTile >= 1 ? getOccupantAt(leftTile) : 'wall';
+  const rightOcc = rightTile <= 5 ? getOccupantAt(rightTile) : 'wall';
+  const leftLbl = leftTile < 1 ? 'Wall' : (leftOcc && leftOcc !== 'hero' ? `◄ Vault-Swap T${leftTile}` : `◄ Step to T${leftTile}`);
+  const rightLbl = rightTile > 5 ? 'Wall' : (rightOcc && rightOcc !== 'hero' ? `► Vault-Swap T${rightTile}` : `► Step to T${rightTile}`);
+
+  const bar = document.getElementById('card-preview-bar');
+  if (!bar) return;
+  bar.innerHTML = `
+    <div class="cpb-info">
+      <div class="cpb-title">
+        <span>👣 ${card.name}</span>
+        <span class="pill" style="border-color:var(--moss); color:var(--moss);">⚡ ${card.ap} AP</span>
+      </div>
+      <div class="cpb-desc">${card.desc}</div>
+      <div class="cpb-hint">Pick a direction below — or click an adjacent highlighted tile on the floor!</div>
+    </div>
+    <div class="cpb-actions">
+      <button class="btn btn-sm btn-moss" ${leftTile < 1 ? 'disabled' : ''} onclick="resolveMoveCard(${idx}, -1)">${leftLbl}</button>
+      <button class="btn btn-sm btn-moss" ${rightTile > 5 ? 'disabled' : ''} onclick="resolveMoveCard(${idx}, 1)">${rightLbl}</button>
+      <button class="btn btn-sm" onclick="hideCardPreview()">✕</button>
+    </div>
+  `;
+  bar.classList.add('active');
 }
 
 function showCardPreview(idx) {
   const c = state?.combat;
   if (!c || !c.hand[idx]) { hideCardPreview(); return; }
   const card = c.hand[idx];
-  const canPlay = c.ap >= card.ap && !c.resolving && !c.turnLocked;
+  const validTargets = getValidTargetsForCard(card);
+  const needsTarget = card.scope !== 'SELF';
+  const hasRange = !needsTarget || validTargets.length > 0;
+  const canPlay = c.ap >= card.ap && !c.resolving && !c.turnLocked && hasRange;
   previewCardIdx = idx;
   document.querySelectorAll('.game-card').forEach((el, i) => el.classList.toggle('selected-preview', i === idx));
+  applyTileRangeHighlights(card);
 
   const bar = document.getElementById('card-preview-bar');
   if (!bar) return;
   const isHeld = c.heldUid === card.uid;
   const blkNote = card.blockDmg ? ` <strong style="color:var(--moss);">(Current Block: +${Math.round((c.block || 0) * card.blockDmg)} dmg)</strong>` : '';
+  const rNote = needsTarget && !hasRange ? ` <strong style="color:var(--crimson);">(Out of range — Step, Swap, or Pin for next turn!)</strong>` : '';
   bar.innerHTML = `
     <div class="cpb-info">
       <div class="cpb-title">
         <span>${card.name}</span>
         <span class="pill" style="border-color:var(--gold); color:var(--gold);">⚡ ${card.ap} AP</span>
-        <span class="pill">${card.scope}</span>
+        <span class="pill" style="border-color:var(--moss); color:var(--moss);">${formatRangeBadge(card)}</span>
         ${card.sourceName ? `<span class="pill cpb-source-pill" style="border-color:${card.isBare ? 'var(--muted)' : 'var(--moss)'}; color:${card.isBare ? 'var(--muted)' : 'var(--moss)'};">${slotBadgeIcon(card.sourceSlot, 12)} ${card.sourceName}</span>` : ''}
       </div>
-      <div class="cpb-desc">${card.desc}${blkNote}</div>
-      <div class="cpb-hint">${canPlay ? '▲ Swipe card up onto the stage (or tap Play) to cast. Pin 1 card to Hold it for next turn.' : (c.turnLocked ? 'Enemy turn in progress...' : 'Not enough AP this turn (you can still Pin it to Hold for next turn).')}</div>
+      <div class="cpb-desc">${card.desc}${blkNote}${rNote}</div>
+      <div class="cpb-hint">${canPlay ? '▲ Swipe card up onto the stage (or tap Play). Pin 1 card to Hold for next turn.' : (c.turnLocked ? 'Enemy turn in progress...' : (!hasRange ? 'Reposition or Pin this card for next turn.' : 'Not enough AP this turn (you can still Pin it to Hold).'))}</div>
     </div>
     <div class="cpb-actions">
       <button class="btn btn-sm ${isHeld ? 'btn-moss' : ''}" ${c.turnLocked ? 'disabled' : ''} onclick="toggleHoldCard(${idx}, event)">${isHeld ? '📌 Held' : '📌 Hold'}</button>
@@ -88,10 +217,13 @@ function showCardPreview(idx) {
 window.playPreviewedCard = () => {
   if (previewCardIdx === null) return;
   const idx = previewCardIdx;
+  const card = state?.combat?.hand?.[idx];
+  if (card?.moveChoice) { showMoveChoiceBar(idx); return; }
   hideCardPreview();
   playCard(idx);
 };
 
+/* ==================== SWIPE PORTAL ==================== */
 function cleanupSwipePortal() {
   const portal = document.getElementById('drag-portal');
   if (portal) {
@@ -106,6 +238,17 @@ function cleanupSwipePortal() {
 }
 
 function attachCardSwipe(el, idx, canPlay) {
+  el.addEventListener('mouseenter', () => {
+    if (!state?.combat || state.combat.turnLocked) return;
+    hoveredCardIdx = idx;
+    applyTileRangeHighlights(state.combat.hand[idx]);
+  });
+  el.addEventListener('mouseleave', () => {
+    if (hoveredCardIdx === idx) hoveredCardIdx = null;
+    if (previewCardIdx !== null && state?.combat?.hand?.[previewCardIdx]) applyTileRangeHighlights(state.combat.hand[previewCardIdx]);
+    else applyTileRangeHighlights(null);
+  });
+
   el.addEventListener('pointerdown', e => {
     if (e.target.closest('.card-hold-btn')) return;
     if (e.button && e.button !== 0) return;
@@ -135,6 +278,7 @@ function attachCardSwipe(el, idx, canPlay) {
       hideCardPreview();
       hideTT();
       el.classList.add('is-dragging');
+      applyTileRangeHighlights(state?.combat?.hand?.[swipeState.idx]);
 
       const portal = document.getElementById('drag-portal');
       const dockRect = document.getElementById('bottom-dock').getBoundingClientRect();
@@ -169,12 +313,15 @@ function attachCardSwipe(el, idx, canPlay) {
       let hitUid = null;
       document.querySelectorAll('.enemy-unit.drop-hover').forEach(n => n.classList.remove('drop-hover'));
       const card = state?.combat?.hand?.[swipeState.idx];
-      if (card && (card.scope === 'FRONT' || card.scope === 'ANY')) {
+      if (card && card.scope !== 'SELF' && card.scope !== 'ALL') {
         const under = document.elementsFromPoint(e.clientX, e.clientY);
         const enemyEl = under.find(n => n.classList && n.classList.contains('enemy-unit') && !n.classList.contains('dead'));
         if (enemyEl && enemyEl.dataset.uid) {
-          hitUid = enemyEl.dataset.uid;
-          enemyEl.classList.add('drop-hover');
+          const enObj = state.combat.enemies.find(x => x.uid === enemyEl.dataset.uid && x.hp > 0);
+          if (enObj && isEnemyInCardRange(card, enObj)) {
+            hitUid = enemyEl.dataset.uid;
+            enemyEl.classList.add('drop-hover');
+          }
         }
       }
       swipeState.hoverEnemyUid = hitUid;
@@ -192,6 +339,7 @@ function attachCardSwipe(el, idx, canPlay) {
     const s = swipeState;
     try { el.releasePointerCapture(e.pointerId); } catch {}
     cleanupSwipePortal();
+    applyTileRangeHighlights(null);
     if (cancelled) return;
 
     if (s.dragging) {
@@ -200,6 +348,12 @@ function attachCardSwipe(el, idx, canPlay) {
         playCard(s.idx);
       }
     } else {
+      const card = state?.combat?.hand?.[s.idx];
+      if (card?.moveChoice && s.canPlay) {
+        AudioEngine.sfx.click();
+        showMoveChoiceBar(s.idx);
+        return;
+      }
       if (e.pointerType === 'touch' || isTouchDevice()) {
         if (previewCardIdx === s.idx) hideCardPreview();
         else { AudioEngine.sfx.click(); showCardPreview(s.idx); }
@@ -214,12 +368,18 @@ function attachCardSwipe(el, idx, canPlay) {
   el.addEventListener('pointercancel', e => finishSwipe(e, true));
 }
 
+/* ==================== COMBAT INITIALIZATION & 5-TILE SETUP ==================== */
 function startCombat(encId, opts = {}) {
   combatSessionId++;
   const enc = ENCOUNTERS[encId];
   const mult = state.strikes >= 1 ? 1.15 : 1;
   renderVisualIntersection([]);
   if (typeof DialogueEngine !== 'undefined') DialogueEngine.clear();
+
+  const heroTile = enc.heroTile || 2;
+  const defaultEnemyTiles = enc.units.length === 1 ? [3] : [3, 5];
+  const enemyTiles = enc.enemyTiles || defaultEnemyTiles;
+
   const enemies = enc.units.map((uKey, idx) => {
     const t = ENEMY_TEMPLATES[uKey];
     state.enemyEncounters[uKey] = (state.enemyEncounters[uKey] || 0) + 1;
@@ -228,19 +388,23 @@ function startCombat(encId, opts = {}) {
     const buffs = [];
     if (opts.startRattled) buffs.push({ id: 'rattled', name: 'Rattled', icon: '🐸', kind: 'violet', turns: 2, val: 0 });
     if (startMn <= 0) buffs.push({ id: 'demoralized', name: 'Demoralized', icon: '💧', kind: 'moss', turns: 99, val: 0 });
+    const tile = enemyTiles[idx] || Math.min(5, heroTile + idx + 1);
     return {
       uid: 'e_' + idx, tKey: uKey, ...t,
       hp: t.maxHp, mn: startMn, block: 0,
       dmg: Math.round(t.dmg * mult), specDmg: Math.round(t.specDmg * mult),
-      row: t.role, buffs
+      tile, row: t.role, buffs
     };
   });
-  if (!enemies.some(e => e.row === 'front') && enemies.length > 0) enemies[0].row = 'front';
+
+  // Auto-target nearest enemy
+  const nearest = [...enemies].sort((a, b) => tileDist(heroTile, a.tile) - tileDist(heroTile, b.tile))[0];
 
   state.combat = {
     sessionId: combatSessionId,
     encId, enc, enemies, resolving: false, turnLocked: false, actingUid: null, pendingAnims: [],
-    targetUid: enemies.find(e => e.row === 'front')?.uid || enemies[0].uid,
+    heroTile, heroFacing: nearest && nearest.tile < heroTile ? 'left' : 'right', braced: false,
+    targetUid: nearest ? nearest.uid : null,
     turn: 1, ap: 3, maxAp: 3, block: 0, tempDodge: 0, openingBlock: opts.startBlock || 0,
     anchorCd: 0, usedAnchors: { class: false, guard: false, moss: false },
     orcSurgeUsed: false, orcSurgeTurns: 0, bonusNextDmg: 0, auditedTurns: 0,
@@ -250,25 +414,76 @@ function startCombat(encId, opts = {}) {
   setDockMode('combat');
   logC(`Battle started: ${enc.title}!`, 'sys');
   if (opts.openerNote) logC(`★ ${opts.openerNote}`, 'gold');
+  const startMnLoss = getAfflictionSum('combatStartMnLoss');
+  if (startMnLoss > 0) {
+    state.hero.mn = Math.max(0, state.hero.mn - startMnLoss);
+    logC(`🔔 Ringing Ears: started battle -${startMnLoss} Manergy!`, 'enemy');
+  }
   setCombatBanner(opts.openerNote ? `★ ${opts.openerNote}` : `⚔ ${enc.title}`, opts.openerNote ? 'gold' : 'sys');
   startPlayerTurn();
   if (!enc.isTutorial && typeof Reactions !== 'undefined') {
-    if (enemies.some(e => e.row === 'back')) Reactions.trigger('dirty_ambush_first');
+    if (enemies.some(e => tileDist(heroTile, e.tile) >= 2)) Reactions.trigger('dirty_ambush_first');
     else Reactions.trigger('race_ambush');
   }
 }
 
+/* ==================== SPATIAL MONSTER AI & INTENT PREDICTION ==================== */
 function getEnemyNextMove(e, turn) {
+  const c = state?.combat;
+  const dist = c ? tileDist(c.heroTile, e.tile) : 1;
+  const minR = e.minR || 1, maxR = e.maxR || (e.role === 'back' ? 3 : 1);
   const dem = e.mn <= 0;
+
+  // Boss: Blind Warden reaches D1-4, shoves at D1 on Warden's Seal
   if (e.isBoss) {
     if (dem) return { type: 'atk', name: 'Weakened Strike', dmg: Math.round(e.dmg * 0.65), drain: 0, desc: 'DEMORALIZED: Reduced strike. Excess MN drain shatters HP!' };
-    if (turn % 3 === 0) return { type: 'guard', name: 'Iron Ward', block: 10, desc: 'Boss gains 10 Block & bolsters Pit Guard (+2 dmg).' };
-    if (turn % 2 === 0 && e.mn >= 6) return { type: 'drain', name: 'Soul Toll', dmg: e.dmg, drain: 6, mnCost: 6, desc: `Deals ${e.dmg} dmg & drains 6 Hero Manergy!` };
-    return { type: 'special', name: 'Warden\'s Seal', dmg: e.specDmg, audit: true, desc: `Heavy ${e.specDmg} dmg + MARKED debuff (+2 incoming dmg for 2T).` };
+    if (turn % 3 === 0) return { type: 'guard', name: 'Iron Ward', block: 10, desc: 'Boss gains 10 Block & bolsters allies (+2 dmg).' };
+    if (turn % 2 === 0 && e.mn >= 6) return { type: 'drain', name: 'Soul Toll', dmg: e.dmg, drain: 6, mnCost: 6, desc: `Dist 1–4: Deals ${e.dmg} dmg & drains 6 Hero Manergy!` };
+    return { type: 'special', name: 'Warden\'s Seal', dmg: e.specDmg, audit: true, pushHero: dist === 1, desc: `Heavy ${e.specDmg} dmg + MARKED (+2 incoming dmg)${dist === 1 ? ' & Shoves you 1 tile back!' : '.'}` };
   }
+
+  // Too far away to strike -> Advance or Charge-Special!
+  if (dist > maxR) {
+    const isCharge = !dem && e.mn >= 6 && turn % 2 === 0 && dist === maxR + 1;
+    if (isCharge) {
+      return {
+        type: 'special', name: `Charge: ${e.specMove}`, moveDir: 'toward', dmg: e.specDmg, drain: e.drainAtk || 0, mnCost: 6,
+        desc: `Advances 1 tile & strikes for ${e.specDmg} dmg!`
+      };
+    }
+    return {
+      type: 'move', name: 'Advance', moveDir: 'toward', dmg: 0,
+      desc: `Out of range (Dist ${dist}, needs D${minR}–${maxR}): spends turn advancing 1 tile closer.`
+    };
+  }
+
+  // Ranged enemy crowded at Dist 1 (dist < minR) -> Backpedal if space behind, else weakened panic shot!
+  if (dist < minR) {
+    const awayDir = e.tile > c.heroTile ? 1 : -1;
+    const dest = e.tile + awayDir;
+    if (dest >= 1 && dest <= 5 && getOccupantAt(dest) === null) {
+      return {
+        type: 'move', name: 'Backpedal', moveDir: 'away', dmg: 0,
+        desc: `Too close (Dist ${dist}, prefers D${minR}–${maxR}): hops 1 tile back to gain firing distance.`
+      };
+    }
+    const pDmg = Math.max(2, Math.round(e.dmg * 0.65));
+    return {
+      type: 'atk', name: 'Point-Blank Panic', dmg: pDmg, drain: 0,
+      desc: `Cornered at Dist 1: fires a shaky point-blank shot for ${pDmg} dmg.`
+    };
+  }
+
+  // In ideal attack range!
   const isSpec = !dem && e.mn >= 6 && turn % 2 === 0;
   if (dem) return { type: 'atk', name: e.basicMove, dmg: Math.round(e.dmg * 0.65), drain: 0, desc: 'DEMORALIZED: Specials disabled, -35% dmg. Excess MN drain shatters HP!' };
-  if (isSpec) return { type: e.drainAtk ? 'drain' : 'special', name: e.specMove, dmg: e.specDmg, drain: e.drainAtk || 0, mnCost: 6, desc: `${e.specMove}: ${e.specDmg} dmg${e.drainAtk ? ` & -${e.drainAtk} Manergy` : ''}.` };
+  if (isSpec) {
+    return {
+      type: e.drainAtk ? 'drain' : 'special', name: e.specMove, dmg: e.specDmg, drain: e.drainAtk || 0, mnCost: 6,
+      pushHero: !!e.pushSpec && dist === 1,
+      desc: `${e.specMove}: ${e.specDmg} dmg${e.drainAtk ? ` & -${e.drainAtk} MN` : ''}${e.pushSpec && dist === 1 ? ' & Pushes you 1 tile back!' : '.'}`
+    };
+  }
   return { type: e.drainAtk ? 'drain' : 'atk', name: e.basicMove, dmg: e.dmg, drain: e.drainAtk || 0, desc: `${e.basicMove}: ${e.dmg} dmg${e.drainAtk ? ` & -${e.drainAtk} Manergy` : ''}.` };
 }
 
@@ -283,22 +498,24 @@ function drawCards(n) {
 
 function checkFrontlineAdvance() {
   const c = state.combat; if (!c) return;
-  if (!c.enemies.some(e => e.hp > 0 && e.row === 'front')) {
-    let adv = false;
-    c.enemies.forEach(e => { if (e.hp > 0 && e.row === 'back') { e.row = 'front'; adv = true; } });
-    if (adv) logC('Frontline cleared! Backline enemies advance.', 'sys');
+  const cur = c.enemies.find(e => e.uid === c.targetUid && e.hp > 0);
+  if (!cur) {
+    const living = c.enemies.filter(e => e.hp > 0);
+    if (living.length) {
+      living.sort((a, b) => tileDist(c.heroTile, a.tile) - tileDist(c.heroTile, b.tile));
+      c.targetUid = living[0].uid;
+    } else {
+      c.targetUid = null;
+    }
   }
-  const cur = c.enemies.find(e => e.uid === c.targetUid);
-  if (!cur || cur.hp <= 0) {
-    const next = c.enemies.find(e => e.hp > 0 && e.row === 'front') || c.enemies.find(e => e.hp > 0);
-    c.targetUid = next ? next.uid : null;
-  }
+  updateHeroFacing();
 }
 
 function startPlayerTurn() {
   const c = state.combat; if (!c || c.resolving) return;
   c.turnLocked = false;
   c.actingUid = null;
+  c.braced = false;
   hideCardPreview();
   c.block = (c.turn === 1 && c.openingBlock) ? c.openingBlock : 0;
   c.openingBlock = 0;
@@ -314,6 +531,15 @@ function startPlayerTurn() {
   let ap = 3;
   if (state.hero.mn / state.hero.maxMn >= 0.8) { ap += 1; logC('CHARGED (≥80% MN): +1 AP (4 AP)!', 'gold'); }
   else if (state.hero.mn <= 0) { ap = 1; logC('EXHAUSTED (0 MN): 1 AP, -2 rolls, WIS regen disabled!', 'enemy'); }
+  if (c.turn === 1) {
+    const dazeLoss = getAfflictionSum('turn1ApLoss');
+    if (dazeLoss > 0) { ap = Math.max(1, ap - dazeLoss); logC(`🌀 Spore-Dazed: -${dazeLoss} AP on Turn 1!`, 'enemy'); }
+  }
+  const sickDmg = getAfflictionSum('turnHpLoss');
+  if (sickDmg > 0 && state.hero.hp > 1) {
+    damageHero(Math.min(sickDmg, state.hero.hp - 1));
+    logC(`☠ Spore-Sick saps -${sickDmg} HP!`, 'enemy');
+  }
   c.ap = ap; c.maxAp = ap;
 
   const kept = [];
@@ -332,9 +558,214 @@ function startPlayerTurn() {
 window.selectEnemy = (uid) => {
   const c = state.combat; if (!c || c.resolving || c.turnLocked) return;
   const e = c.enemies.find(x => x.uid === uid && x.hp > 0);
-  if (e) { c.targetUid = uid; AudioEngine.sfx.click(); renderCombatUI(); }
+  if (e) {
+    c.targetUid = uid;
+    updateHeroFacing();
+    AudioEngine.sfx.click();
+    renderCombatUI();
+  }
 };
 
+/* ==================== MOVEMENT, VAULT-SWAP & COLLISION BONKS ==================== */
+function applyCollisionBonkToEnemy(e, label = 'BONK!') {
+  if (!e || e.hp <= 0) return;
+  const dmg = 4;
+  e.hp = Math.max(0, e.hp - dmg);
+  const pos = getEnemyFXPos(e.uid, e.tile);
+  AudioEngine.sfx.thud();
+  FX.shake = Math.max(FX.shake, 7);
+  queueUnitAnim(e.uid, 'anim-hit-shake');
+  spawnFloat(pos.x, pos.y - 32, `💥 ${label} -${dmg}`, '#e0a84b');
+  if (e.hp > 0) drainEnemyMn(e, 2);
+}
+
+function applyCollisionBonkToHero(reason = 'COLLISION BONK!') {
+  const c = state?.combat;
+  if (!c) return;
+  let raw = c.braced ? 2 : 4;
+  const blk = Math.min(c.block, raw);
+  c.block -= blk;
+  raw -= blk;
+  const hPos = getHeroFXPos();
+  AudioEngine.sfx.thud();
+  queueUnitAnim('hero', 'anim-hit-shake');
+  if (raw > 0) {
+    damageHero(raw);
+    spawnFloat(hPos.x, hPos.y - 28, `💥 BONK -${raw}`, '#dc4c4c');
+    logC(`💥 ${reason}: You take ${raw} impact dmg${blk ? ` (${blk} blocked)` : ''}!`, 'enemy');
+  } else {
+    spawnFloat(hPos.x, hPos.y - 28, '🛡 BONK BLOCKED!', '#45b572');
+    logC(`🛡 ${reason}: Your Block absorbs the impact!`, 'player');
+  }
+}
+
+function moveHeroTile(dir, apCost = 1, sourceLabel = null) {
+  const c = state?.combat;
+  if (!c || c.resolving || c.turnLocked) return false;
+  if (c.ap < apCost) { showToast(`Need ${apCost} AP to move!`); return false; }
+  const dest = c.heroTile + dir;
+  if (dest < 1 || dest > 5) { showToast('Corridor wall blocks that way!'); return false; }
+
+  const occ = getOccupantAt(dest);
+  c.ap -= apCost;
+  AudioEngine.sfx.whoosh();
+
+  if (occ && occ !== 'hero' && occ !== 'wall') {
+    // VAULT-SWAP! Smooth parabolic hop over adjacent enemy
+    const oldHeroTile = c.heroTile;
+    c.heroTile = dest;
+    occ.tile = oldHeroTile;
+    c.heroFacing = dir > 0 ? 'right' : 'left';
+    queueUnitAnim('hero', dir > 0 ? 'anim-vault-right' : 'anim-vault-left');
+    queueUnitAnim(occ.uid, dir > 0 ? 'anim-swap-left' : 'anim-swap-right');
+    const hPos = getHeroFXPos();
+    spawnFloat(hPos.x, hPos.y - 34, '🤸 VAULT-SWAP!', '#38bdf8');
+    logC(`🤸 ${sourceLabel || 'Vault-Swap'}: Leaped over ${occ.name} (Hero → T${dest}, ${occ.name} → T${oldHeroTile})!`, 'gold');
+    setCombatBanner(`🤸 Vault-Swapped with ${occ.name} onto Tile ${dest}!`, 'player');
+  } else {
+    c.heroTile = dest;
+    c.heroFacing = dir > 0 ? 'right' : 'left';
+    queueUnitAnim('hero', dir > 0 ? 'anim-step-right' : 'anim-step-left');
+    logC(`👣 ${sourceLabel || 'Stepped'} to Tile ${dest}.`, 'player');
+    setCombatBanner(`👣 Moved to Tile ${dest}`, 'sys');
+  }
+  updateHeroFacing();
+  hideCardPreview();
+  renderCombatUI();
+  return true;
+}
+
+window.stepHero = (dir) => { moveHeroTile(dir, 1, null); };
+
+window.onLaneTileClick = (tileNum) => {
+  const c = state?.combat;
+  if (!c || c.resolving || c.turnLocked) return;
+  const diff = tileNum - c.heroTile;
+  if (Math.abs(diff) !== 1) return;
+  if (pendingMoveCardIdx !== null) {
+    resolveMoveCard(pendingMoveCardIdx, diff);
+    return;
+  }
+  // Clicking an empty adjacent floor tile steps there for 1 AP
+  if (getOccupantAt(tileNum) === null) {
+    moveHeroTile(diff, 1, null);
+  }
+};
+
+window.resolveMoveCard = (idx, dir) => {
+  const c = state?.combat;
+  if (!c || c.resolving || c.turnLocked) return;
+  const card = c.hand[idx];
+  if (!card || c.ap < card.ap) return;
+  const dest = c.heroTile + dir;
+  if (dest < 1 || dest > 5) { showToast('Corridor wall blocks that way!'); return; }
+
+  const apCost = card.ap || 0;
+  c.hand.splice(idx, 1);
+  if (c.heldUid === card.uid) c.heldUid = null;
+  pendingMoveCardIdx = null;
+  hideCardPreview();
+
+  moveHeroTile(dir, apCost, card.name);
+
+  // Apply any riders on upgraded movement boots (e.g., Squeaky Vault)
+  const hPos = getHeroFXPos();
+  if (card.dodgeBuff) {
+    c.tempDodge += card.dodgeBuff;
+    spawnFloat(hPos.x, hPos.y - 44, `+${card.dodgeBuff}% DDG`, '#38bdf8');
+  }
+  if (card.block) {
+    const blk = Math.max(1, card.block - getAfflictionSum('blockPen'));
+    c.block += blk;
+    spawnFloat(hPos.x, hPos.y - 20, `+${blk} BLK`, '#45b572');
+  }
+  if (card.draw) drawCards(card.draw);
+
+  c.discard.push(card);
+  checkCombatEnd();
+  if (state.combat) renderCombatUI();
+};
+
+function displaceEnemy(e, dir, kind = 'push') {
+  const c = state?.combat;
+  if (!c || !e || e.hp <= 0 || !dir) return false;
+  const dest = e.tile + dir;
+
+  // Hit Corridor Wall (Tile 1 or Tile 5 edge) -> WALL SLAM!
+  if (dest < 1 || dest > 5) {
+    applyCollisionBonkToEnemy(e, 'WALL SLAM!');
+    if (e.hp > 0) addEnemyBuff(e, 'rattled', 'Rattled', '🐸', 'violet', 2);
+    logC(`💥 WALL SLAM! ${e.name} crushed into the corridor wall (-4 dmg, -2 MN, Rattled 2T)!`, 'gold');
+    return true;
+  }
+
+  const occ = getOccupantAt(dest);
+  if (occ === 'hero') {
+    // COLLISION BONK WITH PLAYER!
+    applyCollisionBonkToEnemy(e, 'BONK!');
+    applyCollisionBonkToHero(`${e.name} slammed into you`);
+    logC(`💥 COLLISION BONK! ${e.name} crashed into you on Tile ${c.heroTile}!`, 'gold');
+    return true;
+  }
+  if (occ && occ !== 'wall') {
+    // COLLISION BONK WITH ANOTHER ENEMY!
+    applyCollisionBonkToEnemy(e, 'BONK!');
+    applyCollisionBonkToEnemy(occ, 'BONK!');
+    logC(`💥 COLLISION BONK! ${e.name} slammed straight into ${occ.name} (-4 dmg & -2 MN to BOTH)!`, 'gold');
+    return true;
+  }
+
+  // Empty tile -> slide smoothly!
+  e.tile = dest;
+  AudioEngine.sfx.whoosh();
+  queueUnitAnim(e.uid, dir > 0 ? 'anim-row-push' : 'anim-row-pull');
+  const pos = getEnemyFXPos(e.uid, dest);
+  spawnFloat(pos.x, pos.y - 34, kind === 'pull' ? '◄ PULLED!' : '► SHOVED!', kind === 'pull' ? '#38bdf8' : '#e0a84b');
+  logC(`${kind === 'pull' ? '◄ Pulled' : '► Pushed'} ${e.name} to Tile ${dest}!`, 'gold');
+  return true;
+}
+
+function pullEnemy(e) {
+  const c = state?.combat;
+  if (!c || !e || e.hp <= 0) return false;
+  const dir = e.tile > c.heroTile ? -1 : 1;
+  return displaceEnemy(e, dir, 'pull');
+}
+
+function pushEnemy(e) {
+  const c = state?.combat;
+  if (!c || !e || e.hp <= 0) return false;
+  const dir = e.tile >= c.heroTile ? 1 : -1;
+  return displaceEnemy(e, dir, 'push');
+}
+
+function pushHeroByEnemy(e) {
+  const c = state?.combat;
+  if (!c || !e) return;
+  if (c.braced) {
+    const hPos = getHeroFXPos();
+    spawnFloat(hPos.x, hPos.y - 32, '🛡 BRACED!', '#45b572');
+    logC(`🛡 BRACED! You hold Tile ${c.heroTile} against ${e.name}'s shove!`, 'player');
+    return;
+  }
+  const dir = c.heroTile <= e.tile ? -1 : 1;
+  const dest = c.heroTile + dir;
+  if (dest < 1 || dest > 5) {
+    applyCollisionBonkToHero('Slammed against the corridor wall');
+    return;
+  }
+  const occ = getOccupantAt(dest);
+  if (occ && occ !== 'hero' && occ !== 'wall') {
+    applyCollisionBonkToHero(`Shoved into ${occ.name}`);
+    applyCollisionBonkToEnemy(occ, 'BONK!');
+    return;
+  }
+  c.heroTile = dest;
+  queueUnitAnim('hero', dir > 0 ? 'anim-step-right' : 'anim-step-left');
+  logC(`► ${e.name} shoves you back to Tile ${dest}!`, 'enemy');
+}
+
+/* ==================== DAMAGE, MANERGY, ANCHORS & BELT ==================== */
 function addEnemyBuff(e, id, name, icon, kind, turns, val = 0) {
   const ex = e.buffs.find(b => b.id === id);
   if (ex) { ex.turns = Math.max(ex.turns, turns); ex.val = val; }
@@ -345,16 +776,16 @@ function hitEnemy(e, baseDmg, drain, label, anim = 'slash') {
   const c = state.combat; AudioEngine.sfx.dice();
   const d20 = Math.floor(Math.random() * 20) + 1;
   const exhPen = state.hero.mn <= 0 ? -2 : 0;
-  let dmg = Math.max(1, baseDmg + exhPen + (e.buffs.some(b => b.id === 'challenged') ? Math.floor(getStat('str') / 2) : 0));
+  let dmg = Math.max(1, baseDmg + exhPen - getAfflictionSum('dmgPen') + (e.buffs.some(b => b.id === 'challenged') ? Math.floor(getStat('str') / 2) : 0));
   if (c.orcSurgeTurns > 0) dmg = Math.round(dmg * 1.3);
   const crit = Math.random() * 100 < getCrit() || d20 === 20;
   if (crit) dmg = Math.round(dmg * 1.75);
 
   const blk = Math.min(e.block || 0, dmg); e.block = (e.block || 0) - blk; dmg -= blk;
   e.hp = Math.max(0, e.hp - dmg);
-  const pos = getEnemyFXPos(e.uid, e.row);
+  const pos = getEnemyFXPos(e.uid, e.tile);
   spawnWeaponAnim(anim, pos.x, pos.y);
-  queueUnitAnim('hero', 'anim-lunge-right');
+  queueUnitAnim('hero', e.tile < c.heroTile ? 'anim-lunge-left' : 'anim-lunge-right');
   queueUnitAnim(e.uid, 'anim-hit-shake');
   if (anim === 'slam') AudioEngine.sfx.thud(); else if (anim === 'projectile') AudioEngine.sfx.gun(); else if (anim === 'shockwave') AudioEngine.sfx.chime(); else AudioEngine.sfx.slash();
   spawnFloat(pos.x, pos.y - 22, `${crit ? 'CRIT ' : ''}-${dmg}`, crit ? '#e0a84b' : '#dc4c4c');
@@ -374,7 +805,7 @@ function drainEnemyMn(e, amt) {
   const drained = Math.min(e.mn, amt);
   const overflow = Math.max(0, amt - e.mn);
   e.mn = Math.max(0, e.mn - drained);
-  const pos = getEnemyFXPos(e.uid, e.row);
+  const pos = getEnemyFXPos(e.uid, e.tile);
 
   if (drained > 0) {
     AudioEngine.sfx.drain();
@@ -388,7 +819,6 @@ function drainEnemyMn(e, amt) {
       logC('Blind Martyr Ring: +1 AP & Draw 1!', 'gold');
     }
   }
-  // Manergy Overflow Shatter: excess drain below 0 deals direct HP damage (bypasses Block!)
   if (overflow > 0 && e.hp > 0) {
     e.hp = Math.max(0, e.hp - overflow);
     AudioEngine.sfx.shatter();
@@ -415,7 +845,7 @@ window.playAnchor = (type) => {
     if (a.id === 'challenge') {
       AudioEngine.sfx.chime();
       addEnemyBuff(target, 'challenged', 'Challenged', '⚔', 'gold', 99);
-      queueUnitAnim('hero', 'anim-lunge-right');
+      queueUnitAnim('hero', c.heroFacing === 'left' ? 'anim-lunge-left' : 'anim-lunge-right');
       setCombatBanner(`⚔ Challenged ${target.name}!`, 'gold');
       logC(`Challenged ${target.name}!`, 'player');
     } else if (a.id === 'heal') {
@@ -441,48 +871,54 @@ window.playAnchor = (type) => {
       logC(`Picked 5 Scraps off ${target.name}!`, 'gold');
     } else if (a.id === 'sound_of_frogs') {
       AudioEngine.sfx.frog();
-      queueUnitAnim('hero', 'anim-lunge-right');
+      queueUnitAnim('hero', c.heroFacing === 'left' ? 'anim-lunge-left' : 'anim-lunge-right');
       const dr = 4 + Math.floor(getStat('cha') / 2);
       let totalShatter = 0;
       c.enemies.filter(e => e.hp > 0).forEach(e => {
-        const pos = getEnemyFXPos(e.uid, e.row);
+        const pos = getEnemyFXPos(e.uid, e.tile);
         spawnWeaponAnim('shockwave', pos.x, pos.y);
+        addEnemyBuff(e, 'rattled', 'Rattled', '🐸', 'violet', 2);
         const res = drainEnemyMn(e, dr);
         totalShatter += res.overflow;
-        if (e.hp > 0) addEnemyBuff(e, 'rattled', 'Rattled', '🐸', 'violet', 2);
       });
-      const shatMsg = totalShatter > 0 ? ` • ${totalShatter} Shatter dmg!` : '';
-      setCombatBanner(`🐸 Sound of Frogs! -${dr} MN & Rattled ALL${shatMsg}`, 'gold');
-      logC(`Sound of Frogs! Drained ${dr} MN & Rattled all foes${shatMsg}`, 'gold');
+      setCombatBanner(`🐸 Sound of Frogs: ALL -${dr} MN & Rattled!${totalShatter ? ` (+${totalShatter} Shatter!)` : ''}`, totalShatter ? 'gold' : 'player');
+      logC(`Sound of Frogs: Drained ${dr} MN & Rattled ALL foes!`, 'gold');
     }
   } else if (type === 'guard') {
-    if (c.ap < 1) return; c.ap -= 1; c.usedAnchors.guard = true;
-    const blk = 5 + Math.floor(getStat('str')/2) + getGuardBonus();
-    c.block += blk; AudioEngine.sfx.block();
+    if (c.ap < 1) return;
+    c.ap -= 1; c.usedAnchors.guard = true;
+    const blk = Math.max(1, 5 + Math.floor(getStat('str')/2) + getGuardBonus() - getAfflictionSum('blockPen'));
+    c.block += blk;
+    c.braced = true;
+    AudioEngine.sfx.block();
     spawnWeaponAnim('guard', hPos.x, hPos.y);
     queueUnitAnim('hero', 'anim-guard-pulse');
-    spawnFloat(hPos.x, hPos.y - 20, `+${blk} BLK`, '#45b572');
-    setCombatBanner(`🛡 Guard: +${blk} Block`, 'player');
-    logC(`Guard: +${blk} Block`, 'player');
-  } else if (type === 'moss') { if (c.ap < 1) return; openCombatMoss(); return; }
-
-  hideTT(); hideCardPreview(); checkFrontlineAdvance(); checkCombatEnd();
-  if (state.combat) renderCombatUI();
+    spawnFloat(hPos.x, hPos.y - 20, `+${blk} BLK • BRACED`, '#45b572');
+    setCombatBanner(`🛡 Guard: +${blk} Block & BRACED (Push-Immune!)`, 'player');
+    logC(`Guard: +${blk} Block & BRACED (immune to Pushes).`, 'player');
+  } else if (type === 'moss') {
+    const avail = Object.keys(state.mossBag).filter(k => state.mossBag[k] > 0);
+    if (c.ap < 1 || !avail.length) return;
+    if (avail.length === 1) {
+      c.ap -= 1; c.usedAnchors.moss = true; consumeMoss(avail[0]);
+      setCombatBanner(`🌿 Ate ${MOSSES[avail[0]].name}!`, 'player');
+      logC(`Ate ${MOSSES[avail[0]].name}!`, 'player');
+    } else {
+      openModal('EAT MOSS IN COMBAT (1 AP)', [], `<div style="display:flex; flex-direction:column; gap:7px;">` +
+        avail.map(k => `<button class="btn btn-moss" onclick="combatEatMoss('${k}')">🌿 ${MOSSES[k].name} (x${state.mossBag[k]}) — ${state.knownMosses.includes(k) ? MOSSES[k].known : MOSSES[k].unknown}</button>`).join('') + `</div>`);
+      return;
+    }
+  }
+  hideTT(); hideCardPreview(); checkFrontlineAdvance(); checkCombatEnd(); if (state.combat) renderCombatUI();
 };
 
-function openCombatMoss() {
-  const avail = Object.values(MOSSES).filter(m => state.mossBag[m.id] > 0);
-  if (!avail.length) { showToast('No moss in pouch!'); return; }
-  openModal('EAT MOSS (1 AP • 1x/Turn)', [], `<div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:8px;">
-    ${avail.map(m => `<div class="opt-card" onclick="eatCombatMoss('${m.id}')"><h4 style="color:${m.color};">${m.name} (x${state.mossBag[m.id]})</h4><p style="font-size:12px; color:var(--muted);">${state.knownMosses.includes(m.id)?m.known:m.unknown}</p></div>`).join('')}
-  </div>`);
-}
-window.eatCombatMoss = (id) => {
-  closeModal(); const c = state.combat; if (!c || c.resolving || c.turnLocked || c.ap < 1 || c.usedAnchors.moss) return;
-  c.ap -= 1; c.usedAnchors.moss = true; consumeMoss(id);
-  const hPos = getHeroFXPos(); spawnWeaponAnim('heal', hPos.x, hPos.y); queueUnitAnim('hero', 'anim-guard-pulse');
-  setCombatBanner(`🌿 Ate ${MOSSES[id].name}`, 'player');
-  logC(`Ate ${MOSSES[id].name}!`, 'player'); renderCombatUI();
+window.combatEatMoss = (k) => {
+  closeModal();
+  const c = state.combat; if (!c || c.ap < 1 || c.usedAnchors.moss) return;
+  c.ap -= 1; c.usedAnchors.moss = true; consumeMoss(k);
+  setCombatBanner(`🌿 Ate ${MOSSES[k].name}!`, 'player');
+  logC(`Ate ${MOSSES[k].name}!`, 'player');
+  renderCombatUI();
 };
 
 window.useBeltItem = (kind, id) => {
@@ -491,19 +927,19 @@ window.useBeltItem = (kind, id) => {
   const hPos = getHeroFXPos();
   if (kind === 'vial') {
     if ((state.vialCharges[id] || 0) <= 0) return;
-    c.ap -= 1; state.vialCharges[id] = 0; AudioEngine.sfx.chime(); healHero(8, 6);
+    c.ap -= 1; state.vialCharges[id]--; healHero(8, 6); AudioEngine.sfx.chime();
     spawnWeaponAnim('heal', hPos.x, hPos.y); queueUnitAnim('hero', 'anim-guard-pulse');
-    spawnFloat(hPos.x, hPos.y - 20, '+8 HP / +6 MN', '#45b572');
-    setCombatBanner('🧪 Vial of Holy Grease: +8 HP, +6 MN', 'gold');
-    logC('Vial of Holy Grease: +8 HP, +6 MN!', 'gold');
+    spawnFloat(hPos.x, hPos.y - 22, '+8 HP / +6 MN', '#45b572');
+    setCombatBanner('🧪 Holy Grease: +8 HP & +6 Manergy!', 'player');
+    logC('Drank Holy Grease: +8 HP & +6 Manergy!', 'player');
   } else {
     const idx = state.inventory.indexOf(id); if (idx === -1) return;
     if ((id === 'pocket_sand' || id === 'rusted_shiv') && !target) return;
     c.ap -= 1; state.inventory.splice(idx, 1);
     if (id === 'stale_hardtack') {
-      AudioEngine.sfx.moss(); healHero(8, 0); state.satiety = Math.min(10, state.satiety + 2);
-      spawnWeaponAnim('heal', hPos.x, hPos.y);
-      setCombatBanner('🍞 Stale Hardtack: +8 HP, +2 Satiety', 'player');
+      healHero(8, 0); state.satiety = Math.min(10, state.satiety + 2); AudioEngine.sfx.moss();
+      spawnWeaponAnim('heal', hPos.x, hPos.y); spawnFloat(hPos.x, hPos.y - 22, '+8 HP / +2 SAT', '#df8538');
+      setCombatBanner('🍞 Stale Hardtack: +8 HP & +2 Satiety!', 'player');
       logC('Stale Hardtack: +8 HP, +2 Satiety.', 'player');
     } else if (id === 'pocket_sand') {
       addEnemyBuff(target, 'blind', 'Blinded', '💨', 'bad', 2);
@@ -515,7 +951,6 @@ window.useBeltItem = (kind, id) => {
   }
   hideTT(); hideCardPreview(); checkFrontlineAdvance(); checkCombatEnd(); if (state.combat) renderCombatUI();
 };
-
 
 window.toggleHoldCard = (idx, ev) => {
   if (ev) { ev.stopPropagation(); ev.preventDefault(); }
@@ -530,52 +965,7 @@ window.toggleHoldCard = (idx, ev) => {
   if (previewCardIdx === idx) showCardPreview(idx);
 };
 
-function pullEnemy(e) {
-  const c = state.combat;
-  if (!c || !e || e.hp <= 0) return false;
-  if (e.row === 'back') {
-    e.row = 'front';
-    const pos = getEnemyFXPos(e.uid, 'front');
-    AudioEngine.sfx.whoosh();
-    queueUnitAnim(e.uid, 'anim-row-pull');
-    spawnFloat(pos.x, pos.y - 34, '◄ PULLED!', '#38bdf8');
-    logC(`◄ ${e.name} yanked into the FRONTLINE!`, 'gold');
-    return true;
-  }
-  return false;
-}
-
-function pushEnemy(e) {
-  const c = state.combat;
-  if (!c || !e || e.hp <= 0) return false;
-  if (e.row === 'front') {
-    const backAllies = c.enemies.filter(x => x.hp > 0 && x.uid !== e.uid && x.row === 'back');
-    const otherFront = c.enemies.filter(x => x.hp > 0 && x.uid !== e.uid && x.row === 'front');
-    if (backAllies.length > 0 || otherFront.length > 0) {
-      e.row = 'back';
-      queueUnitAnim(e.uid, 'anim-row-push');
-      if (otherFront.length === 0 && backAllies.length > 0) {
-        backAllies[0].row = 'front';
-        queueUnitAnim(backAllies[0].uid, 'anim-row-pull');
-        logC(`► Shoved ${e.name} to Backline — ${backAllies[0].name} exposed in FRONTLINE!`, 'gold');
-      } else {
-        logC(`► Shoved ${e.name} into the BACKLINE!`, 'gold');
-      }
-      const pos = getEnemyFXPos(e.uid, 'back');
-      spawnFloat(pos.x, pos.y - 34, '► SHOVED!', '#e0a84b');
-      return true;
-    }
-    addEnemyBuff(e, 'rattled', 'Rattled', '🐸', 'violet', 2);
-    drainEnemyMn(e, 3);
-    const pos = getEnemyFXPos(e.uid, e.row);
-    queueUnitAnim(e.uid, 'anim-hit-shake');
-    spawnFloat(pos.x, pos.y - 34, '💥 WALL SLAM!', '#e0a84b');
-    logC(`💥 ${e.name} slammed into the back wall (Rattled 2T & -3 MN)!`, 'gold');
-    return true;
-  }
-  return false;
-}
-
+/* ==================== PLAY CARD (RANGE-VALIDATED + LUNGE / HOP / PUSH / PULL) ==================== */
 function calcCardDamage(card, target) {
   const c = state.combat;
   let total = 0;
@@ -597,22 +987,55 @@ function calcCardDamage(card, target) {
 function playCard(idx) {
   const c = state.combat; if (!c || c.resolving || c.turnLocked) return;
   const card = c.hand[idx]; if (!card || c.ap < card.ap) return;
-  const target = c.enemies.find(e => e.uid === c.targetUid && e.hp > 0);
-  const living = c.enemies.filter(e => e.hp > 0);
 
-  if (card.scope === 'FRONT') {
-    if (!target) return;
-    if (target.row === 'back' && c.enemies.some(e => e.hp > 0 && e.row === 'front')) {
-      showToast('⚔ Melee blocked! Target a FRONTLINE enemy first.');
-      return;
+  if (card.moveChoice) { showMoveChoiceBar(idx); return; }
+
+  let target = c.enemies.find(e => e.uid === c.targetUid && e.hp > 0);
+  const validTargets = getValidTargetsForCard(card);
+  const r = getCardRange(card);
+
+  if (card.scope !== 'SELF') {
+    if (card.scope === 'ALL') {
+      if (!validTargets.length) {
+        showToast(`🎯 No enemies in range (${formatRangeBadge(card)})!`);
+        return;
+      }
+    } else {
+      if (!target || !isEnemyInCardRange(card, target)) {
+        if (validTargets.length === 1) {
+          target = validTargets[0];
+          c.targetUid = target.uid;
+          updateHeroFacing();
+        } else if (validTargets.length > 1) {
+          showToast(`🎯 Target is out of range! Click an enemy in ${formatRangeBadge(card)} first.`);
+          showCardPreview(idx);
+          return;
+        } else {
+          showToast(`🎯 Out of range! Needs ${formatRangeBadge(card)} — Step, Swap, or Hold this card.`);
+          return;
+        }
+      }
     }
   }
-  if (card.scope === 'ANY' && !target) return;
 
-  c.ap -= card.ap; c.hand.splice(idx, 1); if (c.heldUid === card.uid) c.heldUid = null; AudioEngine.sfx.card(); hideTT(); hideCardPreview();
+  c.ap -= card.ap; c.hand.splice(idx, 1); if (c.heldUid === card.uid) c.heldUid = null;
+  AudioEngine.sfx.card(); hideTT(); hideCardPreview();
+
+  // Optional Lunge toward target before melee hit (e.g., Low Lunge at Dist 2)
+  if (card.lunge && target && tileDist(c.heroTile, target.tile) > 1) {
+    const dir = target.tile > c.heroTile ? 1 : -1;
+    const dest = c.heroTile + dir;
+    if (dest >= 1 && dest <= 5 && getOccupantAt(dest) === null) {
+      c.heroTile = dest;
+      c.heroFacing = dir > 0 ? 'right' : 'left';
+      queueUnitAnim('hero', dir > 0 ? 'anim-step-right' : 'anim-step-left');
+      logC(`► Lunged onto Tile ${dest}!`, 'player');
+    }
+  }
+
   const anim = card.anim || 'slash';
   const hasAttack = !!(card.dmg || card.dice);
-  const targets = card.scope === 'ALL' ? living : ((card.scope === 'FRONT' || card.scope === 'ANY') && target ? [target] : []);
+  const targets = card.scope === 'ALL' ? validTargets : (card.scope !== 'SELF' && target ? [target] : []);
   const hPos = getHeroFXPos();
 
   if (targets.length && (hasAttack || card.drain || card.bleed || card.blind || card.rattle || card.pull || card.push || card.wildLuck)) {
@@ -657,9 +1080,23 @@ function playCard(idx) {
     if (consumeBonus) c.bonusNextDmg = 0;
   }
 
+  // Hop Back after shot (or Wall-Kick enemy away if hero's back is against Tile 1 / Tile 5!)
+  if (card.hopBack && target) {
+    const awayDir = c.heroTile < target.tile ? -1 : 1;
+    const dest = c.heroTile + awayDir;
+    if (dest >= 1 && dest <= 5 && getOccupantAt(dest) === null) {
+      c.heroTile = dest;
+      queueUnitAnim('hero', awayDir > 0 ? 'anim-step-right' : 'anim-step-left');
+      logC(`◄ Hopped back to Tile ${dest}!`, 'player');
+    } else if (target.hp > 0) {
+      logC(`⚡ Wall-Kick! Cornered on Tile ${c.heroTile}, recoil shoves ${target.name} back!`, 'gold');
+      pushEnemy(target);
+    }
+  }
+
   const selfParts = [];
   if (card.block) {
-    const blk = card.block + (card.blockScale ? Math.floor(getStat(card.blockScale) / 2) : 0);
+    const blk = Math.max(1, card.block + (card.blockScale ? Math.floor(getStat(card.blockScale) / 2) : 0) - getAfflictionSum('blockPen'));
     c.block += blk;
     selfParts.push(`+${blk} Blk`);
     if (!hasAttack) { AudioEngine.sfx.block(); spawnWeaponAnim('guard', hPos.x, hPos.y); queueUnitAnim('hero', 'anim-guard-pulse'); }
@@ -698,12 +1135,37 @@ function playCard(idx) {
   if (state.combat) renderCombatUI();
 }
 
+/* ==================== ENEMY TURN (SPATIAL MOVEMENT + ATTACKS) ==================== */
+function moveEnemyOneStep(e, mode) {
+  const c = state?.combat;
+  if (!c || !e || e.hp <= 0) return false;
+  const towardDir = c.heroTile > e.tile ? 1 : -1;
+  const dir = mode === 'away' ? -towardDir : towardDir;
+  const dest = e.tile + dir;
+  if (dest < 1 || dest > 5) return false;
+  const occ = getOccupantAt(dest);
+  if (occ === 'hero' || occ === 'wall') return false;
+  if (occ) {
+    // Ally-Swap so melee monsters never traffic-jam behind their own ranged ally!
+    const oldTile = e.tile;
+    e.tile = dest;
+    occ.tile = oldTile;
+    queueUnitAnim(e.uid, dir > 0 ? 'anim-row-push' : 'anim-row-pull');
+    queueUnitAnim(occ.uid, dir > 0 ? 'anim-row-pull' : 'anim-row-push');
+    return true;
+  }
+  e.tile = dest;
+  queueUnitAnim(e.uid, dir > 0 ? 'anim-row-push' : 'anim-row-pull');
+  return true;
+}
+
 function endPlayerTurn() {
   const c = state.combat; if (!c || c.resolving || c.turnLocked) return;
   hideCardPreview();
   c.turnLocked = true;
   const sid = c.sessionId;
-  const actingList = c.enemies.filter(x => x.hp > 0);
+  // Nearest enemies act first so frontliners advance/attack before backliners
+  const actingList = c.enemies.filter(x => x.hp > 0).sort((a, b) => tileDist(c.heroTile, a.tile) - tileDist(c.heroTile, b.tile));
   renderCombatUI();
 
   let idx = 0;
@@ -711,7 +1173,6 @@ function endPlayerTurn() {
     const cur = state?.combat;
     if (!cur || cur.resolving || cur.sessionId !== sid) return;
 
-    // Skip any enemy that died from bleed or earlier triggers
     while (idx < actingList.length && actingList[idx].hp <= 0) idx++;
 
     if (idx >= actingList.length || state.hero.hp <= 0) {
@@ -743,7 +1204,7 @@ function endPlayerTurn() {
     const e = actingList[idx++];
     cur.actingUid = e.uid;
     const hPos = getHeroFXPos();
-    const ePos = getEnemyFXPos(e.uid, e.row);
+    const ePos = getEnemyFXPos(e.uid, e.tile);
 
     const bleed = e.buffs.find(b => b.id === 'bleed');
     if (bleed) {
@@ -763,7 +1224,12 @@ function endPlayerTurn() {
     const mv = getEnemyNextMove(e, cur.turn);
     if (mv.mnCost) e.mn = Math.max(0, e.mn - mv.mnCost);
 
-    if (mv.type === 'guard') {
+    if (mv.type === 'move') {
+      const moved = moveEnemyOneStep(e, mv.moveDir || 'toward');
+      AudioEngine.sfx.whoosh();
+      setCombatBanner(moved ? `👣 ${e.name} ${mv.name}s to Tile ${e.tile}!` : `👣 ${e.name} holds Tile ${e.tile}.`, 'enemy');
+      logC(moved ? `${e.name} ${mv.name}s to Tile ${e.tile}.` : `${e.name} cannot advance.`, 'enemy');
+    } else if (mv.type === 'guard') {
       e.block = (e.block || 0) + mv.block;
       cur.enemies.forEach(ally => { if (ally.uid !== e.uid && ally.hp > 0) ally.dmg += 2; });
       AudioEngine.sfx.block();
@@ -772,8 +1238,9 @@ function endPlayerTurn() {
       setCombatBanner(`🛡 ${e.name}: ${mv.name} (+${mv.block} Block)`, 'enemy');
       logC(`${e.name} uses ${mv.name}: +${mv.block} Block & bolsters allies!`, 'enemy');
     } else {
-      queueUnitAnim(e.uid, 'anim-lunge-left');
-      let raw = mv.dmg + (cur.auditedTurns > 0 ? 2 : 0);
+      if (mv.moveDir) moveEnemyOneStep(e, mv.moveDir);
+      queueUnitAnim(e.uid, cur.heroTile < e.tile ? 'anim-lunge-left' : 'anim-lunge-right');
+      let raw = mv.dmg + (cur.auditedTurns > 0 ? 2 : 0) + getAfflictionSum('incomingDmg');
       if (e.buffs.some(b => b.id === 'blind')) raw = Math.round(raw * 0.65);
       if (e.buffs.some(b => b.id === 'rattled')) raw = Math.round(raw * 0.8);
       const chaRead = getEnemyIntentIntel(e);
@@ -813,6 +1280,7 @@ function endPlayerTurn() {
           spawnFloat(hPos.x, hPos.y + 8, `-${dr} MN`, '#38bdf8');
           logC(`${e.name} drains ${dr} Manergy!`, 'enemy');
         }
+        if (mv.pushHero && state.hero.hp > 0) pushHeroByEnemy(e);
       }
     }
 
@@ -824,6 +1292,7 @@ function endPlayerTurn() {
   setTimeout(stepEnemy, 120);
 }
 
+/* ==================== LOOT, VICTORY & CHAPTER I SUMMARY ==================== */
 function pickEncounterDrop(enc) {
   const owned = new Set([...state.inventory, ...Object.values(state.hero.equip).filter(Boolean)]);
   if (enc.drop && (!owned.has(enc.drop) || enc.drop === 'ted_barrel' || enc.drop === 'relic_censer')) return enc.drop;
@@ -935,6 +1404,7 @@ function checkCombatEnd() {
 
 function logC(msg, cls = '') { if (!state.combat) return; state.combat.log.unshift({ msg, cls }); if (state.combat.log.length > 25) state.combat.log.pop(); }
 
+/* ==================== RENDER 5-TILE CORRIDOR UI ==================== */
 function renderCombatUI() {
   const c = state.combat; if (!c) return;
   updateHUD();
@@ -943,73 +1413,122 @@ function renderCombatUI() {
   if (h.mn / h.maxMn >= 0.8) hBuffs.push({ t: '⚡ CHARGED', cls: 'gold', desc: '≥80% Manergy: +1 AP.' });
   if (h.mn <= 0) hBuffs.push({ t: '☠ EXHAUSTED', cls: 'bad', desc: '0 MN: 1 AP, -2 rolls, NO passive WIS regen!' });
   if (c.block > 0) hBuffs.push({ t: `🛡 BLK ${c.block}`, cls: 'good', desc: `Blocks ${c.block} damage.` });
+  if (c.braced) hBuffs.push({ t: '⚓ BRACED', cls: 'good', desc: 'Immune to enemy Push/Pull & halves Collision Bonk dmg until next turn.' });
   if (c.tempDodge > 0) hBuffs.push({ t: `💨 +${c.tempDodge}% DDG`, cls: 'moss', desc: `Total Dodge this turn: ${getDodge()}%.` });
   if (c.bonusNextDmg > 0) hBuffs.push({ t: `⚔ +${c.bonusNextDmg} NEXT`, cls: 'gold', desc: `+${c.bonusNextDmg} damage on your next attack.` });
   if (c.auditedTurns > 0) hBuffs.push({ t: `👁 MARKED ${c.auditedTurns}T`, cls: 'bad', desc: '+2 incoming damage.' });
   if (c.orcSurgeTurns > 0) hBuffs.push({ t: `🔥 SURGE ${c.orcSurgeTurns}T`, cls: 'gold', desc: '+30% dmg & healing.' });
+  (state.afflictions || []).forEach(a => {
+    const d = AFFLICTIONS[a.id];
+    if (d) hBuffs.push({ t: `${d.icon} ${d.name.toUpperCase()}`, cls: 'bad', desc: `${d.desc} (${a.rooms} rooms left)` });
+  });
 
   document.getElementById('combat-hero-hud').innerHTML = `
-    <div style="display:flex; justify-content:space-between; font-size:12px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:12px;">
       <strong class="display" style="color:var(--gold);">Lv ${h.level} ${CLASSES[h.classId].name}</strong>
-      <span style="color:var(--muted);">${RACES[h.raceId].name}</span>
+      <span class="pill" style="border-color:var(--moss); color:var(--moss);">Tile ${c.heroTile}/5</span>
     </div>
     <div class="buff-tray">${hBuffs.map(b => `<span class="buff-pill ${b.cls}" data-tt-title="${b.t}" data-tt-body="${b.desc}">${b.t}</span>`).join('') || '<span style="font-size:10px; color:var(--muted);">No active statuses</span>'}</div>
   `;
-  document.getElementById('combat-hero-sprite').innerHTML = svgHero(h.classId, h.raceId, h.equip);
-  document.getElementById('combat-comp-sprite').innerHTML = (state.activeCompanion && state.companions[state.activeCompanion]?.bonded) ? svgCompanion(state.activeCompanion) : '';
 
-  const renderCol = (row, title) => {
-    const units = c.enemies.filter(e => e.row === row);
-    return `<div class="col-label">${title}</div>` + units.map(e => {
-      const dead = e.hp <= 0, isT = c.targetUid === e.uid && !dead, isAct = c.actingUid === e.uid && !dead;
-      const mv = getEnemyNextMove(e, c.turn);
-      const nextMv = getEnemyNextMove(e, c.turn + 1);
-      const intel = getEnemyIntentIntel(e);
+  // Render the 5 Corridor Tiles
+  for (let tNum = 1; tNum <= 5; tNum++) {
+    const tileEl = document.querySelector(`#combat-lane .lane-tile[data-tile="${tNum}"]`);
+    if (!tileEl) continue;
+    const dFromHero = tileDist(c.heroTile, tNum);
+    const isHero = c.heroTile === tNum;
+    const en = c.enemies.find(e => e.hp > 0 && e.tile === tNum);
+
+    tileEl.classList.toggle('is-hero-tile', isHero);
+    tileEl.classList.toggle('has-enemy-tile', !!en);
+    tileEl.classList.toggle('can-click-step', !locked && !en && dFromHero === 1 && c.ap >= 1);
+
+    let unitHtml = '';
+    if (isHero) {
+      const hasComp = state.activeCompanion && state.companions[state.activeCompanion]?.bonded;
+      const flipCls = c.heroFacing === 'left' ? 'face-left' : '';
+      unitHtml = `
+        <div class="lane-hero-wrap">
+          <div class="lane-hero-tag">YOU • T${tNum}</div>
+          <div class="lane-hero-actors">
+            <div class="hero-sprite-box ${flipCls}" id="combat-hero-sprite">${svgHero(h.classId, h.raceId, h.equip)}</div>
+            ${hasComp ? `<div class="comp-sprite-mini">${svgCompanion(state.activeCompanion)}</div>` : ''}
+          </div>
+        </div>
+      `;
+    } else if (en) {
+      const isT = c.targetUid === en.uid, isAct = c.actingUid === en.uid;
+      const mv = getEnemyNextMove(en, c.turn);
+      const nextMv = getEnemyNextMove(en, c.turn + 1);
+      const intel = getEnemyIntentIntel(en);
       let intTxt = '?', intCls = 'cryptic';
       let intBody = `CHA ${intel.effCha} vs Cunning ${intel.cunning} (Need CHA ${intel.cunning}+ for Move Type).`;
       if (intel.tier >= 3) {
-        intTxt = mv.type === 'guard' ? `★ 🛡 ${mv.name}` : `★ ⚔ ${mv.name} • ${mv.dmg}`;
+        intTxt = mv.type === 'guard' ? `★ 🛡 ${mv.name}` : (mv.type === 'move' ? `★ 👣 ${mv.name}` : `★ ⚔ ${mv.name} • ${mv.dmg}`);
         intCls = mv.type;
-        intBody = `${mv.desc} | ★ Telegraphed (CHA ${intel.effCha} vs Cunning ${intel.cunning}): Next turn → ${nextMv.name}. (+10% Dodge vs this foe!)`;
+        intBody = `${mv.desc} | ★ Telegraphed: Next turn → ${nextMv.name}. (+10% Dodge!)`;
       } else if (intel.tier >= 2) {
-        intTxt = mv.type === 'guard' ? `🛡 ${mv.name}` : `⚔ ${mv.name} • ${mv.dmg}`;
+        intTxt = mv.type === 'guard' ? `🛡 ${mv.name}` : (mv.type === 'move' ? `👣 ${mv.name}` : `⚔ ${mv.name} • ${mv.dmg}`);
         intCls = mv.type;
-        intBody = `${mv.desc} (CHA ${intel.effCha} vs Cunning ${intel.cunning} • Need +${4 - intel.margin} CHA for Next-Turn Read & +10% Dodge).`;
+        intBody = `${mv.desc} (CHA ${intel.effCha} vs Cunning ${intel.cunning}).`;
       } else if (intel.tier >= 1) {
-        const typeIcons = { atk: '⚔ Attack', special: '⚠ Heavy', drain: '💧 Drain', guard: '🛡 Guard' };
+        const typeIcons = { atk: '⚔ Attack', special: '⚠ Heavy', drain: '💧 Drain', guard: '🛡 Guard', move: '👣 Move' };
         intTxt = typeIcons[mv.type] || '⚔ Attack';
         intCls = mv.type;
-        intBody = `Move Type Read (CHA ${intel.effCha} vs Cunning ${intel.cunning}). Reach CHA ${intel.cunning + 2}+ for exact move & damage.`;
+        intBody = `Move Type Read (CHA ${intel.effCha} vs Cunning ${intel.cunning}).`;
       }
-      return `<div class="enemy-unit ${isT ? 'targeted' : ''} ${isAct ? 'acting-enemy' : ''} ${dead ? 'dead' : ''}" data-uid="${e.uid}" onclick="selectEnemy('${e.uid}')">
-        ${isT ? '<span class="target-reticle">🎯 TARGET</span>' : ''}
-        <div class="enemy-top-row">
-          <span class="enemy-name">${e.name}</span>
-          <span class="intent-badge ${intCls}" data-tt-title="Upcoming Move" data-tt-body="${intBody}">${intTxt}</span>
-        </div>
-        <div class="enemy-mid-row">
-          <div class="enemy-sprite-mini">${svgEnemy(e.sprite)}</div>
-          <div class="enemy-bars">
-            <div class="mini-bar-wrap"><span style="color:var(--crimson); font-size:10px; width:18px;">HP</span><div class="mini-bar" style="flex:1;"><div style="background:var(--crimson); width:${(e.hp/e.maxHp)*100}%;"></div></div><span style="font-size:10.5px;">${e.hp}/${e.maxHp}</span></div>
-            <div class="mini-bar-wrap" data-tt-title="Enemy Manergy" data-tt-body="At 0 MN, enemy is Demoralized and excess Manergy drain deals direct Shatter HP damage!"><span style="color:var(--moss); font-size:10px; width:18px;">MN</span><div class="mini-bar" style="flex:1;"><div style="background:var(--moss); width:${(e.mn/e.maxMn)*100}%;"></div></div><span style="font-size:10.5px;">${e.mn}/${e.maxMn}</span></div>
+      const enemyFaceCls = en.tile < c.heroTile ? 'face-right' : '';
+      const rSpan = `D${en.minR || 1}${en.maxR && en.maxR !== (en.minR || 1) ? '-' + en.maxR : ''}`;
+      unitHtml = `
+        <div class="enemy-unit ${isT ? 'targeted' : ''} ${isAct ? 'acting-enemy' : ''}" data-uid="${en.uid}" onclick="event.stopPropagation(); selectEnemy('${en.uid}')">
+          ${isT ? '<span class="target-reticle">🎯</span>' : ''}
+          <div class="enemy-top-row">
+            <span class="enemy-name">${en.name}</span>
+            <span class="dist-chip">D${dFromHero}</span>
           </div>
+          <div class="intent-row">
+            <span class="intent-badge ${intCls}" data-tt-title="Upcoming Move (Range ${rSpan})" data-tt-body="${intBody}">${intTxt}</span>
+          </div>
+          <div class="enemy-mid-row">
+            <div class="enemy-sprite-mini ${enemyFaceCls}">${svgEnemy(en.sprite)}</div>
+            <div class="enemy-bars">
+              <div class="mini-bar-wrap"><span style="color:var(--crimson); font-size:9.5px; width:15px;">HP</span><div class="mini-bar" style="flex:1;"><div style="background:var(--crimson); width:${(en.hp/en.maxHp)*100}%;"></div></div><span style="font-size:10px;">${en.hp}</span></div>
+              <div class="mini-bar-wrap"><span style="color:var(--moss); font-size:9.5px; width:15px;">MN</span><div class="mini-bar" style="flex:1;"><div style="background:var(--moss); width:${(en.mn/en.maxMn)*100}%;"></div></div><span style="font-size:10px;">${en.mn}</span></div>
+            </div>
+          </div>
+          <div class="buff-tray">${en.block > 0 ? `<span class="buff-pill good">🛡${en.block}</span>` : ''}${en.buffs.map(b => `<span class="buff-pill ${b.kind}" data-tt-title="${b.name}" data-tt-body="${b.turns < 90 ? b.turns + 'T left' : 'Active'}">${b.icon}</span>`).join('')}</div>
         </div>
-        <div class="buff-tray">${e.block > 0 ? `<span class="buff-pill good">🛡 ${e.block}</span>` : ''}${e.buffs.map(b => {
-          const bDesc = b.id === 'demoralized' ? '0 MN: Specials disabled, -35% dmg. Excess MN drain deals direct Shatter HP damage!' : (b.id === 'rattled' ? `-20% outgoing damage (${b.turns}T left).` : (b.turns < 90 ? b.turns + 'T left' : 'Active'));
-          return `<span class="buff-pill ${b.kind}" data-tt-title="${b.name}" data-tt-body="${bDesc}">${b.icon} ${b.name}</span>`;
-        }).join('')}</div>
-      </div>`;
-    }).join('');
-  };
-  document.getElementById('col-frontline').innerHTML = renderCol('front', 'FRONTLINE (MELEE)');
-  document.getElementById('col-backline').innerHTML = renderCol('back', 'BACKLINE (RANGED)');
+      `;
+    } else {
+      const clickHint = (!locked && dFromHero === 1 && c.ap >= 1) ? '<span class="tile-empty-hint">Click: Step (1 AP)</span>' : '';
+      unitHtml = `<div class="tile-empty">${clickHint}</div>`;
+    }
 
+    tileEl.innerHTML = `${unitHtml}<div class="tile-floor-foot"><span>T${tNum}</span>${!isHero ? `<span class="tile-d-lbl">Dist ${dFromHero}</span>` : '<span class="tile-d-lbl" style="color:var(--moss);">HERO</span>'}</div>`;
+  }
+
+  // Anchors Panel: Class Signature, Guard (Braced), Moss, AND Left/Right Step/Vault-Swap (1 AP)!
   const a = CLASSES[h.classId].anchor, totMoss = Object.values(state.mossBag).reduce((s, v) => s + v, 0);
   const cDis = locked || c.usedAnchors.class || c.anchorCd > 0 || c.ap < a.ap || h.mn < a.mn;
   const cTag = c.anchorCd > 0 ? `<span class="status-tag cd">CD ${c.anchorCd}T</span>` : (c.usedAnchors.class ? `<span class="status-tag used">USED</span>` : `<span class="status-tag">${a.ap}AP/${a.mn}M</span>`);
+
+  const lTile = c.heroTile - 1, rTile = c.heroTile + 1;
+  const lOcc = lTile >= 1 ? getOccupantAt(lTile) : 'wall';
+  const rOcc = rTile <= 5 ? getOccupantAt(rTile) : 'wall';
+  const lIsSwap = !!(lOcc && lOcc !== 'hero' && lOcc !== 'wall');
+  const rIsSwap = !!(rOcc && rOcc !== 'hero' && rOcc !== 'wall');
+
   document.getElementById('ui-anchors-list').innerHTML = `
+    <div class="step-btn-row">
+      <button class="btn btn-sm ${lIsSwap ? 'btn-moss' : ''}" onclick="stepHero(-1)" ${locked || c.ap < 1 || lTile < 1 ? 'disabled' : ''} data-tt-title="${lIsSwap ? 'Vault-Swap Left' : 'Step Left'} (1 AP)" data-tt-body="${lIsSwap ? 'Leapfrog over the enemy on Tile ' + lTile + ' and trade tiles!' : 'Move 1 tile left onto Tile ' + lTile + '.'}">
+        ${lIsSwap ? '🤸 ◄ Swap' : '◄ Step'}
+      </button>
+      <button class="btn btn-sm ${rIsSwap ? 'btn-moss' : ''}" onclick="stepHero(1)" ${locked || c.ap < 1 || rTile > 5 ? 'disabled' : ''} data-tt-title="${rIsSwap ? 'Vault-Swap Right' : 'Step Right'} (1 AP)" data-tt-body="${rIsSwap ? 'Leapfrog over the enemy on Tile ' + rTile + ' and trade tiles!' : 'Move 1 tile right onto Tile ' + rTile + '.'}">
+        ${rIsSwap ? 'Swap ► 🤸' : 'Step ►'}
+      </button>
+    </div>
     <button class="btn anchor-btn btn-gold" onclick="playAnchor('class')" ${cDis ? 'disabled' : ''} data-tt-title="${a.name}" data-tt-sub="${a.ap} AP • ${a.mn} MN • ${a.cd}T CD" data-tt-body="${a.desc}"><span>★ ${a.name}</span>${cTag}</button>
-    <button class="btn anchor-btn" onclick="playAnchor('guard')" ${locked || c.usedAnchors.guard || c.ap < 1 ? 'disabled' : ''} data-tt-title="Guard" data-tt-sub="1 AP • 1x/Turn" data-tt-body="Gain ${5 + Math.floor(getStat('str')/2) + getGuardBonus()} Block (5 + STR/2 + gear bonus)."><span>🛡 Guard</span>${c.usedAnchors.guard ? '<span class="status-tag used">USED</span>' : '<span class="status-tag">1 AP</span>'}</button>
+    <button class="btn anchor-btn" onclick="playAnchor('guard')" ${locked || c.usedAnchors.guard || c.ap < 1 ? 'disabled' : ''} data-tt-title="Guard + Braced" data-tt-sub="1 AP • 1x/Turn" data-tt-body="Gain ${Math.max(1, 5 + Math.floor(getStat('str')/2) + getGuardBonus() - getAfflictionSum('blockPen'))} Block & BRACED (immune to Pushes)."><span>🛡 Guard</span>${c.usedAnchors.guard ? '<span class="status-tag used">USED</span>' : '<span class="status-tag">1 AP</span>'}</button>
     <button class="btn anchor-btn btn-moss" onclick="playAnchor('moss')" ${locked || c.usedAnchors.moss || c.ap < 1 || totMoss <= 0 ? 'disabled' : ''} data-tt-title="Eat Moss" data-tt-sub="1 AP • 1x/Turn" data-tt-body="Eat carried moss (breaks Exhaustion!)."><span>🌿 Moss (${totMoss})</span>${c.usedAnchors.moss ? '<span class="status-tag used">USED</span>' : '<span class="status-tag">1 AP</span>'}</button>
   `;
 
@@ -1039,25 +1558,30 @@ function renderCombatUI() {
 
   const handEl = document.getElementById('ui-hand-row'); handEl.innerHTML = '';
   c.hand.forEach((card, idx) => {
-    const canPlay = !locked && c.ap >= card.ap;
+    const needsTarget = card.scope !== 'SELF';
+    const hasValidTarget = !needsTarget || getValidTargetsForCard(card).length > 0;
+    const canPlay = !locked && c.ap >= card.ap && hasValidTarget;
     const isHeld = c.heldUid === card.uid;
+    const rangeLbl = formatRangeBadge(card);
     const blkHint = card.blockDmg ? ` [Current Block: +${Math.round((c.block || 0) * card.blockDmg)}]` : '';
+    const oorHint = !hasValidTarget ? ' [OUT OF RANGE — Step, Swap, or Pin for next turn!]' : '';
+
     const el = document.createElement('div');
-    el.className = `game-card ${canPlay ? '' : 'disabled'} ${isHeld ? 'is-held' : ''}`;
+    el.className = `game-card ${canPlay ? '' : 'disabled'} ${!hasValidTarget ? 'out-of-range' : ''} ${isHeld ? 'is-held' : ''}`;
     el.dataset.ttTitle = card.name;
-    el.dataset.ttSub = `${card.ap} AP • ${card.scope}${card.sourceName ? ' • ' + card.sourceName : ''}`;
-    el.dataset.ttBody = card.desc + blkHint;
+    el.dataset.ttSub = `${card.ap} AP • ${rangeLbl}${card.sourceName ? ' • ' + card.sourceName : ''}`;
+    el.dataset.ttBody = card.desc + blkHint + oorHint;
     el.innerHTML = `
       <div class="card-bar bar-${card.bar}">
         <span>⚡ ${card.ap} AP</span>
         <span style="display:inline-flex; align-items:center; gap:4px;">
-          <span>${card.scope}</span>
+          <span>${rangeLbl}</span>
           <button class="card-hold-btn ${isHeld ? 'held' : ''}" ${locked ? 'disabled' : ''} onclick="toggleHoldCard(${idx}, event)" title="${isHeld ? 'Unpin card' : 'Hold this card for next turn (keeps 3-card hand)'}">📌</button>
         </span>
       </div>
       <div class="card-name">${card.name}</div>
       <div class="card-icon">${svgIcon(card.icon)}</div>
-      <div class="card-pills">${(card.pills||[]).map(p=>`<span class="pill">${p}</span>`).join('')}</div>
+      <div class="card-pills">${(card.pills||[]).map(p=>`<span class="pill">${p}</span>`).join('')}${!hasValidTarget ? '<span class="pill" style="border-color:var(--crimson); color:#fca5a5;">Out of Range</span>' : ''}</div>
       <div class="card-source-foot ${card.isBare ? 'bare' : ''}">${slotBadgeIcon(card.sourceSlot, 11)}<span>${isHeld ? 'HELD • ' : ''}${card.sourceName || ''}</span></div>`;
     attachCardSwipe(el, idx, canPlay);
     handEl.appendChild(el);

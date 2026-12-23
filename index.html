@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>Oh No! The Fat Monarch Threw You to The Vaults! — M8 Hold Card, Push/Pull & Ch. I Economy</title>
+<title>Oh No! The Fat Monarch Threw You to The Vaults! — M8.2 5-Tile Corridor & Range Bands</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="assets/art/icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=m8">
+<link rel="stylesheet" href="style.css?v=m8_2">
 </head>
 <body>
 
@@ -125,18 +125,20 @@
     <!-- Explore Mode Hero Overlay -->
     <div class="explore-hero-badge" id="explore-hero-badge"></div>
 
-    <!-- Combat Mode Interactive Arena -->
+    <!-- Combat Mode 5-Tile Tactical Corridor Arena -->
     <div class="combat-arena" id="combat-arena">
-      <div class="hero-side">
+      <div class="combat-top-row">
         <div class="hero-hud-card" id="combat-hero-hud"></div>
-        <div class="hero-actors">
-          <div class="hero-sprite-box" id="combat-hero-sprite"></div>
-          <div class="comp-sprite-box" id="combat-comp-sprite"></div>
+        <div class="corridor-legend" id="combat-corridor-legend">
+          <span>⚔ D1 Close</span><span>•</span><span>🔱 D1-2 Reach</span><span>•</span><span>🏹 D2-3 Ranged</span><span>•</span><span>🎯 D3-4 Long</span><span>•</span><span>✨ D1-4 Magic</span>
         </div>
       </div>
-      <div class="enemy-side">
-        <div class="enemy-col" id="col-frontline"></div>
-        <div class="enemy-col" id="col-backline"></div>
+      <div class="combat-lane" id="combat-lane">
+        <div class="lane-tile" data-tile="1" onclick="onLaneTileClick(1)"></div>
+        <div class="lane-tile" data-tile="2" onclick="onLaneTileClick(2)"></div>
+        <div class="lane-tile" data-tile="3" onclick="onLaneTileClick(3)"></div>
+        <div class="lane-tile" data-tile="4" onclick="onLaneTileClick(4)"></div>
+        <div class="lane-tile" data-tile="5" onclick="onLaneTileClick(5)"></div>
       </div>
     </div>
 
@@ -227,16 +229,16 @@
 <div id="tooltip"></div>
 <div id="toast"></div>
 
-<script src="js/audio.js?v=m8"></script>
-<script src="js/art.js?v=m8"></script>
-<script src="js/data.js?v=m8"></script>
-<script src="js/state.js?v=m8"></script>
-<script src="js/combat.js?v=m8"></script>
-<script src="js/scenes.js?v=m8"></script>
-<script src="js/dialogue.js?v=m8"></script>
-<script src="js/reactions.js?v=m8"></script>
-<script src="js/events.js?v=m8"></script>
-<script src="js/ui.js?v=m8"></script>
-<script src="js/app.js?v=m8"></script>
+<script src="js/audio.js?v=m8_2"></script>
+<script src="js/art.js?v=m8_2"></script>
+<script src="js/data.js?v=m8_2"></script>
+<script src="js/state.js?v=m8_2"></script>
+<script src="js/combat.js?v=m8_2"></script>
+<script src="js/scenes.js?v=m8_2"></script>
+<script src="js/dialogue.js?v=m8_2"></script>
+<script src="js/reactions.js?v=m8_2"></script>
+<script src="js/events.js?v=m8_2"></script>
+<script src="js/ui.js?v=m8_2"></script>
+<script src="js/app.js?v=m8_2"></script>
 </body>
 </html>

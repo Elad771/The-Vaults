@@ -29,7 +29,7 @@ const BARE_SLOT_CARDS = {
     { id: 'bare_footwork', name: 'Scrappy Footwork', ap: 1, scope: 'SELF', bar: 'defense', icon: 'boots', block: 3, nextDmg: 2, pills: ['🛡 +3 Blk', '⚔ +2 Next'], desc: 'Gain 3 Block & +2 dmg on next attack.' }
   ],
   boots: [
-    { id: 'bare_stumble', name: 'Bare Stumble', ap: 1, scope: 'SELF', bar: 'defense', icon: 'boots', block: 2, gainMn: 3, pills: ['🛡 +2 Blk', '💧 +3 MN'], desc: 'Gain 2 Block & restore +3 Manergy.' }
+    { id: 'quick_step_bare', name: 'Quick Step', ap: 0, scope: 'SELF', bar: 'defense', icon: 'boots', moveChoice: true, pills: ['👣 0 AP', '◄► Move 1'], desc: 'Move 1 tile Left or Right (can Vault-Swap an adjacent enemy for free!).' }
   ]
 };
 
@@ -110,15 +110,28 @@ const RACES = {
 
 const MOSSES = {
   blue: { id: 'blue', name: 'Blue Wall-Moss', rarity: 1, color: '#38bdf8', unknown: 'Glowing damp blue fuzz.', known: '+2 Satiety, +4 HP, +4 Manergy. Safe staple.', satiety: 2, hp: 4, mn: 4 },
-  sludge: { id: 'sludge', name: 'Sludge-Coat Moss', rarity: 3, color: '#45b572', unknown: 'Thick oily pipe moss.', known: '+2 Satiety, +2 HP, pauses hunger for 3 rooms.', satiety: 2, hp: 2, mn: 0, slowHunger: 3 },
-  gorge: { id: 'gorge', name: 'Gorge-Spore Moss', rarity: 4, color: '#df8538', unknown: 'Swollen amber spore-bulb.', known: 'Full 10/10 Satiety, costs 20% Max HP.', satiety: 10, hpPctCost: 0.2, mn: 0 },
-  neon: { id: 'neon', name: 'Weeping Neon Moss', rarity: 4, color: '#a774e8', unknown: 'Humming violet-cyan tendrils.', known: '+3 Satiety, +10 MN, True Sight (3 rooms), Hallucinating.', satiety: 3, hp: 0, mn: 10, trueSight: 3, hallucinate: 2 }
+  sludge: { id: 'sludge', name: 'Sludge-Coat Moss', rarity: 3, color: '#45b572', unknown: 'Thick oily moss clinging to stone. (Eating unidentified causes Oily Gut!)', known: '+2 Satiety, +2 HP, pauses hunger for 3 rooms.', satiety: 2, hp: 2, mn: 0, slowHunger: 3, blindAffliction: 'oil_gut', blindMnCost: 3 },
+  gorge: { id: 'gorge', name: 'Gorge-Spore Moss', rarity: 4, color: '#df8538', unknown: 'Swollen amber bulb smelling strangely rich. (Eating unidentified causes Bloated!)', known: 'Full 10/10 Satiety, costs 20% Max HP.', satiety: 10, hpPctCost: 0.2, mn: 0, blindAffliction: 'bloated', blindExtraHpPct: 0.1 },
+  neon: { id: 'neon', name: 'Weeping Neon Moss', rarity: 4, color: '#a774e8', unknown: 'Humming violet tendrils with a sharp incense smell. (Eating unidentified causes Spore-Daze!)', known: '+3 Satiety, +10 MN, True Sight (3 rooms), Hallucinating.', satiety: 3, hp: 0, mn: 10, trueSight: 3, hallucinate: 2, blindAffliction: 'spore_daze', blindHpCost: 4 },
+  rot: { id: 'rot', name: 'Blister-Cap Moss', rarity: 3, color: '#a3e635', toxic: true, unknown: 'Pale yellow-green moss with glossy wet caps.', known: 'TOXIC! Eating raw deals -6 HP & Spore-Sick (3 rooms). Keep for Ch. II brewing or sell.', satiety: 0, hp: 0, mn: 0, rawHpCost: 6, alwaysAffliction: 'spore_sick', blindHpCost: 2 }
+};
+
+// Persistent Punishing Afflictions (from failed Traps or eating raw/unidentified Moss)
+const AFFLICTIONS = {
+  bleeding_ankle: { id: 'bleeding_ankle', name: 'Torn Ankle', icon: '🩸', rooms: 3, dodgePen: 10, walkDmg: 2, desc: 'Lose 2 HP per corridor walked & -10% Dodge in combat.' },
+  scalded: { id: 'scalded', name: 'Scalded', icon: '🔥', rooms: 3, dmgPen: 2, incomingDmg: 2, desc: '-2 attack damage & +2 incoming damage in combat.' },
+  grease_soaked: { id: 'grease_soaked', name: 'Grease-Soaked', icon: '🛢', rooms: 3, dodgePen: 15, blockPen: 2, desc: '-15% Dodge & -2 Block gained from Guard and cards.' },
+  ringing_ears: { id: 'ringing_ears', name: 'Ringing Ears', icon: '🔔', rooms: 3, sensePen: 2, combatStartMnLoss: 4, desc: '-2 effective WIS & CHA for rooms/intents & start fights -4 MN.' },
+  oil_gut: { id: 'oil_gut', name: 'Oily Gut', icon: '🤢', rooms: 2, dodgePen: 10, blockPen: 1, desc: 'Ate unprepared oily moss: -10% Dodge & -1 Block on cards.' },
+  bloated: { id: 'bloated', name: 'Bloated', icon: '🪨', rooms: 2, dodgePen: 15, incomingDmg: 2, desc: 'Ate raw Gorge-Spore blind: -15% Dodge & +2 incoming damage.' },
+  spore_daze: { id: 'spore_daze', name: 'Spore-Dazed', icon: '🌀', rooms: 2, turn1ApLoss: 1, desc: 'Overwhelmed by raw Neon spores: -1 AP on Turn 1 of combat.' },
+  spore_sick: { id: 'spore_sick', name: 'Spore-Sick', icon: '☠', rooms: 3, dmgPen: 2, turnHpLoss: 2, desc: 'Poisoned by Blister-Cap Moss: -2 dmg & lose 2 HP each combat turn!' }
 };
 
 // Physical Trap Hazards (scaled against Relative WIS vs Trap Secrecy)
 const TRAPS = {
   rust_snare: {
-    id: 'rust_snare', name: 'Rusted Rat-Catcher Snare', secrecy: 3, kind: 'snare',
+    id: 'rust_snare', name: 'Rusted Rat-Catcher Snare', secrecy: 3, kind: 'snare', failAffliction: 'bleeding_ankle',
     spotHint: 'Jagged iron jaws half-buried under damp blue moss.',
     caughtText: 'CLANG! A rusted iron rat-catcher snaps shut around your boot, pinning you to the wet cobblestones!',
     disarmStat: 'dex', disarmDc: 3, disarmReward: { scraps: 10, item: 'rusted_shiv', xp: 20 },
@@ -129,7 +142,7 @@ const TRAPS = {
     forceDmg: 5, forceSat: 1, forceMsg: 'You yank your boot free, bruising your ankle (-5 HP, -1 Satiety).'
   },
   steam_vent: {
-    id: 'steam_vent', name: 'Scalding Kitchen Vent', secrecy: 4, kind: 'steam',
+    id: 'steam_vent', name: 'Scalding Kitchen Vent', secrecy: 4, kind: 'steam', failAffliction: 'scalded',
     spotHint: 'A hairline crack in an overhead brass pipe hissing dangerously.',
     caughtText: 'HISS! A pressurized kitchen pipe bursts across the corridor, pinning you behind scalding gravy-steam!',
     disarmStat: 'wis', disarmDc: 3, disarmReward: { scraps: 12, xp: 22 },
@@ -140,7 +153,7 @@ const TRAPS = {
     forceDmg: 6, forceSat: 0, forceMsg: 'You shield your face and sprint straight through the scalding mist (-6 HP).'
   },
   grease_grate: {
-    id: 'grease_grate', name: 'Greased Floor Grate', secrecy: 3, kind: 'grate',
+    id: 'grease_grate', name: 'Greased Floor Grate', secrecy: 3, kind: 'grate', failAffliction: 'grease_soaked',
     spotHint: 'Loose floor grate coated in glistening palace duck fat.',
     caughtText: 'WHOOSH! The greased iron floor grate swings open beneath your feet—you grab the slick rim just above a runoff drop!',
     disarmStat: 'str', disarmDc: 3, disarmReward: { scraps: 14, xp: 20 },
@@ -151,7 +164,7 @@ const TRAPS = {
     forceDmg: 4, forceSat: 1, forceScraps: 6, forceMsg: 'You scramble up covered in cold gravy (-4 HP, -1 Satiety, lost 6 Scraps).'
   },
   tripwire_bell: {
-    id: 'tripwire_bell', name: 'Jailer\'s Tripwire Bell', secrecy: 4, kind: 'wire',
+    id: 'tripwire_bell', name: 'Jailer\'s Tripwire Bell', secrecy: 4, kind: 'wire', failAffliction: 'ringing_ears',
     spotHint: 'A taut copper wire strung ankle-high to an overhead brass bell.',
     caughtText: 'TING-A-LING! Your shin catches a taut copper wire—an overhead alarm bell swings down as a heavy iron counterweight drops!',
     disarmStat: 'dex', disarmDc: 3, disarmReward: { scraps: 12, item: 'pocket_sand', xp: 24 },
@@ -223,10 +236,19 @@ const ITEMS = {
     id: 'gamblers_cane', name: 'Crooked Gambler\'s Cane', slot: 'mainHand', icon: 'dice', rarity: 'rare', price: 38,
     req: { luck: 3 }, scaleStat: 'luck', bonuses: { crit: 12, dodge: 4 },
     cards: [
-      { id: 'roll_bones', name: 'Roll the Bones', ap: 1, scope: 'FRONT', bar: 'melee', icon: 'dice', anim: 'slam', dmg: 3, scale: 'luck', wildLuck: true, pills: ['⚔ 3+LUCK', '🎲 Wild!'], desc: 'Deal 3+LUCK dmg & trigger 1 of 4 wacky LUCK tricks!' },
-      { id: 'cane_yank', name: 'Hooked Cane-Yank', ap: 1, scope: 'ANY', bar: 'ranged', icon: 'hook', anim: 'projectile', dmg: 3, scale: 'luck', pull: true, pills: ['⚔ 3+LUCK', '◄ Pull'], desc: 'Deal 3+LUCK dmg & Pull Backline enemy to Frontline!' }
+      { id: 'roll_bones', name: 'Roll the Bones', ap: 1, scope: 'ANY', range: [1, 2], bar: 'melee', icon: 'dice', anim: 'slam', dmg: 3, scale: 'luck', wildLuck: true, pills: ['🎯 D1-2', '⚔ 3+LUCK', '🎲 Wild!'], desc: 'Reach (Dist 1–2): Deal 3+LUCK dmg & trigger 1 of 4 wacky LUCK tricks!' },
+      { id: 'cane_yank', name: 'Hooked Cane-Yank', ap: 1, scope: 'ANY', range: [1, 3], bar: 'ranged', icon: 'hook', anim: 'projectile', dmg: 3, scale: 'luck', pull: true, pills: ['🎯 D1-3', '⚔ 3+LUCK', '◄ Pull'], desc: 'Dist 1–3: Deal 3+LUCK dmg & Pull enemy 1 tile closer (bonks if Dist 1!).' }
     ],
     desc: 'Weighted with loaded dice—unpredictable, loud, and oddly lucky.'
+  },
+  long_sling: {
+    id: 'long_sling', name: 'Chute-Hunter\'s Long-Sling', slot: 'mainHand', icon: 'sling', rarity: 'uncommon', price: 32,
+    req: { dex: 3 }, scaleStat: 'dex', bonuses: { crit: 10, dodge: 4 },
+    cards: [
+      { id: 'far_shot', name: 'Far-Shot', ap: 1, scope: 'ANY', range: [3, 4], bar: 'ranged', icon: 'sling', anim: 'projectile', dmg: 10, scale: 'dex', pills: ['🎯 D3-4', '⚔ 10+DEX'], desc: 'Long-Ranged (Dist 3–4 ONLY): Heavy snipe for 10+DEX dmg!' },
+      { id: 'hop_pebble', name: 'Hop & Pebble', ap: 1, scope: 'ANY', range: [1, 2], bar: 'ranged', icon: 'sling', anim: 'projectile', dmg: 3, scale: 'dex', hopBack: 1, pills: ['🎯 D1-2', '⚔ 3+DEX', '◄ Hop'], desc: 'Dist 1–2: Deal 3+DEX dmg & Hop 1 tile away (Wall-Kicks foe if cornered!).' }
+    ],
+    desc: 'Braided leather sling built to snipe down long dungeon halls.'
   },
 
   // === LIGHT WEAPONS (fit in EITHER Main Hand or Off-Hand & can swap hands!) ===
@@ -243,7 +265,7 @@ const ITEMS = {
     id: 'stolen_fork', name: 'Bent Silver Fork', slot: 'offHand', light: true, icon: 'knife', rarity: 'common', price: 14,
     bonuses: { dodge: 5, crit: 4 },
     cards: [
-      { id: 'fork_feint', name: 'Silver Feint', ap: 1, scope: 'ANY', bar: 'ranged', icon: 'knife', anim: 'projectile', dmg: 3, scale: 'dex', drain: 3, pills: ['⚔ 3+DEX', '💧 -3'], desc: 'Deal 3+DEX dmg & drain 3 Manergy.' },
+      { id: 'fork_feint', name: 'Silver Feint', ap: 1, scope: 'ANY', range: [2, 3], bar: 'ranged', icon: 'knife', anim: 'projectile', dmg: 4, scale: 'dex', drain: 3, pills: ['🎯 D2-3', '⚔ 4+DEX', '💧 -3'], desc: 'Ranged (Dist 2–3): Deal 4+DEX dmg & drain 3 Manergy.' },
       { id: 'pocket_flick', name: 'Pocket Flick', ap: 1, scope: 'SELF', bar: 'defense', icon: 'boots', block: 3, draw: 1, nextDmg: 2, pills: ['🛡 +3 Blk', '🃏 +1', '⚔ +2'], desc: 'Gain 3 Block, +2 next dmg & draw 1 card.' }
     ],
     desc: 'Monogrammed with the royal crest.'
@@ -271,7 +293,7 @@ const ITEMS = {
     req: { dex: 3 }, bonuses: { dodge: 6, crit: 6 },
     cards: [
       { id: 'offhand_riposte', name: 'Off-Hand Riposte', ap: 1, scope: 'FRONT', bar: 'melee', icon: 'knife', anim: 'slash', dmg: 5, scale: 'dex', block: 4, pills: ['⚔ 5+DEX', '🛡 +4'], desc: 'Deal 5+DEX dmg & gain 4 Block.' },
-      { id: 'feint_slash', name: 'Feint Slash', ap: 1, scope: 'ANY', bar: 'ranged', icon: 'knife', anim: 'projectile', dmg: 4, scale: 'dex', draw: 1, pills: ['⚔ 4+DEX', '🃏 +1'], desc: 'Deal 4+DEX dmg & draw 1 card.' }
+      { id: 'feint_slash', name: 'Thrown Cleaver', ap: 1, scope: 'ANY', range: [2, 3], bar: 'ranged', icon: 'knife', anim: 'projectile', dmg: 5, scale: 'dex', draw: 1, pills: ['🎯 D2-3', '⚔ 5+DEX', '🃏 +1'], desc: 'Ranged (Dist 2–3): Deal 5+DEX dmg & draw 1 card.' }
     ],
     desc: 'Balanced for quick counter-cuts.'
   },
@@ -279,7 +301,7 @@ const ITEMS = {
     id: 'meat_hook', name: 'Butcher\'s Meat-Hook', slot: 'offHand', light: true, icon: 'hook', rarity: 'uncommon', price: 24,
     req: { dex: 2 }, scaleStat: 'dex', bonuses: { crit: 6, dodge: 4 },
     cards: [
-      { id: 'yank_forward', name: 'Yank Forward', ap: 1, scope: 'ANY', bar: 'ranged', icon: 'hook', anim: 'projectile', dmg: 4, scale: 'dex', pull: true, pills: ['⚔ 4+DEX', '◄ Pull'], desc: 'Deal 4+DEX dmg & Pull Backline enemy to Frontline!' },
+      { id: 'yank_forward', name: 'Yank Forward', ap: 1, scope: 'ANY', range: [1, 3], bar: 'ranged', icon: 'hook', anim: 'projectile', dmg: 4, scale: 'dex', pull: true, pills: ['🎯 D1-3', '⚔ 4+DEX', '◄ Pull'], desc: 'Dist 1–3: Deal 4+DEX dmg & Pull enemy 1 tile closer!' },
       { id: 'hook_bleed', name: 'Hook Bleed', ap: 1, scope: 'FRONT', bar: 'melee', icon: 'hook', anim: 'slash', dmg: 5, scale: 'dex', bleed: 2, pills: ['⚔ 5+DEX', '🩸 Bleed'], desc: 'Deal 5+DEX dmg & inflict Bleed (2T).' }
     ],
     desc: 'Heavy kitchen meat-hook that drags cowards straight into melee.'
@@ -300,7 +322,7 @@ const ITEMS = {
     id: 'drain_halberd', name: 'Warden\'s Halberd', slot: 'mainHand', twoHanded: true, icon: 'sword', rarity: 'rare', price: 58,
     req: { level: 2, str: 4, wis: 3 }, scaleStat: 'str', bonuses: { def: 2, crit: 12 },
     cards: [
-      { id: 'pressure_crush', name: 'Pressure Crush', ap: 2, scope: 'FRONT', bar: 'melee', icon: 'sword', anim: 'slam', dmg: 11, scale: 'str', drain: 5, pills: ['⚔ 11+STR', '💧 -5'], desc: 'Deal 11+STR dmg & drain 5 Manergy!' },
+      { id: 'pressure_crush', name: 'Pressure Crush', ap: 2, scope: 'ANY', range: [1, 2], bar: 'melee', icon: 'sword', anim: 'slam', dmg: 11, scale: 'str', drain: 5, pills: ['🎯 D1-2', '⚔ 11+STR', '💧 -5'], desc: 'Reach (Dist 1–2): Deal 11+STR dmg & drain 5 Manergy!' },
       { id: 'steam_vent', name: 'Steam Vent', ap: 1, scope: 'ALL', bar: 'aoe', icon: 'wave', anim: 'shockwave', dmg: 4, scale: 'wis', blind: 2, pills: ['⚔ 4+WIS', '💨 Blind'], desc: 'Deal 4+WIS dmg & Blind (2T).' },
       { id: 'brace_shaft', name: 'Brace Shaft', ap: 1, scope: 'SELF', bar: 'defense', icon: 'shield', block: 8, gainMn: 5, pills: ['🛡 +8 Blk', '💧 +5 MN'], desc: 'Gain 8 Block & restore +5 Manergy.' }
     ],
@@ -310,7 +332,7 @@ const ITEMS = {
     id: 'ram_pole', name: 'Rusted Ram-Pole', slot: 'mainHand', twoHanded: true, icon: 'sword', rarity: 'uncommon', price: 32,
     req: { str: 3 }, scaleStat: 'str', bonuses: { def: 2, crit: 5 },
     cards: [
-      { id: 'corridor_shove', name: 'Corridor Shove', ap: 1, scope: 'FRONT', bar: 'melee', icon: 'sword', anim: 'slam', dmg: 6, scale: 'str', push: true, pills: ['⚔ 6+STR', '► Push'], desc: 'Deal 6+STR dmg & Push enemy to Backline (or slam for Rattle).' },
+      { id: 'corridor_shove', name: 'Corridor Shove', ap: 1, scope: 'ANY', range: [1, 2], bar: 'melee', icon: 'sword', anim: 'slam', dmg: 6, scale: 'str', push: true, pills: ['🎯 D1-2', '⚔ 6+STR', '► Push'], desc: 'Reach (Dist 1–2): Deal 6+STR dmg & Push enemy 1 tile away (Bonks/Slams!).' },
       { id: 'iron_rebound', name: 'Iron Rebound', ap: 2, scope: 'FRONT', bar: 'melee', icon: 'shield', anim: 'slam', dmg: 5, blockDmg: 1, scale: 'str', pills: ['⚔ 5+STR+BLK'], desc: 'Deal 5+STR + your current Block as heavy dmg!' },
       { id: 'brace_pike', name: 'Brace Pike', ap: 1, scope: 'SELF', bar: 'defense', icon: 'shield', block: 8, nextDmg: 3, pills: ['🛡 +8 Blk', '⚔ +3 Next'], desc: 'Gain 8 Block & +3 dmg on next attack.' }
     ],
@@ -369,7 +391,7 @@ const ITEMS = {
     id: 'bakers_apron', name: 'Stolen Baker\'s Apron', slot: 'body', icon: 'armor', rarity: 'common', price: 20,
     bonuses: { def: 1, dodge: 7 },
     cards: [
-      { id: 'flour_cloud', name: 'Flour Cloud', ap: 1, scope: 'ANY', bar: 'ranged', icon: 'sand', anim: 'projectile', dmg: 3, scale: 'dex', blind: 2, pills: ['⚔ 3+DEX', '💨 Blind'], desc: 'Deal 3+DEX dmg & Blind (2T).' }
+      { id: 'flour_cloud', name: 'Flour Cloud', ap: 1, scope: 'ANY', range: [1, 3], bar: 'ranged', icon: 'sand', anim: 'projectile', dmg: 3, scale: 'dex', blind: 2, pills: ['🎯 D1-3', '⚔ 3+DEX', '💨 Blind'], desc: 'Dist 1–3: Deal 3+DEX dmg & Blind (2T).' }
     ],
     desc: 'Still dusted with royal pastry flour.'
   },
@@ -395,7 +417,7 @@ const ITEMS = {
     id: 'rat_leggings', name: 'Tunnel-Runner Breeches', slot: 'pants', icon: 'pants', rarity: 'uncommon', price: 24,
     bonuses: { def: 1, dodge: 6 },
     cards: [
-      { id: 'low_lunge', name: 'Low Lunge', ap: 1, scope: 'FRONT', bar: 'melee', icon: 'pants', anim: 'slash', dmg: 5, scale: 'dex', dodgeBuff: 12, pills: ['⚔ 5+DEX', '💨 +12% Ddg'], desc: 'Deal 5+DEX dmg & +12% Dodge (1T).' }
+      { id: 'low_lunge', name: 'Low Lunge', ap: 1, scope: 'ANY', range: [1, 2], bar: 'melee', icon: 'pants', anim: 'slash', dmg: 5, scale: 'dex', lunge: 1, dodgeBuff: 12, pills: ['🎯 D1-2', '► Lunge', '⚔ 5+DEX'], desc: 'Dist 1–2: Lunge 1 tile closer, deal 5+DEX dmg & +12% Dodge!' }
     ],
     desc: 'Stitched for darting through narrow cellar arches.'
   },
@@ -405,7 +427,7 @@ const ITEMS = {
     id: 'squeaky_boots', name: 'Squeaky Leather Boots', slot: 'boots', icon: 'boots', rarity: 'common', price: 18,
     bonuses: { def: 1, dodge: 6 },
     cards: [
-      { id: 'quick_step', name: 'Quick-Step', ap: 1, scope: 'SELF', bar: 'defense', icon: 'boots', dodgeBuff: 18, draw: 1, pills: ['💨 +18% Ddg', '🃏 +1'], desc: '+18% Dodge (1T) & draw 1 card.' }
+      { id: 'quick_step', name: 'Squeaky Vault', ap: 1, scope: 'SELF', bar: 'defense', icon: 'boots', moveChoice: true, dodgeBuff: 15, draw: 1, pills: ['◄► Move 1', '💨 +15%', '🃏 +1'], desc: 'Move/Swap 1 tile Left or Right, +15% Dodge & draw 1 card!' }
     ],
     desc: 'Loud, yet surprisingly nimble.'
   },
@@ -413,7 +435,7 @@ const ITEMS = {
     id: 'iron_clogs', name: 'Heavy Iron Clogs', slot: 'boots', icon: 'boots', rarity: 'uncommon', price: 26,
     req: { str: 3 }, bonuses: { def: 3 },
     cards: [
-      { id: 'stomp_quake', name: 'Stomp Quake', ap: 1, scope: 'ALL', bar: 'aoe', icon: 'boots', anim: 'slam', dmg: 4, scale: 'str', drain: 2, pills: ['⚔ 4+STR', '💧 -2'], desc: 'Deal 4+STR dmg & drain 2 Manergy.' }
+      { id: 'stomp_quake', name: 'Stomp Quake', ap: 1, scope: 'ALL', range: [1, 2], bar: 'aoe', icon: 'boots', anim: 'slam', dmg: 4, scale: 'str', drain: 2, push: true, pills: ['🎯 D1-2', '⚔ 4+STR', '► Push'], desc: 'Hits ALL foes within Dist 1–2 for 4+STR, -2 MN & Pushes them back!' }
     ],
     desc: 'Shakes loose dust from ancient vault arches.'
   },
@@ -434,13 +456,13 @@ const ITEMS = {
   ted_barrel: { id: 'ted_barrel', name: 'Rocco\'s Sawed-Off Brass Barrel', slot: 'compGear', forComp: 'ted', icon: 'gun', rarity: 'rare', price: 55, desc: 'Upgrades Rocco\'s Gunshot into AOE Brass Scattershot!' }
 };
 
-const CH1_LOOT_POOL = ['soup_pot', 'fungal_hood', 'bakers_apron', 'damp_greaves', 'rat_leggings', 'squeaky_boots', 'iron_clogs', 'parrying_cleaver', 'echo_mandolin', 'meat_hook', 'battering_shield', 'ram_pole', 'gamblers_cane', 'brawn_band', 'nimble_loop', 'larder_charm'];
+const CH1_LOOT_POOL = ['soup_pot', 'fungal_hood', 'bakers_apron', 'damp_greaves', 'rat_leggings', 'squeaky_boots', 'iron_clogs', 'parrying_cleaver', 'echo_mandolin', 'meat_hook', 'battering_shield', 'ram_pole', 'gamblers_cane', 'long_sling', 'brawn_band', 'nimble_loop', 'larder_charm'];
 
 const COMPANIONS = {
   ted: {
     id: 'ted', name: 'Rocco', title: 'Gun-Toting Vault Rat',
     perk: 'Sniffs out armed ambushes on mystery pathways.',
-    card: { id: 'ted_shot', name: 'Rocco\'s Gunshot', ap: 1, scope: 'ANY', bar: 'ranged', icon: 'gun', anim: 'projectile', dice: { count: 1, sides: 6, flat: 4 }, drain: 3, pills: ['⚔ 1d6+4', '💧 -3'], desc: 'Deal 1d6+4 dmg & drain 3 Manergy.' },
+    card: { id: 'ted_shot', name: 'Rocco\'s Gunshot', ap: 1, scope: 'ANY', range: [2, 3], bar: 'ranged', icon: 'gun', anim: 'projectile', dice: { count: 1, sides: 6, flat: 4 }, drain: 3, pills: ['🎯 D2-3', '⚔ 1d6+4', '💧 -3'], desc: 'Ranged (Dist 2–3): Deal 1d6+4 dmg & drain 3 Manergy.' },
     upgradedCard: { id: 'ted_shot_up', name: 'Brass Scattershot', ap: 1, scope: 'ALL', bar: 'aoe', icon: 'gun', anim: 'projectile', dice: { count: 2, sides: 6, flat: 2 }, drain: 4, pills: ['⚔ 2d6+2', '💧 -4'], desc: 'Deal 2d6+2 dmg & drain 4 Manergy!' },
     romanceLine: `"I don't do feelings, boss. ...Though if we make it past the Blind Warden, I'd split a warm strudel with you."`
   },
@@ -454,25 +476,25 @@ const COMPANIONS = {
 
 // Enemy Templates with Relative Cunning Ratings for CHA-Scaled "Read the Room" Intents
 const ENEMY_TEMPLATES = {
-  chute_crawler: { name: 'Starving Chute-Crawler', sprite: 'crawler', cunning: 1, maxHp: 12, maxMn: 6, dmg: 4, specDmg: 6, role: 'front', basicMove: 'Hungry Nip', specMove: 'Shell Lunge' },
-  ogre: { name: 'Soup-Spoon Ogre', scavengeMat: 'ogre_tallow', sprite: 'ogre', cunning: 2, maxHp: 30, maxMn: 12, dmg: 8, specDmg: 13, role: 'front', basicMove: 'Ladle Swipe', specMove: 'Ladle Slam' },
-  crawler: { name: 'Armored Crawler', scavengeMat: 'crawler_chitin', sprite: 'crawler', cunning: 2, maxHp: 24, maxMn: 10, dmg: 7, specDmg: 11, role: 'front', basicMove: 'Chitin Bite', specMove: 'Shell Rush' },
-  brute: { name: 'Pit Guard', scavengeMat: 'raw_iron', sprite: 'brute', cunning: 3, maxHp: 26, maxMn: 10, dmg: 7, specDmg: 11, role: 'front', basicMove: 'Club Bash', specMove: 'Shield Ram' },
-  spitter: { name: 'Spore-Spitter', scavengeMat: 'spitter_bile', sprite: 'spitter', cunning: 3, maxHp: 18, maxMn: 12, dmg: 6, specDmg: 9, drainAtk: 4, role: 'back', basicMove: 'Spore Glob', specMove: 'Mind Haze' },
-  sniper: { name: 'Crossbow Rat', sprite: 'sniper', cunning: 3, maxHp: 16, maxMn: 10, dmg: 7, specDmg: 12, role: 'back', basicMove: 'Snap Shot', specMove: 'Kneecapper' },
-  clerk: { name: 'Royal Jailer', sprite: 'clerk', cunning: 4, maxHp: 20, maxMn: 14, dmg: 5, specDmg: 9, drainAtk: 5, role: 'back', basicMove: 'Keyring Jab', specMove: 'Iron Shackle' },
-  zealot: { name: 'Reliquary Zealot', scavengeMat: 'raw_iron', sprite: 'zealot', cunning: 4, maxHp: 34, maxMn: 14, dmg: 8, specDmg: 13, drainAtk: 4, role: 'front', basicMove: 'Censer Strike', specMove: 'Ashen Rebuke' },
-  auditor: { name: 'The Blind Warden', scavengeMat: 'sun_brass', sprite: 'auditor', cunning: 6, isBoss: true, maxHp: 60, maxMn: 22, dmg: 9, specDmg: 15, drainAtk: 6, role: 'back', basicMove: 'Warden\'s Seal', specMove: 'Soul Toll' }
+  chute_crawler: { name: 'Starving Chute-Crawler', sprite: 'crawler', minR: 1, maxR: 1, cunning: 1, maxHp: 12, maxMn: 6, dmg: 4, specDmg: 6, role: 'front', basicMove: 'Hungry Nip', specMove: 'Shell Lunge' },
+  ogre: { name: 'Soup-Spoon Ogre', scavengeMat: 'ogre_tallow', sprite: 'ogre', minR: 1, maxR: 1, pushSpec: true, cunning: 2, maxHp: 30, maxMn: 12, dmg: 8, specDmg: 13, role: 'front', basicMove: 'Ladle Swipe', specMove: 'Ladle Slam' },
+  crawler: { name: 'Armored Crawler', scavengeMat: 'crawler_chitin', sprite: 'crawler', minR: 1, maxR: 1, cunning: 2, maxHp: 24, maxMn: 10, dmg: 7, specDmg: 11, role: 'front', basicMove: 'Chitin Bite', specMove: 'Shell Rush' },
+  brute: { name: 'Pit Guard', scavengeMat: 'raw_iron', sprite: 'brute', minR: 1, maxR: 1, pushSpec: true, cunning: 3, maxHp: 26, maxMn: 10, dmg: 7, specDmg: 11, role: 'front', basicMove: 'Club Bash', specMove: 'Shield Ram' },
+  spitter: { name: 'Spore-Spitter', scavengeMat: 'spitter_bile', sprite: 'spitter', minR: 1, maxR: 3, cunning: 3, maxHp: 18, maxMn: 12, dmg: 6, specDmg: 9, drainAtk: 4, role: 'back', basicMove: 'Spore Glob', specMove: 'Mind Haze' },
+  sniper: { name: 'Crossbow Rat', sprite: 'sniper', minR: 2, maxR: 4, cunning: 3, maxHp: 16, maxMn: 10, dmg: 7, specDmg: 12, role: 'back', basicMove: 'Snap Shot', specMove: 'Kneecapper' },
+  clerk: { name: 'Royal Jailer', sprite: 'clerk', minR: 1, maxR: 3, cunning: 4, maxHp: 20, maxMn: 14, dmg: 5, specDmg: 9, drainAtk: 5, role: 'back', basicMove: 'Keyring Jab', specMove: 'Iron Shackle' },
+  zealot: { name: 'Reliquary Zealot', scavengeMat: 'raw_iron', sprite: 'zealot', minR: 1, maxR: 2, cunning: 4, maxHp: 34, maxMn: 14, dmg: 8, specDmg: 13, drainAtk: 4, role: 'front', basicMove: 'Censer Strike', specMove: 'Ashen Rebuke' },
+  auditor: { name: 'The Blind Warden', scavengeMat: 'sun_brass', sprite: 'auditor', minR: 1, maxR: 4, pushSpec: true, cunning: 6, isBoss: true, maxHp: 60, maxMn: 22, dmg: 9, specDmg: 15, drainAtk: 6, role: 'back', basicMove: 'Warden\'s Seal', specMove: 'Soul Toll' }
 };
 
 const ENCOUNTERS = {
-  tutorial_crawler: { title: 'The Chute Scavenger', isTutorial: true, xp: 20, scraps: 8, drop: 'soup_pot', altDrops: ['squeaky_boots'], units: ['chute_crawler'] },
-  ogre_toll: { title: 'The Soup-Spoon Toll', xp: 58, scraps: 18, drop: 'bent_ladle', altDrops: ['iron_clogs', 'larder_charm'], units: ['ogre', 'sniper'] },
-  crawler_ambush: { title: 'Lumpy Pipe-Crawler Nest', xp: 54, scraps: 15, drop: 'swallowed_ring', altDrops: ['rat_leggings', 'fungal_hood'], units: ['crawler', 'spitter'] },
-  clerk_blockade: { title: 'The Gatekeeper\'s Watch', xp: 62, scraps: 20, drop: 'clerk_amulet', altDrops: ['damp_greaves', 'brawn_band'], units: ['brute', 'clerk'] },
-  heist_guards: { title: 'The Smugglers\' Heist', xp: 75, scraps: 25, drop: 'ted_barrel', altDrops: ['parrying_cleaver', 'echo_mandolin'], units: ['brute', 'sniper'] },
-  reliquary_boss: { title: 'The Soot-Stained Reliquary', xp: 85, scraps: 28, drop: 'relic_censer', altDrops: ['drain_halberd'], units: ['zealot', 'spitter'] },
-  auditor_boss: { title: 'The Blind Warden', isBoss: true, xp: 150, scraps: 60, drop: 'drain_halberd', altDrops: ['relic_censer'], units: ['brute', 'auditor'] }
+  tutorial_crawler: { title: 'The Chute Scavenger', isTutorial: true, heroTile: 2, enemyTiles: [3], xp: 20, scraps: 8, drop: 'soup_pot', altDrops: ['squeaky_boots'], units: ['chute_crawler'] },
+  ogre_toll: { title: 'The Soup-Spoon Toll', heroTile: 1, enemyTiles: [3, 5], xp: 58, scraps: 18, drop: 'bent_ladle', altDrops: ['iron_clogs', 'larder_charm'], units: ['ogre', 'sniper'] },
+  crawler_ambush: { title: 'Lumpy Pipe-Crawler Nest (Ambush!)', heroTile: 3, enemyTiles: [2, 4], xp: 54, scraps: 15, drop: 'swallowed_ring', altDrops: ['rat_leggings', 'fungal_hood'], units: ['crawler', 'spitter'] },
+  clerk_blockade: { title: 'The Gatekeeper\'s Watch', heroTile: 2, enemyTiles: [3, 5], xp: 62, scraps: 20, drop: 'clerk_amulet', altDrops: ['damp_greaves', 'brawn_band'], units: ['brute', 'clerk'] },
+  heist_guards: { title: 'The Smugglers\' Heist', heroTile: 2, enemyTiles: [3, 5], xp: 75, scraps: 25, drop: 'ted_barrel', altDrops: ['parrying_cleaver', 'long_sling'], units: ['brute', 'sniper'] },
+  reliquary_boss: { title: 'The Soot-Stained Reliquary', heroTile: 2, enemyTiles: [3, 5], xp: 85, scraps: 28, drop: 'relic_censer', altDrops: ['drain_halberd'], units: ['zealot', 'spitter'] },
+  auditor_boss: { title: 'The Blind Warden', isBoss: true, heroTile: 2, enemyTiles: [3, 5], xp: 150, scraps: 60, drop: 'drain_halberd', altDrops: ['relic_censer'], units: ['brute', 'auditor'] }
 };
 
 const ACH_DEF = [

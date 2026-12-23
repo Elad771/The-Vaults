@@ -120,6 +120,12 @@ function renderWeaponGraphic(itemId, side) {
       <path d="M36,-16 Q42,-28 48,-18 Q50,-12 44,-10" fill="none" stroke="#e0a84b" stroke-width="4" stroke-linecap="round"/>
       <rect x="39" y="-8" width="8" height="8" rx="1.5" fill="#f8fafc"/>
       <circle cx="43" cy="-4" r="1.5" fill="#dc4c4c" stroke="none"/>`;
+  } else if (itemId === 'long_sling') {
+    g = `
+      <path d="M26,22 Q34,4 44,-14" fill="none" stroke="#87502c" stroke-width="3.2" stroke-linecap="round"/>
+      <path d="M26,22 Q40,14 44,-14" fill="none" stroke="#c99a5b" stroke-width="2.4" stroke-dasharray="3 2"/>
+      <ellipse cx="44" cy="-14" rx="5.5" ry="4" fill="#64748b"/>
+      <circle cx="44" cy="-14" r="2.2" fill="#e0a84b" stroke="none"/>`;
   } else if (itemId === 'tin_lid') {
     g = `
       <ellipse cx="29" cy="17" rx="11" ry="13" fill="#8296ad"/>
@@ -304,7 +310,8 @@ function svgIcon(k) {
     hook: `<svg viewBox="0 0 48 48"><rect x="11" y="31" width="9" height="10" rx="2" transform="rotate(-35 15 36)" fill="#87502c" stroke="#0b1017" stroke-width="2"/><path d="M18 32 L30 14 Q38 6 40 16 Q41 25 31 24" fill="none" stroke="#cbd5e1" stroke-width="4.5" stroke-linecap="round"/><polygon points="28,23 34,19 34,27" fill="#f8fafc"/></svg>`,
     dice: `<svg viewBox="0 0 48 48"><rect x="10" y="10" width="28" height="28" rx="6" fill="#f8fafc" stroke="#0b1017" stroke-width="2.6"/><circle cx="18" cy="18" r="2.8" fill="#dc4c4c"/><circle cx="30" cy="18" r="2.8" fill="#0b1017"/><circle cx="24" cy="24" r="2.8" fill="#e0a84b"/><circle cx="18" cy="30" r="2.8" fill="#0b1017"/><circle cx="30" cy="30" r="2.8" fill="#dc4c4c"/></svg>`,
     ore: `<svg viewBox="0 0 48 48"><polygon points="10,34 16,14 30,11 39,23 35,36 16,38" fill="#64748b" stroke="#0b1017" stroke-width="2.5"/><polygon points="18,22 28,16 33,24 24,31" fill="#cbd5e1" opacity="0.8"/><circle cx="29" cy="27" r="2.5" fill="#e0a84b"/></svg>`,
-    part: `<svg viewBox="0 0 48 48"><path d="M14 34 Q12 16 24 11 Q36 16 34 34 Q24 39 14 34 Z" fill="#5e3a6e" stroke="#0b1017" stroke-width="2.5"/><path d="M19 26 Q24 18 29 26" fill="none" stroke="#38bdf8" stroke-width="3" stroke-linecap="round"/><circle cx="24" cy="30" r="3" fill="#a774e8"/></svg>`
+    part: `<svg viewBox="0 0 48 48"><path d="M14 34 Q12 16 24 11 Q36 16 34 34 Q24 39 14 34 Z" fill="#5e3a6e" stroke="#0b1017" stroke-width="2.5"/><path d="M19 26 Q24 18 29 26" fill="none" stroke="#38bdf8" stroke-width="3" stroke-linecap="round"/><circle cx="24" cy="30" r="3" fill="#a774e8"/></svg>`,
+    sling: `<svg viewBox="0 0 48 48"><path d="M12 36 Q18 14 36 12" fill="none" stroke="#87502c" stroke-width="3.5" stroke-linecap="round"/><path d="M12 36 Q32 30 36 12" fill="none" stroke="#d4a373" stroke-width="2.5"/><ellipse cx="36" cy="12" rx="6" ry="4.5" fill="#64748b" stroke="#0b1017" stroke-width="2"/><circle cx="36" cy="12" r="2" fill="#fde047"/></svg>`
   };
   return m[k] || m.sword;
 }
@@ -369,9 +376,9 @@ function getElementFXPos(selector, fallbackX, fallbackY) {
 function getHeroFXPos() {
   return getElementFXPos('#combat-hero-sprite', 180, 225);
 }
-function getEnemyFXPos(uid, row) {
-  const fbX = row === 'front' ? 580 : 790;
-  return getElementFXPos(`.enemy-unit[data-uid="${uid}"]`, fbX, 175);
+function getEnemyFXPos(uid, tileOrRow) {
+  const fbX = typeof tileOrRow === 'number' ? (120 + (tileOrRow - 1) * 180) : (tileOrRow === 'front' ? 540 : 760);
+  return getElementFXPos(`.enemy-unit[data-uid="${uid}"]`, fbX, 185);
 }
 
 function spawnFloat(x, y, text, color) {
