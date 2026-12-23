@@ -277,7 +277,7 @@ function startNewRun() {
     maxStrikes: selectedDiff === 'ironman' ? 1 : (selectedDiff === 'hardcore' ? 2 : 3),
     strikes: 0, satiety: 10, slowHunger: 0, trueSight: 0, hallucinate: 0,
     leads: 0, discoveredLeads: [], scraps: 15, stashedScraps: 0,
-    mossBag: { blue: 2, sludge: 0, gorge: 0, neon: 0 },
+    mossBag: { blue: 2, sludge: 0, gorge: 0, neon: 0, rot: 0 },
     knownMosses: ['blue'],
     hero: {
       classId: cls.id, raceId: race.id, level: 1, xp: 0,
@@ -301,6 +301,7 @@ function startNewRun() {
     classTier: 1,
     advancedClass: null,
     tutorialDone: false,
+    afflictions: [],
     quests: [{ id: 'main', title: 'The Unfathomable Truth', desc: 'Gather 5 Leads in Chapter I to unlock The Blind Warden\'s gate.', done: false }],
     understanding: 'I was dropped down the Fat Monarch\'s chute into a damp, glowing pit. I have no idea how deep this goes.',
     inSanctuary: false, currentPathways: [], combat: null

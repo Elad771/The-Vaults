@@ -47,6 +47,8 @@ function migrateState(s) {
   if (!Array.isArray(s.reflections)) s.reflections = [];
   if (typeof s.classTier !== 'number') s.classTier = 1;
   if (typeof s.tutorialDone !== 'boolean') s.tutorialDone = true;
+  if (!Array.isArray(s.afflictions)) s.afflictions = [];
+  if (s.mossBag && typeof s.mossBag.rot !== 'number') s.mossBag.rot = 0;
   return s;
 }
 function showToast(msg) {
@@ -120,10 +122,46 @@ function getEquipBonus(key) {
 }
 function getDef() { return getEquipBonus('def'); }
 function getGuardBonus() { return getEquipBonus('guardBonus'); }
+
+function getAfflictionSum(prop) {
+  if (!state?.afflictions?.length) return 0;
+  return state.afflictions.reduce((sum, a) => sum + ((AFFLICTIONS[a.id]?.[prop]) || 0), 0);
+}
+function addAffliction(id, customRooms = null) {
+  const def = AFFLICTIONS[id];
+  if (!def || !state) return;
+  state.afflictions = state.afflictions || [];
+  const rooms = customRooms || def.rooms || 2;
+  const ex = state.afflictions.find(a => a.id === id);
+  if (ex) ex.rooms = Math.max(ex.rooms, rooms);
+  else state.afflictions.push({ id, rooms });
+  showToast(`${def.icon} Afflicted: ${def.name} (${rooms} rooms)!`);
+  updateHUD();
+}
+function clearAllAfflictions(silent = false) {
+  if (!state?.afflictions?.length) return false;
+  const had = state.afflictions.length;
+  state.afflictions = [];
+  if (!silent && had > 0) showToast('✨ Cured all afflictions!');
+  updateHUD();
+  return had > 0;
+}
+function tickAfflictionsOnTravel() {
+  if (!state?.afflictions?.length) return;
+  const walkDmg = getAfflictionSum('walkDmg');
+  if (walkDmg > 0) {
+    damageHero(walkDmg);
+    showToast(`🩸 Torn Ankle bleeds as you walk (-${walkDmg} HP)!`);
+  }
+  state.afflictions = state.afflictions
+    .map(a => ({ ...a, rooms: a.rooms - 1 }))
+    .filter(a => a.rooms > 0);
+  updateHUD();
+}
 function getDodge() {
   const temp = state?.combat?.tempDodge || 0;
   const rogueBonus = state?.hero?.classId === 'rogue' ? 10 : 0;
-  return Math.max(0, Math.min(75, getStat('dex') * 3 + getEquipBonus('dodge') + temp + rogueBonus - (state.hero.raceId === 'dwarf' ? 10 : 0)));
+  return Math.max(0, Math.min(75, getStat('dex') * 3 + getEquipBonus('dodge') + temp + rogueBonus - getAfflictionSum('dodgePen') - (state.hero.raceId === 'dwarf' ? 10 : 0)));
 }
 function getCrit() {
   return Math.min(80, getStat('luck') * 4 + getEquipBonus('crit') + (state.hero.raceId === 'elf' ? 15 : 0));
@@ -150,7 +188,7 @@ function getRoomIntel(ev) {
   const secrecy = ev.secrecy || 3;
   const visits = state.eventVisits[ev.id] || 0;
   const familiarity = Math.min(3, Math.floor(visits / 2));
-  const effWis = getStat('wis') + (state.trueSight > 0 ? 4 : 0) + familiarity;
+  const effWis = Math.max(1, getStat('wis') + (state.trueSight > 0 ? 4 : 0) + familiarity - getAfflictionSum('sensePen'));
   const margin = effWis - secrecy;
   const tier = margin >= 4 ? 3 : (margin >= 2 ? 2 : (margin >= 0 ? 1 : 0));
   return { secrecy, effWis, margin, tier, visits };
@@ -177,7 +215,7 @@ function getEnemyIntentIntel(e) {
   const seen = state.enemyEncounters[e.tKey] || 1;
   const familiarity = Math.min(2, Math.floor(Math.max(0, seen - 1) / 2));
   const bardBonus = state.hero.classId === 'bard' ? 2 : 0;
-  const effCha = getStat('cha') + bardBonus + familiarity;
+  const effCha = Math.max(1, getStat('cha') + bardBonus + familiarity - getAfflictionSum('sensePen'));
   const margin = effCha - cunning;
   const tier = margin >= 4 ? 3 : (margin >= 2 ? 2 : (margin >= 0 ? 1 : 0));
   return { cunning, effCha, margin, tier, seen };
@@ -328,19 +366,43 @@ function healHero(hp, mn) { state.hero.hp = Math.min(state.hero.maxHp, state.her
 function damageHero(amt) { state.hero.hp = Math.max(0, state.hero.hp - amt); updateHUD(); }
 function consumeMoss(id) {
   if (!state.mossBag[id]) return;
+  const wasKnown = isMossIdentified(id);
   state.mossBag[id]--; AudioEngine.sfx.moss(); discoverMoss(id);
   const m = MOSSES[id], hm = state.hero.raceId === 'human' ? 1.3 : 1;
-  state.satiety = Math.min(10, state.satiety + m.satiety);
+
+  if (m.satiety) state.satiety = Math.min(10, state.satiety + m.satiety);
   if (m.hp) healHero(Math.round((m.hp + Math.floor(getStat('str')/2)*2) * hm), 0);
   if (m.mn) healHero(0, Math.round((m.mn + Math.floor(getStat('wis')/2)*2) * hm));
-  if (m.hpPctCost) damageHero(Math.max(2, Math.round(state.hero.maxHp * m.hpPctCost)));
+
+  const pctCost = (m.hpPctCost || 0) + (!wasKnown && m.blindExtraHpPct ? m.blindExtraHpPct : 0);
+  if (pctCost > 0) damageHero(Math.max(2, Math.round(state.hero.maxHp * pctCost)));
+  if (m.rawHpCost) damageHero(m.rawHpCost);
+  if (!wasKnown && m.blindHpCost) damageHero(m.blindHpCost);
+  if (!wasKnown && m.blindMnCost) state.hero.mn = Math.max(0, state.hero.mn - m.blindMnCost);
+
   if (m.slowHunger) state.slowHunger += m.slowHunger;
   if (m.trueSight) state.trueSight += m.trueSight;
   if (m.hallucinate) state.hallucinate += m.hallucinate;
-  showToast(`Ate ${m.name}!`); updateHUD();
+
+  let badToast = '';
+  if (m.alwaysAffliction) {
+    AudioEngine.sfx.thud();
+    addAffliction(m.alwaysAffliction);
+    badToast = `☠ Toxic ${m.name}! (-${(m.rawHpCost || 0) + (!wasKnown ? (m.blindHpCost || 0) : 0)} HP & Spore-Sick!)`;
+  } else if (!wasKnown && m.blindAffliction) {
+    AudioEngine.sfx.drain();
+    addAffliction(m.blindAffliction);
+    badToast = `🤢 Ate unidentified ${m.name} raw — ${AFFLICTIONS[m.blindAffliction].name}!`;
+  }
+
+  showToast(badToast || `Ate ${m.name}!`);
+  updateHUD();
   if (typeof Reactions !== 'undefined') {
     if (id === 'neon') Reactions.trigger('moss_neon_first');
     else Reactions.checkSatiety(true);
+  }
+  if (state.hero.hp <= 0 && !state.combat) {
+    triggerStrike(`Poisoned by ${m.name}!`);
   }
 }
 function xpForNext(lv) { return lv === 1 ? 100 : (lv === 2 ? 220 : (lv === 3 ? 380 : 600)); }
@@ -399,7 +461,7 @@ function triggerStrike(reason) {
     return;
   }
   const lost = Math.floor(state.scraps / 2); state.scraps -= lost;
-  state.hero.hp = Math.round(state.hero.maxHp * 0.7); state.hero.mn = Math.round(state.hero.maxMn * 0.7); state.satiety = Math.max(5, state.satiety);
+  state.hero.hp = Math.round(state.hero.maxHp * 0.7); state.hero.mn = Math.round(state.hero.maxMn * 0.7); state.satiety = Math.max(5, state.satiety); state.afflictions = [];
   openModal(`STRIKE ${state.strikes}/${state.maxStrikes}`, [], `<p style="color:var(--crimson); margin-bottom:8px;">${reason}</p><p style="margin-bottom:10px;">Lost ${lost} unbanked Scraps.</p><button class="btn btn-moss" onclick="closeModal(); EVENTS.find(e=>e.id==='sanctuary').run();">Recover at Exiles' Camp</button>`);
 }
 
@@ -441,10 +503,17 @@ function updateHUD() {
   document.getElementById('hud-strikes').textContent = `☠ ${state.strikes}/${state.maxStrikes}`;
   document.getElementById('hud-level').textContent = `Lv ${h.level}`;
 
+  const affHtml = (state.afflictions?.length)
+    ? `<div class="buff-tray" style="margin-top:2px;">${state.afflictions.map(a => {
+        const d = AFFLICTIONS[a.id]; if (!d) return '';
+        return `<span class="buff-pill bad" data-tt-title="${d.icon} ${d.name} (${a.rooms} rooms)" data-tt-body="${d.desc} Rest at Exiles' Camp or visit The Weeping Shrine to cure.">${d.icon} ${d.name} (${a.rooms})</span>`;
+      }).join('')}</div>`
+    : '';
   document.getElementById('explore-hero-badge').innerHTML = `
     <strong class="display" style="color:var(--gold); font-size:12px;">Lv ${h.level} ${CLASSES[h.classId].name} (${RACES[h.raceId].name})</strong>
     <div style="display:flex; gap:7px; font-size:11.5px; color:var(--text);">
       ${['str','dex','wis','cha','luck'].map(k => `<span style="display:inline-flex; align-items:center; gap:3px; cursor:help;" data-tt-title="${STAT_META[k].name}" data-tt-body="${STAT_META[k].desc}">${statIcon(k, 13)}${getStat(k)}</span>`).join('')}
     </div>
+    ${affHtml}
   `;
 }

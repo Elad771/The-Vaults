@@ -50,6 +50,10 @@ function clearCombatOverlays() {
   setCombatBanner('');
 }
 
+function safeAffSum(prop) {
+  return (typeof getAfflictionSum === 'function') ? safeAffSum(prop) : 0;
+}
+
 /* ==================== RANGE BANDS & SPATIAL HELPERS ==================== */
 function getCardRange(card) {
   if (!card) return null;
@@ -414,7 +418,7 @@ function startCombat(encId, opts = {}) {
   setDockMode('combat');
   logC(`Battle started: ${enc.title}!`, 'sys');
   if (opts.openerNote) logC(`★ ${opts.openerNote}`, 'gold');
-  const startMnLoss = getAfflictionSum('combatStartMnLoss');
+  const startMnLoss = safeAffSum('combatStartMnLoss');
   if (startMnLoss > 0) {
     state.hero.mn = Math.max(0, state.hero.mn - startMnLoss);
     logC(`🔔 Ringing Ears: started battle -${startMnLoss} Manergy!`, 'enemy');
@@ -532,10 +536,10 @@ function startPlayerTurn() {
   if (state.hero.mn / state.hero.maxMn >= 0.8) { ap += 1; logC('CHARGED (≥80% MN): +1 AP (4 AP)!', 'gold'); }
   else if (state.hero.mn <= 0) { ap = 1; logC('EXHAUSTED (0 MN): 1 AP, -2 rolls, WIS regen disabled!', 'enemy'); }
   if (c.turn === 1) {
-    const dazeLoss = getAfflictionSum('turn1ApLoss');
+    const dazeLoss = safeAffSum('turn1ApLoss');
     if (dazeLoss > 0) { ap = Math.max(1, ap - dazeLoss); logC(`🌀 Spore-Dazed: -${dazeLoss} AP on Turn 1!`, 'enemy'); }
   }
-  const sickDmg = getAfflictionSum('turnHpLoss');
+  const sickDmg = safeAffSum('turnHpLoss');
   if (sickDmg > 0 && state.hero.hp > 1) {
     damageHero(Math.min(sickDmg, state.hero.hp - 1));
     logC(`☠ Spore-Sick saps -${sickDmg} HP!`, 'enemy');
@@ -675,7 +679,7 @@ window.resolveMoveCard = (idx, dir) => {
     spawnFloat(hPos.x, hPos.y - 44, `+${card.dodgeBuff}% DDG`, '#38bdf8');
   }
   if (card.block) {
-    const blk = Math.max(1, card.block - getAfflictionSum('blockPen'));
+    const blk = Math.max(1, card.block - safeAffSum('blockPen'));
     c.block += blk;
     spawnFloat(hPos.x, hPos.y - 20, `+${blk} BLK`, '#45b572');
   }
@@ -776,7 +780,7 @@ function hitEnemy(e, baseDmg, drain, label, anim = 'slash') {
   const c = state.combat; AudioEngine.sfx.dice();
   const d20 = Math.floor(Math.random() * 20) + 1;
   const exhPen = state.hero.mn <= 0 ? -2 : 0;
-  let dmg = Math.max(1, baseDmg + exhPen - getAfflictionSum('dmgPen') + (e.buffs.some(b => b.id === 'challenged') ? Math.floor(getStat('str') / 2) : 0));
+  let dmg = Math.max(1, baseDmg + exhPen - safeAffSum('dmgPen') + (e.buffs.some(b => b.id === 'challenged') ? Math.floor(getStat('str') / 2) : 0));
   if (c.orcSurgeTurns > 0) dmg = Math.round(dmg * 1.3);
   const crit = Math.random() * 100 < getCrit() || d20 === 20;
   if (crit) dmg = Math.round(dmg * 1.75);
@@ -887,7 +891,7 @@ window.playAnchor = (type) => {
   } else if (type === 'guard') {
     if (c.ap < 1) return;
     c.ap -= 1; c.usedAnchors.guard = true;
-    const blk = Math.max(1, 5 + Math.floor(getStat('str')/2) + getGuardBonus() - getAfflictionSum('blockPen'));
+    const blk = Math.max(1, 5 + Math.floor(getStat('str')/2) + getGuardBonus() - safeAffSum('blockPen'));
     c.block += blk;
     c.braced = true;
     AudioEngine.sfx.block();
@@ -1096,7 +1100,7 @@ function playCard(idx) {
 
   const selfParts = [];
   if (card.block) {
-    const blk = Math.max(1, card.block + (card.blockScale ? Math.floor(getStat(card.blockScale) / 2) : 0) - getAfflictionSum('blockPen'));
+    const blk = Math.max(1, card.block + (card.blockScale ? Math.floor(getStat(card.blockScale) / 2) : 0) - safeAffSum('blockPen'));
     c.block += blk;
     selfParts.push(`+${blk} Blk`);
     if (!hasAttack) { AudioEngine.sfx.block(); spawnWeaponAnim('guard', hPos.x, hPos.y); queueUnitAnim('hero', 'anim-guard-pulse'); }
@@ -1240,7 +1244,7 @@ function endPlayerTurn() {
     } else {
       if (mv.moveDir) moveEnemyOneStep(e, mv.moveDir);
       queueUnitAnim(e.uid, cur.heroTile < e.tile ? 'anim-lunge-left' : 'anim-lunge-right');
-      let raw = mv.dmg + (cur.auditedTurns > 0 ? 2 : 0) + getAfflictionSum('incomingDmg');
+      let raw = mv.dmg + (cur.auditedTurns > 0 ? 2 : 0) + safeAffSum('incomingDmg');
       if (e.buffs.some(b => b.id === 'blind')) raw = Math.round(raw * 0.65);
       if (e.buffs.some(b => b.id === 'rattled')) raw = Math.round(raw * 0.8);
       const chaRead = getEnemyIntentIntel(e);
@@ -1418,10 +1422,12 @@ function renderCombatUI() {
   if (c.bonusNextDmg > 0) hBuffs.push({ t: `⚔ +${c.bonusNextDmg} NEXT`, cls: 'gold', desc: `+${c.bonusNextDmg} damage on your next attack.` });
   if (c.auditedTurns > 0) hBuffs.push({ t: `👁 MARKED ${c.auditedTurns}T`, cls: 'bad', desc: '+2 incoming damage.' });
   if (c.orcSurgeTurns > 0) hBuffs.push({ t: `🔥 SURGE ${c.orcSurgeTurns}T`, cls: 'gold', desc: '+30% dmg & healing.' });
-  (state.afflictions || []).forEach(a => {
-    const d = AFFLICTIONS[a.id];
-    if (d) hBuffs.push({ t: `${d.icon} ${d.name.toUpperCase()}`, cls: 'bad', desc: `${d.desc} (${a.rooms} rooms left)` });
-  });
+  if (typeof AFFLICTIONS !== 'undefined') {
+    (state.afflictions || []).forEach(a => {
+      const d = AFFLICTIONS[a.id];
+      if (d) hBuffs.push({ t: `${d.icon} ${d.name.toUpperCase()}`, cls: 'bad', desc: `${d.desc} (${a.rooms} rooms left)` });
+    });
+  }
 
   document.getElementById('combat-hero-hud').innerHTML = `
     <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:12px;">
@@ -1493,7 +1499,7 @@ function renderCombatUI() {
             <div class="enemy-sprite-mini ${enemyFaceCls}">${svgEnemy(en.sprite)}</div>
             <div class="enemy-bars">
               <div class="mini-bar-wrap"><span style="color:var(--crimson); font-size:9.5px; width:15px;">HP</span><div class="mini-bar" style="flex:1;"><div style="background:var(--crimson); width:${(en.hp/en.maxHp)*100}%;"></div></div><span style="font-size:10px;">${en.hp}</span></div>
-              <div class="mini-bar-wrap"><span style="color:var(--moss); font-size:9.5px; width:15px;">MN</span><div class="mini-bar" style="flex:1;"><div style="background:var(--moss); width:${(en.mn/en.maxMn)*100}%;"></div></div><span style="font-size:10px;">${en.mn}</span></div>
+              <div class="mini-bar-wrap"><span style="color:var(--moss); font-size:9.5px; width:15px;">MN</span><div class="mini-bar" style="flex:1;"><div style="background:var(--moss); width:${en.maxMn ? (en.mn/en.maxMn)*100 : 0}%;"></div></div><span style="font-size:10px;">${en.mn}</span></div>
             </div>
           </div>
           <div class="buff-tray">${en.block > 0 ? `<span class="buff-pill good">🛡${en.block}</span>` : ''}${en.buffs.map(b => `<span class="buff-pill ${b.kind}" data-tt-title="${b.name}" data-tt-body="${b.turns < 90 ? b.turns + 'T left' : 'Active'}">${b.icon}</span>`).join('')}</div>
@@ -1508,7 +1514,7 @@ function renderCombatUI() {
   }
 
   // Anchors Panel: Class Signature, Guard (Braced), Moss, AND Left/Right Step/Vault-Swap (1 AP)!
-  const a = CLASSES[h.classId].anchor, totMoss = Object.values(state.mossBag).reduce((s, v) => s + v, 0);
+  const a = CLASSES[h.classId].anchor, totMoss = Object.values(state.mossBag || {}).reduce((s, v) => s + (v || 0), 0);
   const cDis = locked || c.usedAnchors.class || c.anchorCd > 0 || c.ap < a.ap || h.mn < a.mn;
   const cTag = c.anchorCd > 0 ? `<span class="status-tag cd">CD ${c.anchorCd}T</span>` : (c.usedAnchors.class ? `<span class="status-tag used">USED</span>` : `<span class="status-tag">${a.ap}AP/${a.mn}M</span>`);
 
@@ -1528,7 +1534,7 @@ function renderCombatUI() {
       </button>
     </div>
     <button class="btn anchor-btn btn-gold" onclick="playAnchor('class')" ${cDis ? 'disabled' : ''} data-tt-title="${a.name}" data-tt-sub="${a.ap} AP • ${a.mn} MN • ${a.cd}T CD" data-tt-body="${a.desc}"><span>★ ${a.name}</span>${cTag}</button>
-    <button class="btn anchor-btn" onclick="playAnchor('guard')" ${locked || c.usedAnchors.guard || c.ap < 1 ? 'disabled' : ''} data-tt-title="Guard + Braced" data-tt-sub="1 AP • 1x/Turn" data-tt-body="Gain ${Math.max(1, 5 + Math.floor(getStat('str')/2) + getGuardBonus() - getAfflictionSum('blockPen'))} Block & BRACED (immune to Pushes)."><span>🛡 Guard</span>${c.usedAnchors.guard ? '<span class="status-tag used">USED</span>' : '<span class="status-tag">1 AP</span>'}</button>
+    <button class="btn anchor-btn" onclick="playAnchor('guard')" ${locked || c.usedAnchors.guard || c.ap < 1 ? 'disabled' : ''} data-tt-title="Guard + Braced" data-tt-sub="1 AP • 1x/Turn" data-tt-body="Gain ${Math.max(1, 5 + Math.floor(getStat('str')/2) + getGuardBonus() - safeAffSum('blockPen'))} Block & BRACED (immune to Pushes)."><span>🛡 Guard</span>${c.usedAnchors.guard ? '<span class="status-tag used">USED</span>' : '<span class="status-tag">1 AP</span>'}</button>
     <button class="btn anchor-btn btn-moss" onclick="playAnchor('moss')" ${locked || c.usedAnchors.moss || c.ap < 1 || totMoss <= 0 ? 'disabled' : ''} data-tt-title="Eat Moss" data-tt-sub="1 AP • 1x/Turn" data-tt-body="Eat carried moss (breaks Exhaustion!)."><span>🌿 Moss (${totMoss})</span>${c.usedAnchors.moss ? '<span class="status-tag used">USED</span>' : '<span class="status-tag">1 AP</span>'}</button>
   `;
 

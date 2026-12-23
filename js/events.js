@@ -109,7 +109,7 @@ function renderActiveMossRoom() {
     });
     choices.push({
       text: `😋 Eat ${known ? m.name : 'Unknown Moss'} straight off the wall${riskLbl}`,
-      hint: 'Immediate effects without using a bag slot (discovers unknown strains!).',
+      hint: known ? (m.toxic ? '⚠ WARNING: Toxic if eaten raw!' : m.known) : '⚠ Unidentified! Eating raw without studying first risks nasty Vault sickness.',
       fn: () => resolvePatchAction('eat')
     });
     if (!known) {
@@ -202,20 +202,22 @@ function runTrapHazard(trap, spotted, onCleared) {
       damageHero(esc.failDmg || 4);
       if (esc.failMn) state.hero.mn = Math.max(0, state.hero.mn - esc.failMn);
       if (esc.failScraps) state.scraps = Math.max(0, state.scraps - esc.failScraps);
+      if (trap.failAffliction) addAffliction(trap.failAffliction);
       AudioEngine.sfx.thud();
-      proceed(esc.failMsg);
+      proceed(esc.failMsg + (trap.failAffliction ? ` [${AFFLICTIONS[trap.failAffliction].icon} ${AFFLICTIONS[trap.failAffliction].name}!]` : ''));
     })
   }));
 
   actions.push({
     shortLabel: '💥 Force Free',
     emoji: '💥', color: '#dc4c4c',
-    text: `💥 Force your way free (-${trap.forceDmg} HP${trap.forceSat ? `, -${trap.forceSat} Satiety` : ''}${trap.forceMn ? `, -${trap.forceMn} MN` : ''})`,
+    text: `💥 Force your way free (-${trap.forceDmg} HP${trap.forceSat ? `, -${trap.forceSat} Satiety` : ''}${trap.forceMn ? `, -${trap.forceMn} MN` : ''}${trap.failAffliction ? `, ${AFFLICTIONS[trap.failAffliction].icon} ${AFFLICTIONS[trap.failAffliction].name}` : ''})`,
     fn: () => {
       damageHero(trap.forceDmg || 4);
       if (trap.forceSat) state.satiety = Math.max(1, state.satiety - trap.forceSat);
       if (trap.forceMn) state.hero.mn = Math.max(0, state.hero.mn - trap.forceMn);
       if (trap.forceScraps) state.scraps = Math.max(0, state.scraps - trap.forceScraps);
+      if (trap.failAffliction) addAffliction(trap.failAffliction);
       AudioEngine.sfx.thud();
       proceed(trap.forceMsg);
     }
@@ -236,7 +238,7 @@ const EVENTS = [
       state.inSanctuary = true; state.humanReroll = state.hero.raceId === 'human'; saveCampaign(true);
       const disc = getMerchantDiscount(), mk = state.strikes >= 2 ? 1.25 : 1;
       const p = id => Math.max(4, Math.round(ITEMS[id].price * (1 - disc / 100) * mk));
-      const doRest = () => { healHero(8 + Math.floor(getStat('str')/2)*2, 8 + Math.floor(getStat('wis')/2)*2); state.satiety = Math.max(1, state.satiety - 1); saveCampaign(true); resetShopVisit(); SceneEngine.clear(); presentPathways('Rested and ready.'); };
+      const doRest = () => { healHero(8 + Math.floor(getStat('str')/2)*2, 8 + Math.floor(getStat('wis')/2)*2); const cured = clearAllAfflictions(true); state.satiety = Math.max(1, state.satiety - 1); saveCampaign(true); resetShopVisit(); SceneEngine.clear(); presentPathways(cured ? 'Rested by the fire and cured all afflictions!' : 'Rested and ready.'); };
       const doLeave = () => { state.inSanctuary = false; resetShopVisit(); SceneEngine.clear(); presentPathways('You step back out into the dark halls of the King\'s Pit.'); };
       const refreshSanctuaryScene = () => renderSanctuaryScene(p, doRest, doOpenStash, buyItem, doLeave, renderDockActions);
       const doOpenStash = () => SceneEngine.openStashPanel(renderDockActions, refreshSanctuaryScene);
@@ -402,6 +404,7 @@ const EVENTS = [
     req: () => true,
     run: () => {
       state.vialCharges.holy_grease = 1;
+      clearAllAfflictions(false);
       AudioEngine.sfx.chime();
       const linked = state.flags.met_gregory ? 'The Confused Confessional' : null;
       const medFn = () => statCheck('wis', 3, () => { state.flags.reliquary_unlocked = true; healHero(0, 6); gainXP(25); SceneEngine.clear(); presentPathways('A hidden chant points to the Soot-Stained Reliquary!'); }, () => { SceneEngine.clear(); presentPathways('A cold drop lands in your ear.'); });
@@ -467,9 +470,9 @@ const EVENTS = [
     req: () => true,
     run: () => {
       startWallMossRoom('blue_alcove', 'Blue Moss Alcove', 'blue', [
-        { mossId: 'blue', qty: 2, xp: 15, x: 310, y: 214, spot: 'Low Masonry Wall', picked: false },
-        { mossId: 'blue', qty: 2, xp: 15, x: 525, y: 184, spot: 'Center Arch Stone', picked: false },
-        { mossId: 'sludge', qty: 1, xp: 25, x: 700, y: 122, spot: 'Oily Overhead Pipe', check: { stat: 'str', dc: 3, failDmg: 3, failMsg: 'Scraped your knuckles prying the slick pipe!' }, picked: false }
+        { mossId: 'blue', qty: 2, xp: 15, x: 280, y: 214, spot: 'Low Masonry Wall', picked: false },
+        { mossId: 'rot', qty: 1, xp: 15, x: 470, y: 196, spot: 'Damp Corner Crevice', picked: false },
+        { mossId: 'sludge', qty: 1, xp: 25, x: 675, y: 128, spot: 'Oily Overhead Ledge', check: { stat: 'str', dc: 3, failDmg: 3, failMsg: 'Scraped your knuckles prying the slick stone!' }, picked: false }
       ]);
     }
   },
@@ -480,9 +483,9 @@ const EVENTS = [
     req: () => true,
     run: () => {
       startWallMossRoom('weeping_sump', 'The Weeping Drain-Sump', 'sump', [
-        { mossId: 'blue', qty: 1, xp: 12, x: 295, y: 222, spot: 'Dry Rim Stone', picked: false },
-        { mossId: 'gorge', qty: 1, xp: 28, x: 500, y: 196, spot: 'Churning Sump Ledge', leadChance: 0.7, check: { stat: 'luck', dc: 3, failDmg: 3, failMsg: 'A burst of cold gravy splashes over your boots!' }, picked: false },
-        { mossId: 'neon', qty: 1, xp: 30, x: 700, y: 132, spot: 'High Humming Vent', check: { stat: 'dex', dc: 3, failDmg: 4, failMsg: 'Slipped on wet moss reaching for the neon tendrils!' }, picked: false }
+        { mossId: 'rot', qty: 1, xp: 16, x: 275, y: 218, spot: 'Glossy Rim Stone', picked: false },
+        { mossId: 'gorge', qty: 1, xp: 28, x: 485, y: 194, spot: 'Churning Sump Ledge', leadChance: 0.7, check: { stat: 'luck', dc: 3, failDmg: 3, failMsg: 'A burst of cold grease splashes over your boots!' }, picked: false },
+        { mossId: 'neon', qty: 1, xp: 30, x: 695, y: 130, spot: 'High Humming Vent', check: { stat: 'dex', dc: 3, failDmg: 4, failMsg: 'Slipped on wet moss reaching for the neon tendrils!' }, picked: false }
       ]);
     }
   },
@@ -751,6 +754,8 @@ window.pickPathway = (idx) => {
   if (state.slowHunger > 0) state.slowHunger--; else state.satiety = Math.max(0, state.satiety - 1);
   if (state.trueSight > 0) state.trueSight--;
   if (state.satiety <= 0) { triggerStrike('STARVATION! 0 Satiety.'); return; }
+  tickAfflictionsOnTravel();
+  if (state.hero.hp <= 0) { triggerStrike('Bled out from trap wounds!'); return; }
   if (typeof Reactions !== 'undefined') Reactions.checkSatiety(false);
   state.recentEvents.push(ev.id); if (state.recentEvents.length > 3) state.recentEvents.shift();
   state.eventVisits[ev.id] = (state.eventVisits[ev.id] || 0) + 1;
@@ -814,7 +819,7 @@ function startMagsMossStep() {
     onMossClick: () => onPluck(false),
     onMagsClick: () => SceneEngine.showBubble(525, 162, 'Old Mags', '"Click that glowing blue patch on the stone wall—pocket it or eat it straight off the brick."')
   });
-  SceneEngine.showBubble(525, 162, 'Old Mags', '"Lesson one: every hall you cross costs 1 Satiety. Click the glowing Blue Wall-Moss on the wall to keep yourself fed and your Manergy charged!"');
+  SceneEngine.showBubble(525, 162, 'Old Mags', '"Lesson one: every room costs 1 Satiety. Grab that Blue Moss off the wall!"');
   setEventUI('Old Mags — Lesson 1: Wall-Moss', 'Interactive Opening',
     'Click the glowing <strong>Blue Wall-Moss</strong> on the right wall (or choose below). High Manergy (≥80%) grants <strong>+1 Bonus AP</strong> in combat!',
     [
@@ -832,7 +837,7 @@ function startMagsWarmupStep(ateNow) {
     onFightClick: startFight,
     onMagsClick: () => SceneEngine.showBubble(525, 162, 'Old Mags', '"Just a starving little chute-crawler after fallen royal crumbs. Good warm-up for your cards!"')
   });
-  SceneEngine.showBubble(525, 162, 'Old Mags', `${ateNow ? '"Good—nothing beats fresh moss. ' : '"Smart—always carry spare moss. '}Uh-oh, speak of dinner: a starving Chute-Crawler smelled your drop! Click it to test your cards!"`);
+  SceneEngine.showBubble(525, 162, 'Old Mags', `${ateNow ? '"Good—fresh moss keeps you sharp. ' : '"Smart—always carry spare moss. '}Watch out: a starving Chute-Crawler! Test your cards on it!"`);
   setEventUI('Old Mags — Lesson 2: Warm-Up Skirmish', '1-Enemy Combat Tutorial',
     'A tiny <strong>Starving Chute-Crawler</strong> (12 HP, 6 MN) lunges out of the shadows! Click or swipe cards up to play them. Draining enemy Manergy below 0 deals direct <strong>Shatter HP damage</strong>!',
     [
