@@ -1376,3 +1376,54 @@
     .combat-lane .hero-sprite-box { width: 66px; height: 66px; }
     .combat-lane .enemy-sprite-mini { width: 34px; height: 34px; }
   }
+
+  /* ==================== MILESTONE 8.3: DRAG-TO-MOVE TARGET & FULL-WIDTH KEEP BUTTON ==================== */
+  .lane-tile.tile-drop-target {
+    border-color: #fde047 !important;
+    background: rgba(69, 181, 114, 0.28) !important;
+    box-shadow: inset 0 -24px 36px rgba(69, 181, 114, 0.42), 0 0 18px rgba(253, 224, 71, 0.55) !important;
+    transform: translateY(-2px);
+  }
+
+  /* Keep the Keep-for-Next-Turn button bright & clickable even when card is 0 AP or Out of Range! */
+  .game-card.disabled { opacity: 1; cursor: default; }
+  .game-card.disabled .card-bar,
+  .game-card.disabled .card-name,
+  .game-card.disabled .card-icon,
+  .game-card.disabled .card-pills,
+  .game-card.disabled .card-source-foot { opacity: 0.44; }
+  .game-card.out-of-range:not(.is-held) .card-bar,
+  .game-card.out-of-range:not(.is-held) .card-name,
+  .game-card.out-of-range:not(.is-held) .card-icon,
+  .game-card.out-of-range:not(.is-held) .card-pills { opacity: 0.62; }
+
+  .card-keep-btn {
+    width: 100%; border: none; border-top: 1px solid var(--border);
+    background: #101722; color: #94a3b8;
+    font-family: var(--font-ui); font-size: 10px; font-weight: 700;
+    padding: 4px 4px; cursor: pointer; text-align: center;
+    letter-spacing: 0.2px; transition: background 0.14s, color 0.14s;
+    flex-shrink: 0; pointer-events: auto;
+  }
+  .card-keep-btn:hover:not(:disabled) {
+    background: #1d2a3a; color: var(--gold);
+  }
+  .card-keep-btn.held {
+    background: linear-gradient(180deg, #1b6b3a 0%, #14532d 100%);
+    color: #dcfce7; border-top-color: var(--emerald);
+    text-shadow: 0 1px 2px rgba(0,0,0,0.6);
+  }
+  .card-keep-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+  .keep-status-chip {
+    font-family: var(--font-ui); font-size: 10.5px; font-weight: 700;
+    color: var(--muted); background: rgba(15, 22, 32, 0.85);
+    border: 1px solid var(--border); border-radius: 999px;
+    padding: 1px 8px; white-space: nowrap; max-width: 165px;
+    overflow: hidden; text-overflow: ellipsis;
+  }
+  .keep-status-chip.active {
+    color: #bbf7d0; border-color: var(--emerald);
+    background: rgba(20, 83, 45, 0.55);
+  }
+  .keep-status-chip.empty { display: none; }

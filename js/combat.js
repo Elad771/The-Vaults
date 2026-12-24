@@ -238,6 +238,7 @@ function cleanupSwipePortal() {
   if (line) { line.classList.remove('armed'); line.textContent = '▲ SWIPE UP TO PLAY ▲'; }
   document.querySelectorAll('.enemy-unit.drop-hover').forEach(n => n.classList.remove('drop-hover'));
   document.querySelectorAll('.game-card.is-dragging').forEach(n => n.classList.remove('is-dragging'));
+  document.querySelectorAll('#combat-lane .lane-tile.tile-drop-target').forEach(n => n.classList.remove('tile-drop-target'));
   swipeState = null;
 }
 
@@ -253,8 +254,15 @@ function attachCardSwipe(el, idx, canPlay) {
     else applyTileRangeHighlights(null);
   });
 
+  // Right-click shortcut on desktop to toggle Keep 1 Card for Next Turn
+  el.addEventListener('contextmenu', e => {
+    e.preventDefault();
+    if (!state?.combat || state.combat.resolving || state.combat.turnLocked) return;
+    toggleHoldCard(idx, e);
+  });
+
   el.addEventListener('pointerdown', e => {
-    if (e.target.closest('.card-hold-btn')) return;
+    if (e.target.closest('.card-keep-btn') || e.target.closest('.card-hold-btn')) return;
     if (e.button && e.button !== 0) return;
     if (!state?.combat || state.combat.resolving || state.combat.turnLocked) return;
     e.preventDefault();
@@ -265,7 +273,7 @@ function attachCardSwipe(el, idx, canPlay) {
       startX: e.clientX, startY: e.clientY,
       offsetX: e.clientX - rect.left, offsetY: e.clientY - rect.top,
       width: rect.width, height: rect.height,
-      dragging: false, armed: false, hoverEnemyUid: null, ghost: null
+      dragging: false, armed: false, hoverEnemyUid: null, hoverMoveDir: 0, ghost: null
     };
     try { el.setPointerCapture(e.pointerId); } catch {}
   });
@@ -313,10 +321,65 @@ function attachCardSwipe(el, idx, canPlay) {
       const isShortLand = window.innerHeight <= 540 && window.innerWidth > window.innerHeight;
       const minSwipeUp = isShortLand ? 30 : 48;
       const pastLine = (swipeState.startY - e.clientY >= minSwipeUp) || (e.clientY <= swipeState.thresholdY);
-
-      let hitUid = null;
-      document.querySelectorAll('.enemy-unit.drop-hover').forEach(n => n.classList.remove('drop-hover'));
+      const line = document.getElementById('play-threshold-line');
       const card = state?.combat?.hand?.[swipeState.idx];
+
+      document.querySelectorAll('.enemy-unit.drop-hover').forEach(n => n.classList.remove('drop-hover'));
+      document.querySelectorAll('#combat-lane .lane-tile.tile-drop-target').forEach(n => n.classList.remove('tile-drop-target'));
+
+      // DIRECT DRAG-TO-MOVE FOR MOVEMENT CARDS (Quick Step, Squeaky Vault, etc.)
+      if (card?.moveChoice && state?.combat) {
+        const c = state.combat;
+        let moveDir = 0;
+        const under = document.elementsFromPoint(e.clientX, e.clientY);
+        const tileEl = under.find(n => n.classList && n.classList.contains('lane-tile') && n.dataset.tile);
+
+        if (tileEl) {
+          const tNum = Number(tileEl.dataset.tile);
+          if (tNum < c.heroTile) moveDir = -1;
+          else if (tNum > c.heroTile) moveDir = 1;
+        } else if (pastLine || (Math.abs(dx) >= 34 && (swipeState.startY - e.clientY) >= 12)) {
+          // If dragged onto stage above dock, compare pointer X to Hero's tile center; otherwise use drag direction
+          const heroTileEl = document.querySelector(`#combat-lane .lane-tile[data-tile="${c.heroTile}"]`);
+          if (pastLine && heroTileEl) {
+            const hr = heroTileEl.getBoundingClientRect();
+            const heroCenterX = hr.left + hr.width * 0.5;
+            if (Math.abs(e.clientX - heroCenterX) >= 14) moveDir = e.clientX < heroCenterX ? -1 : 1;
+            else if (Math.abs(dx) >= 16) moveDir = dx < 0 ? -1 : 1;
+          } else {
+            moveDir = dx < 0 ? -1 : 1;
+          }
+        }
+
+        const dest = moveDir ? c.heroTile + moveDir : 0;
+        if (moveDir && dest >= 1 && dest <= 5) {
+          swipeState.hoverMoveDir = moveDir;
+          swipeState.armed = true;
+          const destTileEl = document.querySelector(`#combat-lane .lane-tile[data-tile="${dest}"]`);
+          if (destTileEl) destTileEl.classList.add('tile-drop-target');
+          const occ = getOccupantAt(dest);
+          const isSwap = !!(occ && occ !== 'hero' && occ !== 'wall');
+          line.textContent = isSwap
+            ? `🤸 RELEASE TO VAULT-SWAP ONTO TILE ${dest}`
+            : (moveDir < 0 ? `◄ RELEASE TO STEP LEFT TO TILE ${dest}` : `► RELEASE TO STEP RIGHT TO TILE ${dest}`);
+        } else if (moveDir && (dest < 1 || dest > 5)) {
+          swipeState.hoverMoveDir = 0;
+          swipeState.armed = false;
+          line.textContent = dest < 1 ? '🧱 WALL ON LEFT — DRAG RIGHT ►' : '🧱 WALL ON RIGHT — DRAG LEFT ◄';
+        } else {
+          swipeState.hoverMoveDir = 0;
+          swipeState.armed = false;
+          line.textContent = '◄ DRAG TOWARD A TILE (LEFT OR RIGHT) TO MOVE ►';
+        }
+
+        swipeState.hoverEnemyUid = null;
+        swipeState.ghost.classList.toggle('armed', swipeState.armed);
+        line.classList.toggle('armed', swipeState.armed);
+        return;
+      }
+
+      // STANDARD ATTACK / SELF CARDS
+      let hitUid = null;
       if (card && card.scope !== 'SELF' && card.scope !== 'ALL') {
         const under = document.elementsFromPoint(e.clientX, e.clientY);
         const enemyEl = under.find(n => n.classList && n.classList.contains('enemy-unit') && !n.classList.contains('dead'));
@@ -328,11 +391,11 @@ function attachCardSwipe(el, idx, canPlay) {
           }
         }
       }
+      swipeState.hoverMoveDir = 0;
       swipeState.hoverEnemyUid = hitUid;
       swipeState.armed = pastLine || !!hitUid;
 
       swipeState.ghost.classList.toggle('armed', swipeState.armed);
-      const line = document.getElementById('play-threshold-line');
       line.classList.toggle('armed', swipeState.armed);
       line.textContent = hitUid ? '🎯 RELEASE TO TARGET ENEMY' : (swipeState.armed ? '★ RELEASE TO PLAY ★' : '▲ SWIPE UP TO PLAY ▲');
     }
@@ -346,13 +409,17 @@ function attachCardSwipe(el, idx, canPlay) {
     applyTileRangeHighlights(null);
     if (cancelled) return;
 
+    const card = state?.combat?.hand?.[s.idx];
     if (s.dragging) {
       if (s.armed && s.canPlay) {
+        if (card?.moveChoice && s.hoverMoveDir) {
+          resolveMoveCard(s.idx, s.hoverMoveDir);
+          return;
+        }
         if (s.hoverEnemyUid && state?.combat) state.combat.targetUid = s.hoverEnemyUid;
         playCard(s.idx);
       }
     } else {
-      const card = state?.combat?.hand?.[s.idx];
       if (card?.moveChoice && s.canPlay) {
         AudioEngine.sfx.click();
         showMoveChoiceBar(s.idx);
@@ -964,7 +1031,7 @@ window.toggleHoldCard = (idx, ev) => {
   if (!card) return;
   AudioEngine.sfx.click();
   c.heldUid = (c.heldUid === card.uid) ? null : card.uid;
-  if (c.heldUid) showToast(`📌 Holding "${card.name}" for next turn (draws 2 fresh cards).`);
+  showToast(c.heldUid ? `📌 Keeping "${card.name}" for next turn (draws 2 fresh cards).` : `Unpinned "${card.name}".`);
   renderCombatUI();
   if (previewCardIdx === idx) showCardPreview(idx);
 };
@@ -1562,6 +1629,21 @@ function renderCombatUI() {
   document.getElementById('ui-ap-pips').innerHTML = pips;
   document.getElementById('ui-deck-info').textContent = `Deck: ${c.deck.length} • Disc: ${c.discard.length}`;
 
+  const keepChip = document.getElementById('ui-keep-status');
+  if (keepChip) {
+    const heldCard = c.heldUid ? c.hand.find(x => x.uid === c.heldUid) : null;
+    if (heldCard) {
+      keepChip.textContent = `📌 Keeping: ${heldCard.name}`;
+      keepChip.className = 'keep-status-chip active';
+    } else if (c.hand.length > 0) {
+      keepChip.textContent = '📌 Keep 1 card';
+      keepChip.className = 'keep-status-chip';
+    } else {
+      keepChip.textContent = '';
+      keepChip.className = 'keep-status-chip empty';
+    }
+  }
+
   const handEl = document.getElementById('ui-hand-row'); handEl.innerHTML = '';
   c.hand.forEach((card, idx) => {
     const needsTarget = card.scope !== 'SELF';
@@ -1570,25 +1652,31 @@ function renderCombatUI() {
     const isHeld = c.heldUid === card.uid;
     const rangeLbl = formatRangeBadge(card);
     const blkHint = card.blockDmg ? ` [Current Block: +${Math.round((c.block || 0) * card.blockDmg)}]` : '';
-    const oorHint = !hasValidTarget ? ' [OUT OF RANGE — Step, Swap, or Pin for next turn!]' : '';
+    const moveHint = card.moveChoice ? ' [Drag Left/Right onto a tile to move!]' : '';
+    const oorHint = !hasValidTarget ? ' [OUT OF RANGE — Step, Swap, or Keep for next turn!]' : '';
 
     const el = document.createElement('div');
     el.className = `game-card ${canPlay ? '' : 'disabled'} ${!hasValidTarget ? 'out-of-range' : ''} ${isHeld ? 'is-held' : ''}`;
     el.dataset.ttTitle = card.name;
     el.dataset.ttSub = `${card.ap} AP • ${rangeLbl}${card.sourceName ? ' • ' + card.sourceName : ''}`;
-    el.dataset.ttBody = card.desc + blkHint + oorHint;
+    el.dataset.ttBody = card.desc + blkHint + moveHint + oorHint;
     el.innerHTML = `
       <div class="card-bar bar-${card.bar}">
         <span>⚡ ${card.ap} AP</span>
-        <span style="display:inline-flex; align-items:center; gap:4px;">
-          <span>${rangeLbl}</span>
-          <button class="card-hold-btn ${isHeld ? 'held' : ''}" ${locked ? 'disabled' : ''} onclick="toggleHoldCard(${idx}, event)" title="${isHeld ? 'Unpin card' : 'Hold this card for next turn (keeps 3-card hand)'}">📌</button>
-        </span>
+        <span>${rangeLbl}</span>
       </div>
       <div class="card-name">${card.name}</div>
       <div class="card-icon">${svgIcon(card.icon)}</div>
       <div class="card-pills">${(card.pills||[]).map(p=>`<span class="pill">${p}</span>`).join('')}${!hasValidTarget ? '<span class="pill" style="border-color:var(--crimson); color:#fca5a5;">Out of Range</span>' : ''}</div>
-      <div class="card-source-foot ${card.isBare ? 'bare' : ''}">${slotBadgeIcon(card.sourceSlot, 11)}<span>${isHeld ? 'HELD • ' : ''}${card.sourceName || ''}</span></div>`;
+      <div class="card-source-foot ${card.isBare ? 'bare' : ''}">${slotBadgeIcon(card.sourceSlot, 11)}<span>${card.sourceName || ''}</span></div>
+      <button type="button" class="card-keep-btn ${isHeld ? 'held' : ''}" ${locked ? 'disabled' : ''} title="${isHeld ? 'Click to stop keeping this card' : 'Keep this card in hand for next turn (draws 2 fresh cards; Right-Click also works)'}">
+        ${isHeld ? '📌 KEEPING NEXT TURN' : '📌 Keep Next Turn'}
+      </button>`;
+    const keepBtn = el.querySelector('.card-keep-btn');
+    if (keepBtn) {
+      keepBtn.addEventListener('pointerdown', ev => ev.stopPropagation());
+      keepBtn.addEventListener('click', ev => { ev.stopPropagation(); toggleHoldCard(idx, ev); });
+    }
     attachCardSwipe(el, idx, canPlay);
     handEl.appendChild(el);
   });
