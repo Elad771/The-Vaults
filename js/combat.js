@@ -1563,6 +1563,7 @@ function checkCombatEnd() {
     finishOpeningTutorial(dropId);
     if (typeof showLootShowcase === 'function') {
       showLootShowcase({
+        kind: sparedNames.length ? 'spare' : 'victory',
         title: sparedNames.length ? '🕊 FIRST PEACEFUL VICTORY!' : '⚔ FIRST VICTORY: The Chute Scavenger',
         subtitle: 'Equip your new gear right here or via Gear & Party',
         xpGain: tutXp,
@@ -1608,10 +1609,21 @@ function checkCombatEnd() {
           <div style="display:flex; gap:5px; flex-wrap:wrap; align-items:center; font-size:11.5px;"><span class="ch1-lbl">Stockpiled for Ch. II Forge &amp; Witch:</span> ${matSummary}</div>
         </div>`,
         [
-          { text: "🧭 Continue Exploring The King's Pit (Prepare & Gather for Ch. II)", fn: () => presentPathways('The upper Vaults are quieter now, while the humming stairs to The Buried Streets await.') },
-          { text: '💾 Save & Open Journal (Copy Save JSON)', fn: () => { saveCampaign(true); openJournal('save'); } },
-          { text: '🏠 Save & Return to Title', fn: () => { saveCampaign(true); switchScreen('title'); } }
+          { text: "🧭 Continue Exploring The King's Pit (Prepare & Gather for Ch. II)", fn: () => { hideLootShowcase(); presentPathways('The upper Vaults are quieter now, while the humming stairs to The Buried Streets await.'); } },
+          { text: '💾 Save & Open Journal (Copy Save JSON)', fn: () => { hideLootShowcase(); saveCampaign(true); openJournal('save'); } },
+          { text: '🏠 Save & Return to Title', fn: () => { hideLootShowcase(); saveCampaign(true); switchScreen('title'); } }
         ]);
+      if (typeof showLootShowcase === 'function') {
+        showLootShowcase({
+          kind: bossSpared ? 'spare' : 'victory',
+          title: bossSpared ? '🕊 CHAPTER I CLEARED (PACIFIST)' : '🏆 CHAPTER I BOSS DEFEATED!',
+          subtitle: "The Blind Warden's Gate Unsealed",
+          xpGain: enc.xp + bonusXp,
+          scraps: enc.scraps + bonusScraps,
+          materials: [{ id: 'raw_iron', qty: 2 }, { id: 'sun_brass', qty: 1 }],
+          sparedNames
+        });
+      }
     };
     if (typeof Reactions !== 'undefined' && !state.dilemmas?.scent_in_moss) {
       Reactions.showDilemma1(showCh1Summary);
@@ -1661,6 +1673,7 @@ function checkCombatEnd() {
 
   if (typeof showLootShowcase === 'function') {
     showLootShowcase({
+      kind: sparedNames.length === enc.units.length ? 'spare' : 'victory',
       title: sparedNames.length === enc.units.length ? `🕊 PEACEFUL VICTORY: ${enc.title}` : `⚔ VICTORY: ${enc.title}`,
       subtitle: sparedNames.length ? 'Peace Offerings & Salvage Claimed' : 'Spoils & Scavenged Parts',
       xpGain: totalXp,

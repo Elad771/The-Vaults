@@ -1530,3 +1530,43 @@
   .ls-item-info { flex: 1; min-width: 0; }
   .ls-item-name { font-size: 12.5px; font-weight: 800; }
   .ls-item-sub { font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* ==================== M8.4R2: ILLUSTRATED LOOT SHOWCASE & PASSIVES DISPLAY ==================== */
+  .ls-top-banner {
+    display: flex; align-items: center; gap: 11px;
+    border-bottom: 1px solid var(--border); padding-bottom: 8px;
+  }
+  .ls-art-box {
+    width: 78px; height: 58px; flex-shrink: 0;
+    background: rgba(10, 15, 23, 0.72); border: 1px solid rgba(224, 168, 75, 0.35);
+    border-radius: 8px; display: flex; align-items: center; justify-content: center;
+  }
+  .ls-art-svg { width: 74px; height: 54px; display: block; }
+  .ls-head-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+
+  .ls-spoils-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 7px;
+  }
+  .ls-spoil-tile {
+    background: #121b28; border: 1.5px solid var(--border-hi); border-radius: 7px;
+    padding: 6px 5px; text-align: center; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 2px;
+  }
+  .ls-spoil-tile.xp { border-color: #38bdf8; background: rgba(14, 58, 92, 0.35); }
+  .ls-spoil-tile.gold { border-color: var(--gold); background: rgba(120, 74, 14, 0.28); }
+  .ls-spoil-tile.moss { border-color: var(--emerald); background: rgba(20, 83, 45, 0.32); }
+  .ls-spoil-tile.mat { border-color: rgba(56, 189, 248, 0.5); }
+  .ls-spoil-ico { font-size: 18px; line-height: 1; height: 22px; display: flex; align-items: center; justify-content: center; }
+  .ls-spoil-ico svg { width: 22px; height: 22px; }
+  .ls-spoil-val { font-family: var(--font-display); font-size: 13px; font-weight: 800; color: #f8fafc; }
+  .ls-spoil-lbl { font-size: 10px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .ls-rar-tag {
+    font-size: 9px; font-weight: 700; padding: 1px 5px; border-radius: 4px;
+    background: rgba(255,255,255,0.06); color: var(--muted); vertical-align: middle; margin-left: 4px;
+  }
+
+  .hero-passives-box {
+    padding: 7px 9px; display: flex; flex-direction: column; gap: 4px;
+    border-color: rgba(56, 189, 248, 0.35);
+  }
+  .passive-line { font-size: 11px; color: var(--text); line-height: 1.35; }

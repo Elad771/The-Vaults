@@ -513,7 +513,7 @@ function updateHUD() {
       }).join('')}</div>`
     : '';
   document.getElementById('explore-hero-badge').innerHTML = `
-    <strong class="display" style="color:var(--gold); font-size:12px;">Lv ${h.level} ${CLASSES[h.classId].name} (${RACES[h.raceId].name})</strong>
+    <strong class="display" style="color:var(--gold); font-size:12px; cursor:help;" data-tt-title="${CLASSES[h.classId].name} (${RACES[h.raceId].name}) — Passives" data-tt-sub="Click Journal → Hero &amp; Passives for full details" data-tt-body="${CLASSES[h.classId].abilityList.map(a => a.name + ': ' + a.desc).join(' | ')} | Race: ${RACES[h.raceId].perks.join(' • ')}">Lv ${h.level} ${CLASSES[h.classId].name} (${RACES[h.raceId].name}) ⓘ</strong>
     <div style="display:flex; gap:7px; font-size:11.5px; color:var(--text);">
       ${['str','dex','wis','cha','luck'].map(k => `<span style="display:inline-flex; align-items:center; gap:3px; cursor:help;" data-tt-title="${STAT_META[k].name}" data-tt-body="${STAT_META[k].desc}">${statIcon(k, 13)}${getStat(k)}</span>`).join('')}
     </div>
@@ -557,29 +557,111 @@ window.quickEquipFromShowcase = (itemId, btnId) => {
   showToast(`Equipped ${it.name}!`);
 };
 
+function lootShowcaseArt(kind = 'victory') {
+  if (kind === 'chest') {
+    return `<svg viewBox="0 0 84 64" class="ls-art-svg">
+      <defs>
+        <radialGradient id="lsGlowC" cx="50%" cy="45%" r="50%"><stop offset="0%" stop-color="#fde047" stop-opacity="0.75"/><stop offset="100%" stop-color="#fde047" stop-opacity="0"/></radialGradient>
+      </defs>
+      <ellipse cx="42" cy="30" rx="36" ry="24" fill="url(#lsGlowC)"/>
+      <path d="M14 28 L18 12 Q42 5 66 12 L70 28 Z" fill="#5e3a1e" stroke="#e0a84b" stroke-width="2.2"/>
+      <path d="M18 12 L22 28 M66 12 L62 28" stroke="#e0a84b" stroke-width="2"/>
+      <rect x="14" y="28" width="56" height="28" rx="4" fill="#3f2614" stroke="#e0a84b" stroke-width="2.4"/>
+      <rect x="14" y="28" width="56" height="7" fill="#fde047" opacity="0.28"/>
+      <circle cx="30" cy="27" r="4.5" fill="#fde047" stroke="#78350f" stroke-width="1.3"/>
+      <circle cx="42" cy="24" r="5" fill="#38bdf8" stroke="#0c4a6e" stroke-width="1.4"/>
+      <circle cx="53" cy="27" r="4.5" fill="#fde047" stroke="#78350f" stroke-width="1.3"/>
+      <rect x="37" y="34" width="10" height="12" rx="2" fill="#e0a84b" stroke="#0b1017" stroke-width="1.6"/>
+      <circle cx="42" cy="40" r="2" fill="#0b1017"/>
+    </svg>`;
+  }
+  if (kind === 'spare') {
+    return `<svg viewBox="0 0 84 64" class="ls-art-svg">
+      <ellipse cx="42" cy="32" rx="34" ry="24" fill="#38bdf8" opacity="0.22"/>
+      <circle cx="42" cy="32" r="22" fill="#102436" stroke="#45b572" stroke-width="2.5"/>
+      <path d="M25 36 Q34 18 54 20 Q47 29 58 34 Q44 42 32 42 Q26 42 25 36 Z" fill="#e0f2fe" stroke="#0c4a6e" stroke-width="1.8"/>
+      <path d="M36 27 Q43 13 55 15 Q48 25 41 29" fill="#bae6fd" stroke="#0c4a6e" stroke-width="1.4"/>
+      <circle cx="51" cy="24" r="1.6" fill="#0b1017"/>
+    </svg>`;
+  }
+  if (kind === 'ore') {
+    return `<svg viewBox="0 0 84 64" class="ls-art-svg">
+      <ellipse cx="42" cy="36" rx="34" ry="20" fill="#38bdf8" opacity="0.18"/>
+      <polygon points="16,52 28,24 44,28 52,52" fill="#475569" stroke="#0b1017" stroke-width="2.2"/>
+      <polygon points="36,52 48,18 66,26 70,52" fill="#64748b" stroke="#0b1017" stroke-width="2.2"/>
+      <polygon points="48,24 56,28 52,38 44,34" fill="#e0a84b"/>
+      <polygon points="27,32 34,35 31,44 23,41" fill="#38bdf8"/>
+      <line x1="20" y1="14" x2="54" y2="48" stroke="#87502c" stroke-width="4" stroke-linecap="round"/>
+      <path d="M14 22 Q24 10 38 14" fill="none" stroke="#cbd5e1" stroke-width="4.5" stroke-linecap="round"/>
+    </svg>`;
+  }
+  if (kind === 'trap') {
+    return `<svg viewBox="0 0 84 64" class="ls-art-svg">
+      <ellipse cx="42" cy="34" rx="32" ry="20" fill="#45b572" opacity="0.2"/>
+      <path d="M18 42 Q42 16 66 42" fill="none" stroke="#94a3b8" stroke-width="4" stroke-dasharray="6 4"/>
+      <circle cx="42" cy="34" r="15" fill="#182434" stroke="#45b572" stroke-width="2.4"/>
+      <path d="M34 34 L40 40 L51 27" fill="none" stroke="#45b572" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>`;
+  }
+  return `<svg viewBox="0 0 84 64" class="ls-art-svg">
+    <ellipse cx="42" cy="32" rx="34" ry="24" fill="#e0a84b" opacity="0.22"/>
+    <circle cx="42" cy="32" r="22" fill="#1b2432" stroke="#e0a84b" stroke-width="2.5"/>
+    <line x1="26" y1="46" x2="58" y2="16" stroke="#e2e8f0" stroke-width="4" stroke-linecap="round"/>
+    <line x1="58" y1="46" x2="26" y2="16" stroke="#cbd5e1" stroke-width="4" stroke-linecap="round"/>
+    <line x1="25" y1="39" x2="33" y2="47" stroke="#e0a84b" stroke-width="3.5" stroke-linecap="round"/>
+    <line x1="59" y1="39" x2="51" y2="47" stroke="#e0a84b" stroke-width="3.5" stroke-linecap="round"/>
+    <circle cx="42" cy="14" r="4" fill="#fde047"/>
+  </svg>`;
+}
+
 function showLootShowcase(opts = {}) {
   const el = document.getElementById('loot-showcase');
   if (!el) return;
   const h = state.hero;
   const reqXp = xpForNext(h.level);
-  const xpPct = Math.min(100, Math.round((h.xp / reqXp) * 100));
+  const xpGain = opts.xpGain || 0;
+  const leveledUp = !!opts.leveledUp || (xpGain > 0 && h.xp < xpGain);
+  const startPct = leveledUp ? 0 : Math.max(0, Math.min(100, Math.round(((h.xp - xpGain) / reqXp) * 100)));
+  const endPct = Math.min(100, Math.round((h.xp / reqXp) * 100));
+
+  const kind = opts.kind || (opts.sparedNames?.length ? 'spare' : 'victory');
   const items = (opts.items || []).filter(id => !!ITEMS[id]);
   const mats = (opts.materials || []).filter(m => m && MATERIALS[m.id]);
 
-  const chips = [];
-  if (opts.xpGain) chips.push(`<span class="ls-chip xp">★ +${opts.xpGain} XP</span>`);
-  if (opts.scraps) chips.push(`<span class="ls-chip gold">🪙 +${opts.scraps} Scraps</span>`);
-  if (opts.leadAwarded) chips.push(`<span class="ls-chip moss">🔍 +1 Lead (${state.leads}/5)</span>`);
-  if (opts.sparedNames?.length) chips.push(`<span class="ls-chip spare">🕊 Spared: ${opts.sparedNames.join(', ')}</span>`);
-  if (opts.extraBadges?.length) opts.extraBadges.forEach(b => chips.push(`<span class="ls-chip violet">${b}</span>`));
-
-  const matChips = mats.map(m => {
+  const spoilsTiles = [];
+  if (xpGain > 0) {
+    spoilsTiles.push(`<div class="ls-spoil-tile xp">
+      <div class="ls-spoil-ico">★</div>
+      <div class="ls-spoil-val">+${xpGain} XP</div>
+      <div class="ls-spoil-lbl">${leveledUp ? 'LEVEL UP!' : 'Experience'}</div>
+    </div>`);
+  }
+  if (opts.scraps > 0) {
+    spoilsTiles.push(`<div class="ls-spoil-tile gold">
+      <div class="ls-spoil-ico">🪙</div>
+      <div class="ls-spoil-val">+${opts.scraps}</div>
+      <div class="ls-spoil-lbl">Scraps</div>
+    </div>`);
+  }
+  if (opts.leadAwarded) {
+    spoilsTiles.push(`<div class="ls-spoil-tile moss">
+      <div class="ls-spoil-ico">🔍</div>
+      <div class="ls-spoil-val">${state.leads}/5</div>
+      <div class="ls-spoil-lbl">New Lead!</div>
+    </div>`);
+  }
+  mats.forEach(m => {
     const md = MATERIALS[m.id];
-    return `<span class="ls-mat-chip" data-tt-title="${md.name}" data-tt-body="${md.desc}">
-      <span class="ls-mat-ico">${svgIcon(md.kind === 'metal' ? 'ore' : 'part')}</span>
-      <span>${md.name} <strong>+${m.qty || 1}</strong></span>
-    </span>`;
-  }).join('');
+    spoilsTiles.push(`<div class="ls-spoil-tile mat" data-tt-title="${md.name}" data-tt-body="${md.desc}">
+      <div class="ls-spoil-ico">${svgIcon(md.kind === 'metal' ? 'ore' : 'part')}</div>
+      <div class="ls-spoil-val">+${m.qty || 1}</div>
+      <div class="ls-spoil-lbl">${md.name}</div>
+    </div>`);
+  });
+
+  const badges = [];
+  if (opts.sparedNames?.length) badges.push(`<span class="ls-chip spare">🕊 Spared: ${opts.sparedNames.join(', ')}</span>`);
+  if (opts.extraBadges?.length) opts.extraBadges.forEach(b => badges.push(`<span class="ls-chip violet">${b}</span>`));
 
   const itemCards = items.map((id, i) => {
     const it = ITEMS[id];
@@ -588,13 +670,13 @@ function showLootShowcase(opts = {}) {
     const chk = isEquipable ? canEquip(id) : { ok: false, reason: 'Belt Consumable' };
     const btnId = `ls-eq-${i}-${id}`;
     const sub = it.cards?.length
-      ? `${SLOT_LABELS[it.slot]} • ${it.cards.map(c => c.name).join(', ')}`
+      ? `${SLOT_LABELS[it.slot]} • Cards: ${it.cards.map(c => c.name).join(', ')}`
       : `${SLOT_LABELS[it.slot]} • ${it.desc}`;
     return `
       <div class="ls-item-card" style="border-color:${rCol};" data-tt-title="${it.name} (${it.rarity.toUpperCase()})" data-tt-body="${it.desc}">
         <div class="ls-item-ico">${svgIcon(it.icon)}</div>
         <div class="ls-item-info">
-          <div class="ls-item-name" style="color:${rCol};">${it.name}</div>
+          <div class="ls-item-name" style="color:${rCol};">${it.name} <span class="ls-rar-tag">${it.rarity.toUpperCase()}</span></div>
           <div class="ls-item-sub">${sub}</div>
         </div>
         ${isEquipable
@@ -605,22 +687,30 @@ function showLootShowcase(opts = {}) {
 
   el.innerHTML = `
     <div class="ls-panel">
-      <div class="ls-head">
-        <div>
-          <span class="display ls-title">${opts.title || 'REWARDS CLAIMED'}</span>
-          ${opts.subtitle ? `<span class="ls-sub" style="margin-left:8px;">${opts.subtitle}</span>` : ''}
+      <div class="ls-top-banner">
+        <div class="ls-art-box">${lootShowcaseArt(kind)}</div>
+        <div class="ls-head-copy">
+          <div class="display ls-title">${opts.title || 'REWARDS CLAIMED'}</div>
+          ${opts.subtitle ? `<div class="ls-sub">${opts.subtitle}</div>` : ''}
+          <div class="ls-xp-row">
+            <span class="ls-lvl">Lv ${h.level}${leveledUp ? ' ▲' : ''}</span>
+            <div class="ls-xp-bar"><div class="ls-xp-fill" id="ls-xp-fill-live" style="width:${startPct}%;"></div></div>
+            <span class="ls-xp-txt">${h.xp}/${reqXp} XP</span>
+          </div>
         </div>
         <button type="button" class="btn btn-sm" onclick="hideLootShowcase()" title="Close overlay">✕</button>
       </div>
-      <div class="ls-xp-row">
-        <span class="ls-lvl">Lv ${h.level}</span>
-        <div class="ls-xp-bar"><div class="ls-xp-fill" style="width:${xpPct}%;"></div></div>
-        <span class="ls-xp-txt">${h.xp}/${reqXp} XP</span>
-      </div>
-      ${chips.length ? `<div class="ls-chips">${chips.join('')}</div>` : ''}
-      ${matChips ? `<div class="ls-mats">${matChips}</div>` : ''}
+      ${spoilsTiles.length ? `<div class="ls-spoils-grid">${spoilsTiles.join('')}</div>` : ''}
+      ${badges.length ? `<div class="ls-chips">${badges.join('')}</div>` : ''}
       ${itemCards ? `<div class="ls-items">${itemCards}</div>` : ''}
     </div>
   `;
   el.classList.add('active');
+
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      const fill = document.getElementById('ls-xp-fill-live');
+      if (fill) fill.style.width = `${endPct}%`;
+    });
+  });
 }

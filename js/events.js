@@ -160,10 +160,19 @@ function runTrapHazard(trap, spotted, onCleared) {
         text: `🔧 [${trap.disarmStat.toUpperCase()} ${trap.disarmDc}+] Disarm ${trap.name} (+${trap.disarmReward.xp} XP & Salvage)`,
         fn: () => statCheck(trap.disarmStat, trap.disarmDc, () => {
           AudioEngine.sfx.disarm();
-          if (trap.disarmReward.scraps) state.scraps += trap.disarmReward.scraps;
+          const sc = trap.disarmReward.scraps || 0;
+          const xp = trap.disarmReward.xp || 20;
+          const items = trap.disarmReward.item ? [trap.disarmReward.item] : [];
+          if (sc) state.scraps += sc;
           if (trap.disarmReward.item) state.inventory.push(trap.disarmReward.item);
-          gainXP(trap.disarmReward.xp || 20);
-          proceed(`Disarmed! +${trap.disarmReward.scraps || 0} Scraps${trap.disarmReward.item ? ` & ${ITEMS[trap.disarmReward.item].name}` : ''}.`);
+          gainXP(xp);
+          SceneEngine.clear();
+          setEventUI(`Trap Disarmed: ${trap.name}`, 'Salvage Claimed',
+            `You cleanly dismantled the trap and salvaged its parts!`,
+            [{ text: '🚪 Continue Along Corridor →', fn: () => { hideLootShowcase(); proceed(`Disarmed ${trap.name} cleanly!`); } }]);
+          if (typeof showLootShowcase === 'function') {
+            showLootShowcase({ kind: 'trap', title: `🔧 TRAP DISARMED: ${trap.name}`, subtitle: 'Mechanism Salvaged', xpGain: xp, scraps: sc, items });
+          }
         }, () => {
           AudioEngine.sfx.trapSnap();
           runTrapHazard(trap, false, onCleared);
@@ -365,7 +374,7 @@ const EVENTS = [
         setEventUI('Vault Unsealed!', 'Loot Claimed', 'Recovered a <strong>Lead</strong> and the <strong>Ring of the Blind Martyr</strong>!',
           [{ text: '🚪 Continue Exploring →', fn: () => { hideLootShowcase(); presentPathways('You pocket the relic and step back into the corridor.'); } }]);
         if (typeof showLootShowcase === 'function') {
-          showLootShowcase({ title: '📦 THE SEALED VAULT', subtitle: 'Centuries-Old Reliquary Opened', xpGain: 40, items: ['martyr_ring'], leadAwarded: true });
+          showLootShowcase({ kind: 'chest', title: '📦 THE SEALED VAULT', subtitle: 'Centuries-Old Reliquary Opened', xpGain: 40, items: ['martyr_ring'], leadAwarded: true });
         }
       };
       if (typeof Reactions !== 'undefined') Reactions.trigger('race_stonework');
@@ -573,7 +582,7 @@ const EVENTS = [
         SceneEngine.clear();
         setEventUI(title, 'Materials Gathered', body,
           [{ text: '🚪 Continue Exploring →', fn: () => { hideLootShowcase(); presentPathways('You stow the ore and move deeper into the pit.'); } }]);
-        if (typeof showLootShowcase === 'function') showLootShowcase({ title, subtitle: 'The Rusted Iron Seam', xpGain: xp, scraps, materials });
+        if (typeof showLootShowcase === 'function') showLootShowcase({ kind: 'ore', title, subtitle: 'The Rusted Iron Seam', xpGain: xp, scraps, materials });
       };
       const mineFn = () => statCheck('str', 3, () => {
         const amt = 2 + dwarfExtra;
@@ -623,7 +632,7 @@ const EVENTS = [
         SceneEngine.clear();
         setEventUI(title, 'Loot Claimed', 'You pulled fresh contraband straight out of the palace pantry chute!',
           [{ text: '🚪 Continue Exploring →', fn: () => { hideLootShowcase(); presentPathways('You leave the brass valve behind.'); } }]);
-        if (typeof showLootShowcase === 'function') showLootShowcase({ title, subtitle: 'Royal Pantry Valve Looted', xpGain: xp, scraps, items, leadAwarded: gotLead });
+        if (typeof showLootShowcase === 'function') showLootShowcase({ kind: 'chest', title, subtitle: 'Royal Pantry Valve Looted', xpGain: xp, scraps, items, leadAwarded: gotLead });
       };
       const wheelFn = () => statCheck('str', 4, () => { state.inventory.push('stale_hardtack', 'soup_pot'); gainXP(30); showPantryLoot('📦 Pantry Valve Wrenched Open!', 30, 0, ['soup_pot', 'stale_hardtack'], false); }, () => { damageHero(3); SceneEngine.clear(); presentPathways('Bruised shoulder (-3 HP).'); });
       const lockFn = () => statCheck('dex', 4, () => { state.inventory.push('pastry_knife', 'rusted_shiv'); gainXP(35); awardNextLead(); showPantryLoot('📦 Service Lock Picked Clean!', 35, 0, ['pastry_knife', 'rusted_shiv'], true); }, () => { SceneEngine.clear(); presentPathways('Pick slipped.'); });

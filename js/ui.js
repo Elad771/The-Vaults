@@ -716,6 +716,11 @@ function openGearDrawer() {
           </div>
           ${cdef ? `<div class="equip-slot ${cg ? 'rare' : ''} ${selectedGear?.src==='compGear'?'selected-tile':''}" data-slot="compGear" ${cg ? `onclick="selectGearItem('compGear','compGear','${cg}')" ${itemTT(cg)}` : `onclick="setBagFilter('compGear')" data-tt-title="Companion Gear" data-tt-body="Drag or equip ${cdef.name}'s gear here."`} ondragover="event.preventDefault()" ondrop="onDropSlot(event,'compGear')">${cg ? svgIcon(ITEMS[cg].icon) : `<div style="opacity:0.22;">${svgIcon('gun')}</div>`}<span class="slot-lbl">Comp</span></div>` : ''}
         </div>
+        <div class="panel hero-passives-box">
+          <div class="display" style="font-size:11px; color:var(--moss); margin-bottom:4px;">★ ${CLASSES[state.hero.classId].name.toUpperCase()} &amp; ${RACES[state.hero.raceId].name.toUpperCase()} ABILITIES</div>
+          ${CLASSES[state.hero.classId].abilityList.map(ab => `<div class="passive-line"><strong style="color:var(--gold);">${ab.name}:</strong> ${ab.desc}</div>`).join('')}
+          <div class="passive-line"><strong style="color:var(--moss);">🧬 ${RACES[state.hero.raceId].name} Traits:</strong> ${RACES[state.hero.raceId].perks.join(' • ')}</div>
+        </div>
       </div>
 
       <div style="display:flex; flex-direction:column; gap:10px;">
@@ -928,6 +933,34 @@ function openJournal(tab = 'story') {
       (state.discoveredLeads.length ? `<div style="display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:8px;">
         ${state.discoveredLeads.map(id => { const a = LEAD_ARTIFACTS.find(x => x.id === id); return `<div class="panel-2" style="padding:8px; display:flex; gap:8px; align-items:center;"><div style="width:48px; height:48px; flex-shrink:0;">${a.svg}</div><div><strong style="color:var(--gold); font-size:12px;">${a.title}</strong><div style="font-size:11px; color:var(--muted);">${a.insight}</div></div></div>`; }).join('')}
       </div>` : '<p style="color:var(--muted);">No Lead artifacts discovered yet.</p>') + reflHtml;
+  } else if (tab === 'hero') {
+    const h = state.hero;
+    const cls = CLASSES[h.classId];
+    const race = RACES[h.raceId];
+    const reqXp = xpForNext(h.level);
+    html = `
+      <div class="panel-2" style="padding:11px 13px; margin-bottom:10px; border-color:var(--gold); display:flex; gap:14px; align-items:center; flex-wrap:wrap;">
+        <div style="width:92px; height:92px; flex-shrink:0;">${svgHero(h.classId, h.raceId, h.equip)}</div>
+        <div style="flex:1; min-width:210px;">
+          <div class="display" style="font-size:15px; color:var(--gold);">Lv ${h.level} ${cls.name} — ${race.name}</div>
+          <div style="font-size:12px; color:var(--muted); margin:3px 0 7px;">XP: ${h.xp}/${reqXp} • HP: ${h.hp}/${h.maxHp} • MN: ${h.mn}/${h.maxMn} • Spared: ${state.sparedCount || 0} • Shatter Kills: ${state.shatterKills || 0}</div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            ${['str','dex','wis','cha','luck'].map(k => `<span class="pill" data-tt-title="${STAT_META[k].name}" data-tt-body="${STAT_META[k].desc}">${k.toUpperCase()} <strong>${getStat(k)}</strong></span>`).join('')}
+          </div>
+        </div>
+      </div>
+      <h4 class="display" style="color:var(--gold); margin-bottom:6px;">Class Signature &amp; Passive Abilities</h4>
+      ${cls.abilityList.map(ab => `<div class="panel-2" style="padding:8px 10px; margin-bottom:6px; border-color:var(--border-hi);"><strong style="color:var(--gold); font-size:13px;">${ab.name}</strong><div style="font-size:12px; color:var(--text); margin-top:2px;">${ab.desc}</div></div>`).join('')}
+      <h4 class="display" style="color:var(--moss); margin:10px 0 6px;">${race.name} Racial Traits</h4>
+      <div class="panel-2" style="padding:8px 10px; margin-bottom:6px; border-color:var(--moss);">
+        ${race.perks.map(p => `<div style="font-size:12.5px; margin-bottom:3px;">• ${p}</div>`).join('')}
+      </div>
+      <h4 class="display" style="color:var(--violet); margin:10px 0 6px;">Combat Rules Reference</h4>
+      <div class="panel-2" style="padding:8px 10px; font-size:12px; color:var(--muted); line-height:1.5;">
+        <div>• <strong style="color:var(--gold);">Charged (≥80% MN):</strong> +1 AP/turn (applies to Hero &amp; Enemies).</div>
+        <div>• <strong style="color:var(--crimson);">Exhausted (0 MN):</strong> Locked to 1 AP max; excess drain on enemies deals direct <strong>Shatter HP dmg</strong>!</div>
+        <div>• <strong style="color:var(--emerald);">🕊 Spare (1 AP):</strong> Available on any enemy at 0 MN for peaceful victory &amp; mercy rewards.</div>
+      </div>`;
   } else if (tab === 'moss') {
     html = Object.values(MOSSES).map(m => `<div class="panel-2" style="padding:7px 9px; margin-bottom:6px;"><strong style="color:${m.color};">${m.name}</strong>: ${state.knownMosses.includes(m.id)?m.known:'???'}</div>`).join('');
   } else if (tab === 'deck') {
@@ -945,6 +978,7 @@ function openJournal(tab = 'story') {
   }
   openModal('JOURNAL', [
     { label: 'Story & Leads', active: tab === 'story', fn: () => openJournal('story') },
+    { label: 'Hero & Passives', active: tab === 'hero', fn: () => openJournal('hero') },
     { label: 'Moss Guide', active: tab === 'moss', fn: () => openJournal('moss') },
     { label: 'Combat Deck', active: tab === 'deck', fn: () => openJournal('deck') },
     { label: 'Achievements', active: tab === 'ach', fn: () => openJournal('ach') },
