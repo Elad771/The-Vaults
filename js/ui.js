@@ -302,6 +302,7 @@ function startNewRun() {
     advancedClass: null,
     tutorialDone: false,
     afflictions: [],
+    sparedCount: 0, shatterKills: 0,
     quests: [{ id: 'main', title: 'The Unfathomable Truth', desc: 'Gather 5 Leads in Chapter I to unlock The Blind Warden\'s gate.', done: false }],
     understanding: 'I was dropped down the Fat Monarch\'s chute into a damp, glowing pit. I have no idea how deep this goes.',
     inSanctuary: false, currentPathways: [], combat: null

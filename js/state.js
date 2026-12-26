@@ -49,6 +49,8 @@ function migrateState(s) {
   if (typeof s.tutorialDone !== 'boolean') s.tutorialDone = true;
   if (!Array.isArray(s.afflictions)) s.afflictions = [];
   if (s.mossBag && typeof s.mossBag.rot !== 'number') s.mossBag.rot = 0;
+  if (typeof s.sparedCount !== 'number') s.sparedCount = 0;
+  if (typeof s.shatterKills !== 'number') s.shatterKills = 0;
   return s;
 }
 function showToast(msg) {
@@ -477,6 +479,7 @@ function setDockMode(mode) {
   if (typeof clearCombatOverlays === 'function') clearCombatOverlays();
   if (isC && typeof DialogueEngine !== 'undefined') DialogueEngine.clear();
   if (isC && typeof SceneEngine !== 'undefined') SceneEngine.clear();
+  if (typeof hideLootShowcase === 'function') hideLootShowcase();
   const dock = document.getElementById('bottom-dock');
   dock.className = `bottom-dock ${isC ? 'mode-combat' : 'mode-explore'}`;
   const mTabs = document.getElementById('mobile-combat-tabs');
@@ -516,4 +519,104 @@ function updateHUD() {
     </div>
     ${affHtml}
   `;
+}
+
+/* ==================== VISUAL VICTORY & CHEST LOOT SHOWCASE ==================== */
+function hideLootShowcase() {
+  const el = document.getElementById('loot-showcase');
+  if (el) { el.classList.remove('active'); el.innerHTML = ''; }
+}
+
+window.quickEquipFromShowcase = (itemId, btnId) => {
+  const idx = state?.inventory?.indexOf(itemId);
+  if (idx === undefined || idx < 0) { showToast('Already equipped or not in bag.'); return; }
+  const it = ITEMS[itemId];
+  if (!it || it.slot === 'consumable') { showToast('Consumables appear in your Belt during combat!'); return; }
+  const chk = canEquip(itemId);
+  if (!chk.ok) { showToast(`Requires ${chk.reason}`); return; }
+
+  if (it.slot === 'compGear') {
+    const cid = it.forComp;
+    if (state.companions[cid].gear) state.inventory.push(state.companions[cid].gear);
+    state.companions[cid].gear = itemId;
+    state.inventory.splice(idx, 1);
+  } else {
+    let sl = (it.slot === 'ring') ? (state.hero.equip.ring1 && !state.hero.equip.ring2 ? 'ring2' : 'ring1') : it.slot;
+    if (it.light && !state.hero.equip.offHand && state.hero.equip.mainHand && !ITEMS[state.hero.equip.mainHand]?.twoHanded) sl = 'offHand';
+    state.inventory.splice(idx, 1);
+    if (it.twoHanded && state.hero.equip.offHand) { state.inventory.push(state.hero.equip.offHand); state.hero.equip.offHand = null; }
+    if (sl === 'offHand' && state.hero.equip.mainHand && ITEMS[state.hero.equip.mainHand]?.twoHanded) { state.inventory.push(state.hero.equip.mainHand); state.hero.equip.mainHand = null; }
+    if (state.hero.equip[sl]) state.inventory.push(state.hero.equip[sl]);
+    state.hero.equip[sl] = itemId;
+  }
+  AudioEngine.sfx.equip();
+  updateHUD();
+  const btn = document.getElementById(btnId);
+  if (btn) { btn.textContent = '✓ Equipped!'; btn.disabled = true; btn.classList.remove('btn-gold'); btn.classList.add('btn-moss'); }
+  showToast(`Equipped ${it.name}!`);
+};
+
+function showLootShowcase(opts = {}) {
+  const el = document.getElementById('loot-showcase');
+  if (!el) return;
+  const h = state.hero;
+  const reqXp = xpForNext(h.level);
+  const xpPct = Math.min(100, Math.round((h.xp / reqXp) * 100));
+  const items = (opts.items || []).filter(id => !!ITEMS[id]);
+  const mats = (opts.materials || []).filter(m => m && MATERIALS[m.id]);
+
+  const chips = [];
+  if (opts.xpGain) chips.push(`<span class="ls-chip xp">★ +${opts.xpGain} XP</span>`);
+  if (opts.scraps) chips.push(`<span class="ls-chip gold">🪙 +${opts.scraps} Scraps</span>`);
+  if (opts.leadAwarded) chips.push(`<span class="ls-chip moss">🔍 +1 Lead (${state.leads}/5)</span>`);
+  if (opts.sparedNames?.length) chips.push(`<span class="ls-chip spare">🕊 Spared: ${opts.sparedNames.join(', ')}</span>`);
+  if (opts.extraBadges?.length) opts.extraBadges.forEach(b => chips.push(`<span class="ls-chip violet">${b}</span>`));
+
+  const matChips = mats.map(m => {
+    const md = MATERIALS[m.id];
+    return `<span class="ls-mat-chip" data-tt-title="${md.name}" data-tt-body="${md.desc}">
+      <span class="ls-mat-ico">${svgIcon(md.kind === 'metal' ? 'ore' : 'part')}</span>
+      <span>${md.name} <strong>+${m.qty || 1}</strong></span>
+    </span>`;
+  }).join('');
+
+  const itemCards = items.map((id, i) => {
+    const it = ITEMS[id];
+    const rCol = it.rarity === 'rare' ? 'var(--gold)' : (it.rarity === 'uncommon' ? 'var(--moss)' : 'var(--border-hi)');
+    const isEquipable = it.slot !== 'consumable';
+    const chk = isEquipable ? canEquip(id) : { ok: false, reason: 'Belt Consumable' };
+    const btnId = `ls-eq-${i}-${id}`;
+    const sub = it.cards?.length
+      ? `${SLOT_LABELS[it.slot]} • ${it.cards.map(c => c.name).join(', ')}`
+      : `${SLOT_LABELS[it.slot]} • ${it.desc}`;
+    return `
+      <div class="ls-item-card" style="border-color:${rCol};" data-tt-title="${it.name} (${it.rarity.toUpperCase()})" data-tt-body="${it.desc}">
+        <div class="ls-item-ico">${svgIcon(it.icon)}</div>
+        <div class="ls-item-info">
+          <div class="ls-item-name" style="color:${rCol};">${it.name}</div>
+          <div class="ls-item-sub">${sub}</div>
+        </div>
+        ${isEquipable
+          ? `<button id="${btnId}" class="btn btn-sm ${chk.ok ? 'btn-gold' : ''}" ${chk.ok ? '' : 'disabled'} onclick="quickEquipFromShowcase('${id}', '${btnId}')" title="${chk.ok ? 'Equip immediately' : 'Requires ' + chk.reason}">${chk.ok ? '⚔ Equip' : '🔒 ' + chk.reason}</button>`
+          : '<span class="pill">Belt</span>'}
+      </div>`;
+  }).join('');
+
+  el.innerHTML = `
+    <div class="ls-panel">
+      <div class="ls-head">
+        <span class="display ls-title">${opts.title || 'REWARDS CLAIMED'}</span>
+        <span class="ls-sub">${opts.subtitle || ''}</span>
+      </div>
+      <div class="ls-xp-row">
+        <span class="ls-lvl">Lv ${h.level}</span>
+        <div class="ls-xp-bar"><div class="ls-xp-fill" style="width:${xpPct}%;"></div></div>
+        <span class="ls-xp-txt">${h.xp}/${reqXp} XP</span>
+      </div>
+      ${chips.length ? `<div class="ls-chips">${chips.join('')}</div>` : ''}
+      ${matChips ? `<div class="ls-mats">${matChips}</div>` : ''}
+      ${itemCards ? `<div class="ls-items">${itemCards}</div>` : ''}
+    </div>
+  `;
+  el.classList.add('active');
 }

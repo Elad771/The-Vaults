@@ -360,7 +360,14 @@ const EVENTS = [
     clue: 'An ancient iron-bound chest half-submerged in glowing blue runoff, sealed with wax.',
     req: () => !!state.flags.filed_42b && !state.flags.sluice_done,
     run: () => {
-      const searchFn = () => { state.flags.sluice_done = true; state.inventory.push('martyr_ring'); gainXP(40); SceneEngine.clear(); awardNextLead(); presentPathways('Recovered a Lead & Ring of the Blind Martyr!'); };
+      const searchFn = () => {
+        state.flags.sluice_done = true; state.inventory.push('martyr_ring'); gainXP(40); SceneEngine.clear(); awardNextLead();
+        if (typeof showLootShowcase === 'function') {
+          showLootShowcase({ title: '📦 THE SEALED VAULT', subtitle: 'Centuries-Old Reliquary Opened', xpGain: 40, items: ['martyr_ring'], leadAwarded: true });
+        }
+        setEventUI('Vault Unsealed!', 'Loot Claimed', 'Recovered a <strong>Lead</strong> and the <strong>Ring of the Blind Martyr</strong>!',
+          [{ text: '🚪 Continue Exploring →', fn: () => { hideLootShowcase(); presentPathways('You pocket the relic and step back into the corridor.'); } }]);
+      };
       if (typeof Reactions !== 'undefined') Reactions.trigger('race_stonework');
       renderActivityScene('filing_sluice', 'The Sealed Vault',
         `<ellipse cx="560" cy="296" rx="180" ry="18" fill="#38bdf8" opacity="0.16"/>`,
@@ -509,7 +516,7 @@ const EVENTS = [
     }
   },
   {
-    id: 'crawler_ambush', secrecy: 3, insightNote: 'Frontline Armored Crawler + Backline Spore-Spitter.', title: 'Lumpy Pipe-Crawler Nest', cat: 'combat', cue: 'claws', weight: 14,
+    id: 'crawler_ambush', secrecy: 3, insightNote: '3-enemy surround ambush (Crawlers + Spitter)! Vault-Swap out of the pincer.', title: 'Lumpy Pipe-Crawler Nest', cat: 'combat', cue: 'claws', weight: 18,
     sensory: 'Wet squelching overhead & drifting spores.',
     clue: 'Wet squelching overhead, dark claw marks, and violet spores drifting down.',
     req: () => true,
@@ -527,6 +534,30 @@ const EVENTS = [
         [
           { text: '⚔ Stand and fight!', fn: fightFn },
           { text: '⚡ [DEX 4+] Roll past the ambush (+30 XP)', fn: () => statCheck('dex', 4, () => { gainXP(30); SceneEngine.clear(); presentPathways('Vaulted past cleanly!'); }, () => { damageHero(3); fightFn(); }) }
+        ]);
+    }
+  },
+  {
+    id: 'rat_patrol', secrecy: 3, insightNote: '3-enemy Chute-Rat pack (1 Crawler + 2 Crossbow Rats) — Push/Pull & AOE shine here!', title: 'Chute-Rat Ambush Pack', cat: 'combat', cue: 'rats', weight: 17,
+    sensory: 'Clicking crossbow latches & chittering down the hall.',
+    clue: 'A narrow stone corridor echoing with twin crossbow clicks and claws scraping ahead.',
+    req: () => true,
+    run: () => {
+      const fightFn = () => { SceneEngine.clear(); startCombat('rat_pack'); };
+      renderActivityScene('rat_patrol', 'Chute-Rat Ambush Pack',
+        `<g transform="translate(755, 224) scale(1.0)">${stripSvgWrap(svgEnemy('sniper'))}</g>
+         <g transform="translate(645, 232) scale(0.95)">${stripSvgWrap(svgEnemy('sniper'))}</g>`,
+        [{
+          id: 'rp_lead', x: 510, y: 238, label: '⚔ Engage Pack (3 Foes)', labelX: 510, labelY: 298, color: '#dc4c4c',
+          ttTitle: 'Chute-Rat Pack (3 Enemies)', ttBody: '1 Chute-Crawler + 2 Crossbow Rats! Click to fight.',
+          onClick: fightFn,
+          svg: `<g transform="translate(510, 240) scale(1.12)">${stripSvgWrap(svgEnemy('crawler'))}</g>`
+        }]);
+      setEventUI('Chute-Rat Ambush Pack', '3-Enemy Combat',
+        'A starving Chute-Crawler scrambles in front while <strong>two Crossbow Rats</strong> take aim down the 5-tile corridor!',
+        [
+          { text: '⚔ Charge the pack! (3 Enemies • High Scrap & Tactical Gear)', fn: fightFn },
+          { text: '🍀 [LUCK 4+] Toss a pebble down a side grate to slip past (+25 XP)', fn: () => statCheck('luck', 4, () => { gainXP(25); SceneEngine.clear(); presentPathways('The rats shoot at the grate while you slip past!'); }, () => { damageHero(3); fightFn(); }) }
         ]);
     }
   },
@@ -582,9 +613,15 @@ const EVENTS = [
     clue: 'A heavy brass wheel-lock bolted into the wall, smelling of stale bread.',
     req: () => true,
     run: () => {
-      const wheelFn = () => statCheck('str', 4, () => { state.inventory.push('stale_hardtack', 'soup_pot'); gainXP(30); SceneEngine.clear(); presentPathways('Found Soup Pot & Hardtack!'); }, () => { damageHero(3); SceneEngine.clear(); presentPathways('Bruised shoulder (-3 HP).'); });
-      const lockFn = () => statCheck('dex', 4, () => { state.inventory.push('pastry_knife', 'rusted_shiv'); gainXP(35); SceneEngine.clear(); awardNextLead(); presentPathways('Found Pastry Knife, Shiv & a Lead!'); }, () => { SceneEngine.clear(); presentPathways('Pick slipped.'); });
-      const kickFn = () => statCheck('luck', 3, () => { state.scraps += 18; state.inventory.push('squeaky_boots', 'rat_leggings'); gainXP(25); SceneEngine.clear(); presentPathways('Found 18 Scraps, Squeaky Boots & Tunnel-Runner Breeches!'); }, () => { damageHero(3); SceneEngine.clear(); presentPathways('Cold gravy (-3 HP).'); });
+      const showPantryLoot = (title, xp, scraps, items, gotLead) => {
+        SceneEngine.clear();
+        if (typeof showLootShowcase === 'function') showLootShowcase({ title, subtitle: 'Royal Pantry Valve Looted', xpGain: xp, scraps, items, leadAwarded: gotLead });
+        setEventUI(title, 'Loot Claimed', 'You pulled fresh contraband straight out of the palace pantry chute!',
+          [{ text: '🚪 Continue Exploring →', fn: () => { hideLootShowcase(); presentPathways('You leave the brass valve behind.'); } }]);
+      };
+      const wheelFn = () => statCheck('str', 4, () => { state.inventory.push('stale_hardtack', 'soup_pot'); gainXP(30); showPantryLoot('📦 Pantry Valve Wrenched Open!', 30, 0, ['soup_pot', 'stale_hardtack'], false); }, () => { damageHero(3); SceneEngine.clear(); presentPathways('Bruised shoulder (-3 HP).'); });
+      const lockFn = () => statCheck('dex', 4, () => { state.inventory.push('pastry_knife', 'rusted_shiv'); gainXP(35); awardNextLead(); showPantryLoot('📦 Service Lock Picked Clean!', 35, 0, ['pastry_knife', 'rusted_shiv'], true); }, () => { SceneEngine.clear(); presentPathways('Pick slipped.'); });
+      const kickFn = () => statCheck('luck', 3, () => { state.scraps += 18; state.inventory.push('squeaky_boots', 'rat_leggings'); gainXP(25); showPantryLoot('📦 Lucky Kick Jackpot!', 25, 18, ['squeaky_boots', 'rat_leggings'], false); }, () => { damageHero(3); SceneEngine.clear(); presentPathways('Cold gravy (-3 HP).'); });
       const leaveFn = () => { SceneEngine.clear(); presentPathways('Moved on.'); };
 
       renderActivityScene('pantry_valve', 'Locked Royal Pantry Valve',
@@ -683,6 +720,7 @@ function setEventUI(title, tag, body, choices, linkedTo = null) {
 }
 
 function presentPathways(intro) {
+  if (typeof hideLootShowcase === 'function') hideLootShowcase();
   state.inSanctuary = false;
   if (typeof resetShopVisit === 'function') resetShopVisit();
   if (typeof SceneEngine !== 'undefined') SceneEngine.clear();
@@ -839,7 +877,7 @@ function startMagsWarmupStep(ateNow) {
   });
   SceneEngine.showBubble(525, 162, 'Old Mags', `${ateNow ? '"Good—fresh moss keeps you sharp. ' : '"Smart—always carry spare moss. '}Watch out: a starving Chute-Crawler! Test your cards on it!"`);
   setEventUI('Old Mags — Lesson 2: Warm-Up Skirmish', '1-Enemy Combat Tutorial',
-    'A tiny <strong>Starving Chute-Crawler</strong> (12 HP, 6 MN) lunges out of the shadows! Click or swipe cards up to play them. Draining enemy Manergy below 0 deals direct <strong>Shatter HP damage</strong>!',
+    'A tiny <strong>Starving Chute-Crawler</strong> (12 HP, 6 MN) lunges onto Tile 3! Drag <strong>Quick Step</strong> left/right to move, use <strong>🎒 Stow (0 AP)</strong> to save 1 card, and drain enemy Manergy to 0 to strip their extra AP—then either <strong>💥 Shatter</strong> or <strong>🕊 Spare</strong> them!',
     [
       { text: '⚔ Fight the Starving Chute-Crawler! (Guaranteed Starter Armor Drop)', fn: startFight },
       { text: '⏭ Skip Warm-Up & Enter the Vaults', fn: () => { state.tutorialDone = true; SceneEngine.clear(); presentPathways('Old Mags shoos the crawler off with her lantern and points toward the corridors ahead.'); } }

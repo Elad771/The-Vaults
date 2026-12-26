@@ -49,10 +49,10 @@ const CLASSES = {
   },
   true_priest: {
     id: 'true_priest', name: 'True Priest',
-    perks: ['+2 WIS, -1 DEX', 'Signature: Heal', 'Passive: Bury the Fallen'],
+    perks: ['+2 WIS, -1 DEX', 'Signature: Heal', 'Passive: Mercy\'s Grace (Spare Bonus)'],
     abilityList: [
       { name: '✚ Heal', desc: 'Channel calm faith to restore Health scaling with your Wisdom.' },
-      { name: '✝ Bury the Fallen', desc: 'Forgo looting corpses to bury them, refilling Manergy and gaining bonus XP.' }
+      { name: '🕊 Mercy\'s Grace', desc: 'Sparing Demoralized foes (0 MN) restores +6 MN, +4 HP, +15 Bonus XP & Peace Offerings!' }
     ],
     mods: { wis: 2, dex: -1 }, hpPerLvl: 6, mnPerLvl: 9,
     anchor: { id: 'heal', name: 'Heal', ap: 1, mn: 8, cd: 2, desc: 'Restores WIS × 1d3 HP.' },
@@ -62,10 +62,10 @@ const CLASSES = {
   },
   anti_priest: {
     id: 'anti_priest', name: 'Anti-Priest',
-    perks: ['+2 WIS, -1 DEX', 'Signature: Torture', 'Passive: Sacred Pyre'],
+    perks: ['+2 WIS, -1 DEX', 'Signature: Torture', 'Passive: Zealot\'s Torment (Shatter Bonus)'],
     abilityList: [
       { name: '🔥 Torture', desc: 'Strike any enemy with Wisdom-scaled pain and drain their Manergy.' },
-      { name: '☠ Sacred Pyre', desc: 'Forgo looting corpses to burn them, refilling Health and gaining bonus XP.' }
+      { name: '💥 Zealot\'s Torment', desc: 'Manergy Overflow Shatter heals you for 50% of Shatter dmg; Shatter kills grant bonus XP & Scraps!' }
     ],
     mods: { wis: 2, dex: -1 }, hpPerLvl: 6, mnPerLvl: 9,
     anchor: { id: 'torture', name: 'Torture', ap: 1, mn: 8, cd: 2, desc: 'Deals WIS × 1d3 damage (ANY target) & drains 5 Enemy Manergy.' },
@@ -427,7 +427,7 @@ const ITEMS = {
     id: 'squeaky_boots', name: 'Squeaky Leather Boots', slot: 'boots', icon: 'boots', rarity: 'common', price: 18,
     bonuses: { def: 1, dodge: 6 },
     cards: [
-      { id: 'quick_step', name: 'Squeaky Vault', ap: 1, scope: 'SELF', bar: 'defense', icon: 'boots', moveChoice: true, dodgeBuff: 15, draw: 1, pills: ['◄► Move 1', '💨 +15%', '🃏 +1'], desc: 'Move/Swap 1 tile Left or Right, +15% Dodge & draw 1 card!' }
+      { id: 'quick_step', name: 'Squeaky Vault', ap: 0, scope: 'SELF', bar: 'defense', icon: 'boots', moveChoice: true, dodgeBuff: 12, pills: ['👣 0 AP', '◄► Move 1', '💨 +12%'], desc: '0 AP: Move/Swap 1 tile Left or Right & gain +12% Dodge (1T)!' }
     ],
     desc: 'Loud, yet surprisingly nimble.'
   },
@@ -435,7 +435,7 @@ const ITEMS = {
     id: 'iron_clogs', name: 'Heavy Iron Clogs', slot: 'boots', icon: 'boots', rarity: 'uncommon', price: 26,
     req: { str: 3 }, bonuses: { def: 3 },
     cards: [
-      { id: 'stomp_quake', name: 'Stomp Quake', ap: 1, scope: 'ALL', range: [1, 2], bar: 'aoe', icon: 'boots', anim: 'slam', dmg: 4, scale: 'str', drain: 2, push: true, pills: ['🎯 D1-2', '⚔ 4+STR', '► Push'], desc: 'Hits ALL foes within Dist 1–2 for 4+STR, -2 MN & Pushes them back!' }
+      { id: 'stomp_quake', name: 'Iron Stomp', ap: 1, scope: 'ALL', range: [1, 2], bar: 'aoe', icon: 'boots', anim: 'slam', dmg: 4, scale: 'str', drain: 2, lunge: 1, push: true, pills: ['🎯 D1-2', '► Lunge', '⚔ 4+STR', '► Push'], desc: 'Dist 1–2: Lunge 1 tile closer, stomp ALL foes within D1–2 for 4+STR, -2 MN & Push!' }
     ],
     desc: 'Shakes loose dust from ancient vault arches.'
   },
@@ -476,21 +476,58 @@ const COMPANIONS = {
 
 // Enemy Templates with Relative Cunning Ratings for CHA-Scaled "Read the Room" Intents
 const ENEMY_TEMPLATES = {
-  chute_crawler: { name: 'Starving Chute-Crawler', sprite: 'crawler', minR: 1, maxR: 1, cunning: 1, maxHp: 12, maxMn: 6, dmg: 4, specDmg: 6, role: 'front', basicMove: 'Hungry Nip', specMove: 'Shell Lunge' },
-  ogre: { name: 'Soup-Spoon Ogre', scavengeMat: 'ogre_tallow', sprite: 'ogre', minR: 1, maxR: 1, pushSpec: true, cunning: 2, maxHp: 30, maxMn: 12, dmg: 8, specDmg: 13, role: 'front', basicMove: 'Ladle Swipe', specMove: 'Ladle Slam' },
-  crawler: { name: 'Armored Crawler', scavengeMat: 'crawler_chitin', sprite: 'crawler', minR: 1, maxR: 1, cunning: 2, maxHp: 24, maxMn: 10, dmg: 7, specDmg: 11, role: 'front', basicMove: 'Chitin Bite', specMove: 'Shell Rush' },
-  brute: { name: 'Pit Guard', scavengeMat: 'raw_iron', sprite: 'brute', minR: 1, maxR: 1, pushSpec: true, cunning: 3, maxHp: 26, maxMn: 10, dmg: 7, specDmg: 11, role: 'front', basicMove: 'Club Bash', specMove: 'Shield Ram' },
-  spitter: { name: 'Spore-Spitter', scavengeMat: 'spitter_bile', sprite: 'spitter', minR: 1, maxR: 3, cunning: 3, maxHp: 18, maxMn: 12, dmg: 6, specDmg: 9, drainAtk: 4, role: 'back', basicMove: 'Spore Glob', specMove: 'Mind Haze' },
-  sniper: { name: 'Crossbow Rat', sprite: 'sniper', minR: 2, maxR: 4, cunning: 3, maxHp: 16, maxMn: 10, dmg: 7, specDmg: 12, role: 'back', basicMove: 'Snap Shot', specMove: 'Kneecapper' },
-  clerk: { name: 'Royal Jailer', sprite: 'clerk', minR: 1, maxR: 3, cunning: 4, maxHp: 20, maxMn: 14, dmg: 5, specDmg: 9, drainAtk: 5, role: 'back', basicMove: 'Keyring Jab', specMove: 'Iron Shackle' },
-  zealot: { name: 'Reliquary Zealot', scavengeMat: 'raw_iron', sprite: 'zealot', minR: 1, maxR: 2, cunning: 4, maxHp: 34, maxMn: 14, dmg: 8, specDmg: 13, drainAtk: 4, role: 'front', basicMove: 'Censer Strike', specMove: 'Ashen Rebuke' },
-  auditor: { name: 'The Blind Warden', scavengeMat: 'sun_brass', sprite: 'auditor', minR: 1, maxR: 4, pushSpec: true, cunning: 6, isBoss: true, maxHp: 60, maxMn: 22, dmg: 9, specDmg: 15, drainAtk: 6, role: 'back', basicMove: 'Warden\'s Seal', specMove: 'Soul Toll' }
+  chute_crawler: {
+    name: 'Starving Chute-Crawler', sprite: 'crawler', baseAp: 1, minR: 1, maxR: 1, cunning: 1,
+    maxHp: 12, maxMn: 6, dmg: 3, specDmg: 5, role: 'front', basicMove: 'Hungry Nip', specMove: 'Shell Lunge',
+    spareLine: 'The starving crawler tucks its antennae in, chirps softly, and skitters down a drainpipe.'
+  },
+  ogre: {
+    name: 'Soup-Spoon Ogre', scavengeMat: 'ogre_tallow', sprite: 'ogre', baseAp: 2, minR: 1, maxR: 1, pushSpec: true, cunning: 2,
+    maxHp: 30, maxMn: 12, dmg: 5, specDmg: 10, role: 'front', basicMove: 'Ladle Swipe', specMove: 'Ladle Slam',
+    spareLine: 'The Ogre lowers his ladle, mumbles about burning his turnips, and shuffles back to his pot!'
+  },
+  crawler: {
+    name: 'Armored Crawler', scavengeMat: 'crawler_chitin', sprite: 'crawler', baseAp: 1, minR: 1, maxR: 1, cunning: 2,
+    maxHp: 22, maxMn: 10, dmg: 5, specDmg: 8, role: 'front', basicMove: 'Chitin Bite', specMove: 'Shell Rush',
+    spareLine: 'The Armored Crawler curls into a calm blue-dusted ball and rolls peacefully out of the hall.'
+  },
+  brute: {
+    name: 'Pit Guard', scavengeMat: 'raw_iron', sprite: 'brute', baseAp: 2, minR: 1, maxR: 1, pushSpec: true, cunning: 3,
+    maxHp: 26, maxMn: 10, dmg: 5, specDmg: 9, role: 'front', basicMove: 'Club Bash', specMove: 'Shield Ram',
+    spareLine: 'The Pit Guard drops his club with a sigh. "Honestly, they don\'t pay me enough for this pit."'
+  },
+  spitter: {
+    name: 'Spore-Spitter', scavengeMat: 'spitter_bile', sprite: 'spitter', baseAp: 2, minR: 1, maxR: 3, cunning: 3,
+    maxHp: 18, maxMn: 12, dmg: 4, specDmg: 7, drainAtk: 3, role: 'back', basicMove: 'Spore Glob', specMove: 'Mind Haze',
+    spareLine: 'The Spore-Spitter exhales a harmless puff of blue mist and retreats quietly into the pipes.'
+  },
+  sniper: {
+    name: 'Crossbow Rat', sprite: 'sniper', baseAp: 2, minR: 2, maxR: 4, cunning: 3,
+    maxHp: 16, maxMn: 10, dmg: 5, specDmg: 9, role: 'back', basicMove: 'Snap Shot', specMove: 'Kneecapper',
+    spareLine: 'The Crossbow Rat unstrings its bow, tips its cap, and vanishes into a wall grate!'
+  },
+  clerk: {
+    name: 'Royal Jailer', sprite: 'clerk', baseAp: 2, minR: 1, maxR: 3, cunning: 4,
+    maxHp: 20, maxMn: 14, dmg: 4, specDmg: 7, drainAtk: 4, role: 'back', basicMove: 'Keyring Jab', specMove: 'Iron Shackle',
+    spareLine: 'The Jailer waves a damp handkerchief. "Mercy! Take the key—I\'m retiring upstairs!"'
+  },
+  zealot: {
+    name: 'Reliquary Zealot', scavengeMat: 'raw_iron', sprite: 'zealot', baseAp: 2, minR: 1, maxR: 2, cunning: 4,
+    maxHp: 32, maxMn: 14, dmg: 5, specDmg: 10, drainAtk: 3, role: 'front', basicMove: 'Censer Strike', specMove: 'Ashen Rebuke',
+    spareLine: 'The Zealot\'s censer goes cold; trembling, they kneel in silence and step aside.'
+  },
+  auditor: {
+    name: 'The Blind Warden', scavengeMat: 'sun_brass', sprite: 'auditor', baseAp: 2, minR: 1, maxR: 4, pushSpec: true, cunning: 6, isBoss: true,
+    maxHp: 58, maxMn: 22, dmg: 6, specDmg: 11, drainAtk: 5, role: 'back', basicMove: 'Warden\'s Seal', specMove: 'Soul Toll',
+    spareLine: 'The Blind Warden lowers its brass scales in eerie stillness—stepping aside from the humming stairs below.'
+  }
 };
 
 const ENCOUNTERS = {
   tutorial_crawler: { title: 'The Chute Scavenger', isTutorial: true, heroTile: 2, enemyTiles: [3], xp: 20, scraps: 8, drop: 'soup_pot', altDrops: ['squeaky_boots'], units: ['chute_crawler'] },
   ogre_toll: { title: 'The Soup-Spoon Toll', heroTile: 1, enemyTiles: [3, 5], xp: 58, scraps: 18, drop: 'bent_ladle', altDrops: ['iron_clogs', 'larder_charm'], units: ['ogre', 'sniper'] },
-  crawler_ambush: { title: 'Lumpy Pipe-Crawler Nest (Ambush!)', heroTile: 3, enemyTiles: [2, 4], xp: 54, scraps: 15, drop: 'swallowed_ring', altDrops: ['rat_leggings', 'fungal_hood'], units: ['crawler', 'spitter'] },
+  crawler_ambush: { title: 'Lumpy Pipe-Crawler Nest (3-Foe Ambush!)', heroTile: 3, enemyTiles: [1, 2, 4], xp: 64, scraps: 18, drop: 'swallowed_ring', altDrops: ['rat_leggings', 'fungal_hood'], units: ['crawler', 'chute_crawler', 'spitter'] },
+  rat_pack: { title: 'Chute-Rat Ambush Pack (3 Foes)', heroTile: 2, enemyTiles: [3, 4, 5], xp: 64, scraps: 22, drop: 'meat_hook', altDrops: ['long_sling', 'battering_shield'], units: ['chute_crawler', 'sniper', 'sniper'] },
   clerk_blockade: { title: 'The Gatekeeper\'s Watch', heroTile: 2, enemyTiles: [3, 5], xp: 62, scraps: 20, drop: 'clerk_amulet', altDrops: ['damp_greaves', 'brawn_band'], units: ['brute', 'clerk'] },
   heist_guards: { title: 'The Smugglers\' Heist', heroTile: 2, enemyTiles: [3, 5], xp: 75, scraps: 25, drop: 'ted_barrel', altDrops: ['parrying_cleaver', 'long_sling'], units: ['brute', 'sniper'] },
   reliquary_boss: { title: 'The Soot-Stained Reliquary', heroTile: 2, enemyTiles: [3, 5], xp: 85, scraps: 28, drop: 'relic_censer', altDrops: ['drain_halberd'], units: ['zealot', 'spitter'] },

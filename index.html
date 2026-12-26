@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>Oh No! The Fat Monarch Threw You to The Vaults! — M8.3 Drag Movement & Keep Card UI</title>
+<title>Oh No! The Fat Monarch Threw You to The Vaults! — M8.4 Stow, Enemy AP, Spare & Visual Loot</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="assets/art/icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=m8_3">
+<link rel="stylesheet" href="style.css?v=m8_4">
 </head>
 <body>
 
@@ -120,6 +120,7 @@
     <svg id="stage-bg-svg" viewBox="0 0 960 360" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg"></svg>
     <div class="intersection-layer" id="intersection-layer"></div>
     <div class="scene-layer" id="scene-layer"></div>
+    <div class="loot-showcase" id="loot-showcase"></div>
     <canvas id="fx-canvas" width="960" height="360"></canvas>
 
     <!-- Explore Mode Hero Overlay -->
@@ -193,7 +194,7 @@
       <div class="dock-head">
         <div class="ap-pips" id="ui-ap-pips"></div>
         <span id="ui-deck-info" style="font-family:var(--font-ui); font-size:11px; color:var(--muted);">Deck: 5</span>
-        <span id="ui-keep-status" class="keep-status-chip">📌 Pin 1</span>
+        <span id="ui-keep-status" class="keep-status-chip empty"></span>
         <button class="btn btn-sm btn-crimson" id="btn-end-turn">End Turn &raquo;</button>
       </div>
       <div class="hand-row" id="ui-hand-row"></div>
@@ -230,16 +231,16 @@
 <div id="tooltip"></div>
 <div id="toast"></div>
 
-<script src="js/audio.js?v=m8_3"></script>
-<script src="js/art.js?v=m8_3"></script>
-<script src="js/data.js?v=m8_3"></script>
-<script src="js/state.js?v=m8_3"></script>
-<script src="js/combat.js?v=m8_3"></script>
-<script src="js/scenes.js?v=m8_3"></script>
-<script src="js/dialogue.js?v=m8_3"></script>
-<script src="js/reactions.js?v=m8_3"></script>
-<script src="js/events.js?v=m8_3"></script>
-<script src="js/ui.js?v=m8_3"></script>
-<script src="js/app.js?v=m8_3"></script>
+<script src="js/audio.js?v=m8_4"></script>
+<script src="js/art.js?v=m8_4"></script>
+<script src="js/data.js?v=m8_4"></script>
+<script src="js/state.js?v=m8_4"></script>
+<script src="js/combat.js?v=m8_4"></script>
+<script src="js/scenes.js?v=m8_4"></script>
+<script src="js/dialogue.js?v=m8_4"></script>
+<script src="js/reactions.js?v=m8_4"></script>
+<script src="js/events.js?v=m8_4"></script>
+<script src="js/ui.js?v=m8_4"></script>
+<script src="js/app.js?v=m8_4"></script>
 </body>
 </html>
