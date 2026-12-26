@@ -695,16 +695,6 @@ function openGearDrawer() {
   const heroRace = RACES[state.hero.raceId];
   openModal('LOADOUT & DECK', [], `
     ${renderDeckSummaryStrip(deck)}
-    <div class="passives-top-bar">
-      <div class="passives-top-head">
-        <span class="display" style="color:var(--moss); font-size:11px;">★ ${heroCls.name.toUpperCase()} &amp; ${heroRace.name.toUpperCase()} PASSIVES</span>
-        <button type="button" class="mini-passive-btn" onclick="openJournal('hero')">Full Hero Sheet →</button>
-      </div>
-      <div class="passives-top-grid">
-        ${heroCls.abilityList.map(ab => `<div class="passive-line"><strong style="color:var(--gold);">${ab.name}:</strong> ${ab.desc}</div>`).join('')}
-        <div class="passive-line"><strong style="color:var(--moss);">🧬 ${heroRace.name} Traits:</strong> ${heroRace.perks.join(' • ')}</div>
-      </div>
-    </div>
     ${renderExpandedDeckPanel(deck, selCtx)}
     <div class="doll-layout">
       <div class="panel-2" style="padding:10px; display:flex; flex-direction:column; gap:8px;">
@@ -730,6 +720,14 @@ function openGearDrawer() {
             </div>
           </div>
           ${cdef ? `<div class="equip-slot ${cg ? 'rare' : ''} ${selectedGear?.src==='compGear'?'selected-tile':''}" data-slot="compGear" ${cg ? `onclick="selectGearItem('compGear','compGear','${cg}')" ${itemTT(cg)}` : `onclick="setBagFilter('compGear')" data-tt-title="Companion Gear" data-tt-body="Drag or equip ${cdef.name}'s gear here."`} ondragover="event.preventDefault()" ondrop="onDropSlot(event,'compGear')">${cg ? svgIcon(ITEMS[cg].icon) : `<div style="opacity:0.22;">${svgIcon('gun')}</div>`}<span class="slot-lbl">Comp</span></div>` : ''}
+        </div>
+        <div class="panel hero-passives-box">
+          <div class="passives-top-head" style="margin-bottom:2px;">
+            <span class="display" style="font-size:10.5px; color:var(--moss);">★ ${heroCls.name.toUpperCase()} &amp; ${heroRace.name.toUpperCase()} PASSIVES</span>
+            <button type="button" class="mini-passive-btn" onclick="openJournal('hero')">Hero Sheet →</button>
+          </div>
+          ${heroCls.abilityList.map(ab => `<div class="passive-line"><strong style="color:var(--gold);">${ab.name}:</strong> ${ab.desc}</div>`).join('')}
+          <div class="passive-line"><strong style="color:var(--moss);">🧬 ${heroRace.name}:</strong> ${heroRace.perks.join(' • ')}</div>
         </div>
       </div>
 

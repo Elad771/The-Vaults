@@ -1591,3 +1591,11 @@
   .passives-top-grid {
     display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 5px 12px;
   }
+
+  /* ==================== M8.4R4: CORRIDOR EXIT WALL SIGNIFIER ==================== */
+  .lane-tile.is-exit-tile[data-tile="1"] {
+    border-left: 2.5px dashed rgba(224, 168, 75, 0.55);
+  }
+  .lane-tile.is-exit-tile[data-tile="5"] {
+    border-right: 2.5px dashed rgba(224, 168, 75, 0.55);
+  }

@@ -477,7 +477,7 @@ function startCombat(encId, opts = {}) {
     heroTile, heroFacing: nearest && nearest.tile < heroTile ? 'left' : 'right', braced: false,
     targetUid: nearest ? nearest.uid : null,
     turn: 1, ap: 3, maxAp: 3, block: 0, tempDodge: 0, openingBlock: opts.startBlock || 0,
-    anchorCd: 0, usedAnchors: { class: false, guard: false, moss: false },
+    anchorCd: 0, usedAnchors: { class: false, guard: false, moss: false, flee: false },
     orcSurgeUsed: false, orcSurgeTurns: 0, bonusNextDmg: 0, auditedTurns: 0,
     heldUid: null, sparedEnemies: [], shatterBonusXp: 0, shatterBonusScraps: 0, deck: shuffle(buildDeck()), hand: [], discard: [], log: []
   };
@@ -822,6 +822,92 @@ window.resolveMoveCard = (idx, dir) => {
   c.discard.push(card);
   checkCombatEnd();
   if (state.combat) renderCombatUI();
+};
+
+function getFleeInfo() {
+  const c = state?.combat;
+  if (!c || c.enc?.isBoss || c.enc?.isTutorial) {
+    return { allowed: false, atWall: false, dc: 99, bonus: 0, pct: 0, breakdown: 'Cannot flee this encounter.' };
+  }
+  const atWall = (c.heroTile === 1 || c.heroTile === 5);
+  const living = c.enemies.filter(e => e.hp > 0);
+  const adjacent = living.some(e => tileDist(c.heroTile, e.tile) === 1);
+  const demCount = living.filter(e => e.mn <= 0).length;
+  const maxCunning = living.reduce((m, e) => Math.max(m, e.cunning || 2), 2);
+  const mobPen = (state.afflictions || []).some(a => ['bleeding_ankle', 'bloated', 'grease_soaked'].includes(a.id)) ? 2 : 0;
+  const dodgeBonus = (c.tempDodge || 0) > 0 ? 2 : 0;
+
+  let dc = 9 + (living.length * 2) + Math.floor(maxCunning / 2);
+  if (adjacent) dc += 2;
+  dc -= (demCount * 2);
+  dc -= dodgeBonus;
+  dc += mobPen;
+  dc = Math.max(6, Math.min(22, dc));
+
+  const dex = getStat('dex');
+  const luckHalf = Math.floor(getStat('luck') / 2);
+  const bonus = dex + luckHalf;
+  const neededRoll = dc - bonus;
+  const wins = Math.max(1, Math.min(19, 21 - neededRoll));
+  const pct = Math.round((wins / 20) * 100);
+
+  const parts = [`Roll: 1d20 + DEX(${dex}) + LUCK/2(${luckHalf}) vs DC ${dc}`];
+  parts.push(`Foes: ${living.length}${adjacent ? ' (+2 DC Adjacent!)' : ''}`);
+  if (demCount > 0) parts.push(`Demoralized: -${demCount * 2} DC`);
+  if (dodgeBonus > 0) parts.push(`Active Dodge: -2 DC`);
+  if (mobPen > 0) parts.push(`Mobility Affliction: +2 DC`);
+  parts.push('Success costs -1 Satiety (0 Strikes).');
+
+  return { allowed: true, atWall, dc, bonus, pct, breakdown: parts.join(' • ') };
+}
+
+window.attemptFlee = () => {
+  const c = state?.combat;
+  if (!c || c.resolving || c.turnLocked) return;
+  const info = getFleeInfo();
+  if (!info.allowed) { showToast('You cannot flee from this battle!'); return; }
+  if (!info.atWall) { showToast('Move to a corridor exit wall (Tile 1 or Tile 5) to Flee!'); return; }
+  if (c.usedAnchors.flee) { showToast('Already attempted to flee this turn!'); return; }
+  if (c.ap < 2) { showToast('Need 2 AP to attempt Flee!'); return; }
+
+  c.ap -= 2;
+  c.usedAnchors.flee = true;
+  AudioEngine.sfx.dice();
+
+  let roll = Math.floor(Math.random() * 20) + 1;
+  let total = roll + info.bonus;
+  let escaped = (roll === 20) || (roll !== 1 && total >= info.dc);
+  if (!escaped && state.humanReroll) {
+    state.humanReroll = false;
+    roll = Math.floor(Math.random() * 20) + 1;
+    total = roll + info.bonus;
+    escaped = (roll === 20) || (roll !== 1 && total >= info.dc);
+    if (escaped) showToast(`🎲 Human Reroll (${roll}+${info.bonus} vs DC ${info.dc}): ESCAPED!`);
+  }
+
+  const hPos = getHeroFXPos();
+  if (escaped) {
+    c.resolving = true;
+    const title = c.enc.title;
+    state.satiety = Math.max(1, state.satiety - 1);
+    AudioEngine.sfx.whoosh();
+    state.combat = null;
+    clearCombatOverlays();
+    setDockMode('explore');
+    AudioEngine.startMusic('explore');
+    updateHUD();
+    showToast(`🏃 Escaped ${title}! (${roll}+${info.bonus} vs DC ${info.dc}, -1 Satiety)`);
+    presentPathways(`You slipped past the corridor wall and escaped <strong>${title}</strong> (-1 Satiety, no loot gained).`);
+    return;
+  }
+
+  AudioEngine.sfx.thud();
+  queueUnitAnim('hero', 'anim-hit-shake');
+  spawnFloat(hPos.x, hPos.y - 26, `FLEE FAILED (${roll}+${info.bonus})`, '#dc4c4c');
+  setCombatBanner(`🏃 Escape failed! (${roll}+${info.bonus} vs DC ${info.dc})`, 'enemy');
+  logC(`🏃 Flee failed! Rolled ${roll}+${info.bonus} vs DC ${info.dc} — enemies close in!`, 'enemy');
+  hideTT(); hideCardPreview();
+  renderCombatUI();
 };
 
 function displaceEnemy(e, dir, kind = 'push') {
@@ -1880,7 +1966,9 @@ function renderCombatUI() {
       unitHtml = `<div class="tile-empty">${clickHint}</div>`;
     }
 
-    tileEl.innerHTML = `${unitHtml}<div class="tile-floor-foot"><span>T${tNum}</span>${!isHero ? `<span class="tile-d-lbl">Dist ${dFromHero}</span>` : '<span class="tile-d-lbl" style="color:var(--moss);">HERO</span>'}</div>`;
+    const isExitTile = !c.enc?.isBoss && !c.enc?.isTutorial && (tNum === 1 || tNum === 5);
+    tileEl.classList.toggle('is-exit-tile', isExitTile);
+    tileEl.innerHTML = `${unitHtml}<div class="tile-floor-foot"><span>T${tNum}${isExitTile ? ' 🚪' : ''}</span>${!isHero ? `<span class="tile-d-lbl">Dist ${dFromHero}</span>` : '<span class="tile-d-lbl" style="color:var(--moss);">HERO</span>'}</div>`;
   }
 
   const a = CLASSES[h.classId].anchor, totMoss = Object.values(state.mossBag || {}).reduce((s, v) => s + (v || 0), 0);
@@ -1907,6 +1995,15 @@ function renderCombatUI() {
     <button class="btn anchor-btn" onclick="playAnchor('guard')" ${locked || c.usedAnchors.guard || c.ap < 1 ? 'disabled' : ''} data-tt-title="Guard + Braced" data-tt-sub="1 AP • 1x/Turn" data-tt-body="Gain ${Math.max(1, 5 + Math.floor(getStat('str')/2) + getGuardBonus() - safeAffSum('blockPen'))} Block & BRACED (immune to Pushes)."><span>🛡 Guard</span>${c.usedAnchors.guard ? '<span class="status-tag used">USED</span>' : '<span class="status-tag">1 AP</span>'}</button>
     <button class="btn anchor-btn btn-moss" onclick="playAnchor('moss')" ${locked || c.usedAnchors.moss || c.ap < 1 || totMoss <= 0 ? 'disabled' : ''} data-tt-title="Eat Moss" data-tt-sub="1 AP • 1x/Turn" data-tt-body="Eat carried moss (breaks Exhaustion!)."><span>🌿 Moss (${totMoss})</span>${c.usedAnchors.moss ? '<span class="status-tag used">USED</span>' : '<span class="status-tag">1 AP</span>'}</button>
     <button class="btn anchor-btn ${stowSelectMode || stowedCard ? 'btn-moss' : ''}" onclick="toggleStowMode()" ${locked || !c.hand.length ? 'disabled' : ''} data-tt-title="Stow 1 Card (0 AP)" data-tt-sub="0 AP • Optional" data-tt-body="Choose 1 card from your hand to carry into next turn (you will draw 2 fresh cards instead of 3)."><span>🎒 ${stowSelectMode ? 'Pick Card...' : (stowedCard ? 'Stowed' : 'Stow')}</span><span class="status-tag">${stowedCard ? '✓ 1' : '0 AP'}</span></button>
+    ${(() => {
+      const fi = getFleeInfo();
+      if (!fi.allowed) return '';
+      const fDis = locked || !fi.atWall || c.ap < 2 || c.usedAnchors.flee;
+      const fLabel = fi.atWall ? `🏃 Flee (${fi.pct}%)` : '🏃 Flee (T1/T5)';
+      const fTag = c.usedAnchors.flee ? '<span class="status-tag used">TRIED</span>' : '<span class="status-tag">2 AP</span>';
+      const fBody = fi.atWall ? fi.breakdown : 'Move to a corridor exit wall (Tile 1 or Tile 5) to attempt escaping this fight (2 AP, DEX + LUCK/2 check).';
+      return `<button class="btn anchor-btn ${fi.atWall && !fDis ? 'btn-crimson' : ''}" onclick="attemptFlee()" ${fDis ? 'disabled' : ''} data-tt-title="Flee From Corridor Wall (${fi.pct}%)" data-tt-sub="2 AP • Tile 1 or Tile 5 • DEX + LUCK/2" data-tt-body="${fBody}"><span>${fLabel}</span>${fTag}</button>`;
+    })()}
   `;
 
   const beltItems = [];
