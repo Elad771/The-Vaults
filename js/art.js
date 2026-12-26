@@ -319,6 +319,11 @@ function svgIcon(k) {
 /* ============================================================================
    3. VISUAL LEAD ARTIFACTS (5 CHAPTER I LEADS)
    ============================================================================ */
+// PNG-Ready Asset Hook: renders optional PNG cleanly over SVG fallback (auto-removes if PNG missing)
+function pngSvgLayer(assetPath, x, y, w, h, svgFallback) {
+  return `<g>${svgFallback}<image href="${assetPath}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid meet" onerror="this.remove()"/></g>`;
+}
+
 const LEAD_ARTIFACTS = [
   {
     id: 'lead_form42b', title: 'The Four-Hundred-Year Writ',
@@ -349,6 +354,30 @@ const LEAD_ARTIFACTS = [
     summary: 'Charcoal rubbings of ancient carvings that hum softly whenever you hold them near your ear.',
     insight: 'Something vast and dreaming sleeps far beneath the capital, and the glowing moss is its living breath.',
     svg: `<svg viewBox="0 0 120 120"><rect x="20" y="16" width="80" height="88" rx="4" fill="#232c38" stroke="#a774e8" stroke-width="2.5"/><polygon points="60,28 84,60 60,92 36,60" fill="none" stroke="#a774e8" stroke-width="3"/><circle cx="60" cy="60" r="11" fill="#38bdf8" opacity="0.8"/></svg>`
+  },
+  {
+    id: 'lead_dumbwaiter', title: 'The Chef\'s Dumbwaiter Note',
+    summary: 'A grease-stained kitchen slip complaining that whole pastry carts keep vanishing—and something tugs the cables from below.',
+    insight: 'The palace kitchens aren\'t merely wasteful; the throne room is unconsciously feeding whatever lives beneath the foundation.',
+    svg: `<svg viewBox="0 0 120 120"><rect x="20" y="18" width="80" height="84" rx="4" fill="#f5ebd6" stroke="#87502c" stroke-width="3"/><line x1="34" y1="38" x2="86" y2="38" stroke="#7c2d12" stroke-width="3"/><line x1="34" y1="54" x2="78" y2="54" stroke="#7c2d12" stroke-width="2.5"/><path d="M40 76 Q60 66 80 76" fill="none" stroke="#e0a84b" stroke-width="4"/><circle cx="60" cy="84" r="7" fill="#38bdf8"/></svg>`
+  },
+  {
+    id: 'lead_cell_tally', title: 'The Iron Seam Carving',
+    summary: 'Chiseled behind a vein of Raw Iron: a dry-fit mason\'s mark and a warning about "blind wardens starving the root."',
+    insight: 'The Blind Wardens were built by the sunken city to choke off the blue moss\'s signal—until the seals cracked from above.',
+    svg: `<svg viewBox="0 0 120 120"><polygon points="24,96 36,24 88,20 98,96" fill="#475569" stroke="#0b1017" stroke-width="3"/><path d="M44 40 L76 40 M60 40 L60 80 M46 60 L74 60" stroke="#e0a84b" stroke-width="4" stroke-linecap="round"/><circle cx="60" cy="40" r="6" fill="#38bdf8"/></svg>`
+  },
+  {
+    id: 'lead_incense_manifest', title: 'Church Harvester Manifest',
+    summary: 'A cracked brass shipping tag stamped with the High Cathedral\'s seal—listing monthly quotas of "Deep Blue Altar Moss."',
+    insight: 'The Church didn\'t invent its mind-altering sacred smoke; its harvesters have been scraping leaks in the Vaults for decades.',
+    svg: `<svg viewBox="0 0 120 120"><rect x="24" y="24" width="72" height="72" rx="6" fill="#2e233b" stroke="#a774e8" stroke-width="3"/><circle cx="60" cy="52" r="14" fill="#38bdf8" opacity="0.8"/><path d="M44 82 H76" stroke="#e0a84b" stroke-width="4" stroke-linecap="round"/></svg>`
+  },
+  {
+    id: 'lead_weast_chime', title: 'The Five-Pronged Tuning Fork',
+    summary: 'An impossible brass instrument whose fifth prong points at an angle your eyes struggle to follow—humming in steady 4/4 time.',
+    insight: 'Whatever lies at the bottom of the Vaults isn\'t just deep underground; it leans sideways into The Weast.',
+    svg: `<svg viewBox="0 0 120 120"><line x1="60" y1="98" x2="60" y2="54" stroke="#e0a84b" stroke-width="5" stroke-linecap="round"/><path d="M42 22 V50 Q60 62 78 50 V22" fill="none" stroke="#e0a84b" stroke-width="4.5" stroke-linecap="round"/><line x1="60" y1="20" x2="60" y2="54" stroke="#38bdf8" stroke-width="3"/><circle cx="60" cy="20" r="4" fill="#c084fc"/></svg>`
   }
 ];
 
@@ -513,7 +542,7 @@ function renderVisualIntersection(picked) {
   const catColors = { combat: '#dc4c4c', salvage: '#38bdf8', safe: '#e0a84b', mystery: '#a774e8' };
   const catNames = { combat: 'DANGER', salvage: 'SALVAGE', safe: 'SANCTUARY', mystery: 'MYSTERY' };
 
-  const cueArt = (cue, cx, cy) => {
+  const cueArt = (cue, cx, cy, ev_target_dist = null) => {
     if (cue === 'campfire') {
       return `
         <ellipse cx="${cx}" cy="${cy+60}" rx="46" ry="18" fill="#df8538" opacity="0.22"/>
@@ -613,6 +642,45 @@ function renderVisualIntersection(picked) {
         <polygon points="${cx+10},${cy+34} ${cx+22},${cy+24} ${cx+28},${cy+40} ${cx+14},${cy+46}" fill="#cbd5e1" opacity="0.85"/>
         <circle cx="${cx-18}" cy="${cy+46}" r="4.5" fill="#e0a84b"/><circle cx="${cx+22}" cy="${cy+30}" r="3.5" fill="#fde047"/>`;
     }
+    if (cue === 'crossover') {
+      const dc = (typeof CH1_DISTRICTS !== 'undefined' && CH1_DISTRICTS[ev_target_dist]) ? CH1_DISTRICTS[ev_target_dist] : { accent: '#94a3b8' };
+      return `
+        <path d="M${cx-42} ${cy+66} L${cx-42} ${cy+6} Q${cx} ${cy-26} ${cx+42} ${cy+6} L${cx+42} ${cy+66}" fill="none" stroke="${dc.accent}" stroke-width="4" stroke-dasharray="6 4"/>
+        <path d="M${cx-22} ${cy+32} L${cx+22} ${cy+32} M${cx+10} ${cy+20} L${cx+24} ${cy+32} L${cx+10} ${cy+44}" stroke="${dc.accent}" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="${cx}" cy="${cy+10}" r="6" fill="${dc.accent}" opacity="0.8"/>`;
+    }
+    if (cue === 'guardroom') {
+      return `
+        <rect x="${cx-34}" y="${cy+22}" width="68" height="44" rx="3" fill="#2c3a4b" stroke="#94a3b8" stroke-width="2.5"/>
+        <line x1="${cx-26}" y1="${cy+22}" x2="${cx-26}" y2="${cy-4}" stroke="#64748b" stroke-width="4"/>
+        <line x1="${cx+26}" y1="${cy+22}" x2="${cx+26}" y2="${cy-4}" stroke="#64748b" stroke-width="4"/>
+        <circle cx="${cx}" cy="${cy+10}" r="11" fill="#fde047" opacity="0.26"/>
+        <rect x="${cx-6}" y="${cy+4}" width="12" height="14" rx="2" fill="#e0a84b" stroke="#0b1017" stroke-width="1.6"/>`;
+    }
+    if (cue === 'armory') {
+      return `
+        <rect x="${cx-36}" y="${cy+18}" width="72" height="48" rx="3" fill="#233041" stroke="#64748b" stroke-width="2.5"/>
+        <line x1="${cx-18}" y1="${cy+4}" x2="${cx-18}" y2="${cy+58}" stroke="#cbd5e1" stroke-width="4" stroke-linecap="round"/>
+        <line x1="${cx}" y1="${cy+8}" x2="${cx}" y2="${cy+58}" stroke="#94a3b8" stroke-width="4" stroke-linecap="round"/>
+        <path d="M${cx+12} ${cy+22} H${cx+30} V${cy+44} Q${cx+21} ${cy+54} ${cx+12} ${cy+44} Z" fill="#475569" stroke="#e0a84b" stroke-width="2"/>`;
+    }
+    if (cue === 'glow_vein') {
+      return `
+        <polygon points="${cx-40},${cy+66} ${cx-24},${cy+14} ${cx-4},${cy+26} ${cx+8},${cy+66}" fill="#23354d" stroke="#38bdf8" stroke-width="2"/>
+        <polygon points="${cx-6},${cy+66} ${cx+14},${cy+8} ${cx+38},${cy+22} ${cx+44},${cy+66}" fill="#2b2142" stroke="#a774e8" stroke-width="2"/>
+        <circle cx="${cx-16}" cy="${cy+36}" r="5" fill="#38bdf8"/><circle cx="${cx+18}" cy="${cy+30}" r="5.5" fill="#c084fc"/><circle cx="${cx+6}" cy="${cy+52}" r="4" fill="#e0a84b"/>`;
+    }
+    if (cue === 'pastry_taster') {
+      return `
+        <ellipse cx="${cx}" cy="${cy+44}" rx="28" ry="18" fill="#5e3e26" stroke="#e0a84b" stroke-width="2.5"/>
+        <path d="M${cx-18} ${cy+22} Q${cx-22} ${cy-2} ${cx} ${cy-4} Q${cx+22} ${cy-2} ${cx+18} ${cy+22} Z" fill="#f8fafc" stroke="#0b1017" stroke-width="2"/>
+        <circle cx="${cx-6}" cy="${cy+36}" r="2.5" fill="#fde047"/><circle cx="${cx+6}" cy="${cy+36}" r="2.5" fill="#fde047"/>`;
+    }
+    if (cue === 'class_disc') {
+      return `
+        <circle cx="${cx}" cy="${cy+28}" r="28" fill="#e0a84b" opacity="0.16"/>
+        <polygon points="${cx},${cy-4} ${cx+9},${cy+18} ${cx+32},${cy+20} ${cx+14},${cy+34} ${cx+20},${cy+56} ${cx},${cy+44} ${cx-20},${cy+56} ${cx-14},${cy+34} ${cx-32},${cy+20} ${cx-9},${cy+18}" fill="#e0a84b" stroke="#0b1017" stroke-width="2"/>`;
+    }
     if (cue === 'reliquary') {
       return `
         <line x1="${cx}" y1="${cy-18}" x2="${cx}" y2="${cy+20}" stroke="#e0a84b" stroke-width="2.5" stroke-dasharray="3 2"/>
@@ -626,7 +694,10 @@ function renderVisualIntersection(picked) {
       <circle cx="${cx+22}" cy="${cy+56}" r="4.5" fill="#a774e8" opacity="0.8"/>`;
   };
 
-  let layoutTitle = picked.length === 1 ? 'SEALED VAULT GATE' : (picked.length === 2 ? 'FORKED STONE HALL' : 'VAULT CROSSROADS');
+  const curDist = (typeof CH1_DISTRICTS !== 'undefined' && state?.currentDistrict && CH1_DISTRICTS[state.currentDistrict])
+    ? CH1_DISTRICTS[state.currentDistrict]
+    : { id: 'sluices', name: 'THE VAULTS', accent: '#e0a84b', bgFill: '#0d131c', wallLine: '#182230', floorFill: '#151f2d' };
+  let layoutTitle = picked.length === 1 ? 'SEALED VAULT GATE' : `${curDist.name.toUpperCase()}`;
   const slots = picked.length === 1 ? [{ x: 480, w: 230, arr: '▲' }]
     : (picked.length === 2 ? [{ x: 270, w: 220, arr: '◄' }, { x: 690, w: 220, arr: '►' }]
     : [{ x: 185, w: 200, arr: '◄' }, { x: 480, w: 210, arr: '▲' }, { x: 775, w: 200, arr: '►' }]);
@@ -639,8 +710,12 @@ function renderVisualIntersection(picked) {
     const showCat = intel.tier >= 1;
     const trapSpotted = ev._trap && canSpotTrap(ev._trap);
 
-    const strokeCol = showCat ? catColors[ev.cat] : '#3a4f69';
-    const labelTop = showExact ? (showInsight ? `★ ${ev.title}` : ev.title) : (showCat ? catNames[ev.cat] : `PATH ${s.arr}`);
+    const isCross = !!ev._isCrossover;
+    const crossDist = isCross && typeof CH1_DISTRICTS !== 'undefined' && CH1_DISTRICTS[ev._targetDistrict] ? CH1_DISTRICTS[ev._targetDistrict] : null;
+    const strokeCol = isCross && crossDist ? crossDist.accent : (showCat ? catColors[ev.cat] : '#3a4f69');
+    const labelTop = isCross && crossDist
+      ? `⇄ ${crossDist.shortName}`
+      : (showExact ? (showInsight ? `★ ${ev.title}` : ev.title) : (showCat ? catNames[ev.cat] : `PATH ${s.arr}`));
     const ttTitle = showExact ? ev.title : (showCat ? `${catNames[ev.cat]} Corridor` : `Uncharted Path ${s.arr}`);
     const ttSub = showInsight
       ? `★ WIS Insight (WIS ${intel.effWis} vs Secrecy ${intel.secrecy} • +10 XP)`
@@ -664,7 +739,7 @@ function renderVisualIntersection(picked) {
         fill="#080d14" stroke="${strokeCol}" stroke-width="${showInsight ? 5.5 : (showCat ? 4.5 : 3.5)}"/>
       ${showCat ? `<path d="M${s.x - s.w/2 + 8} 286 L${s.x - s.w/2 + 8} 134 Q${s.x} 60 ${s.x + s.w/2 - 8} 134 L${s.x + s.w/2 - 8} 286 Z" fill="${strokeCol}" opacity="${showInsight ? 0.17 : 0.11}"/>` : ''}
       ${picked.length === 1 ? `<line x1="${s.x-80}" y1="240" x2="${s.x+80}" y2="240" stroke="#2c3e54" stroke-width="5"/><line x1="${s.x-65}" y1="262" x2="${s.x+65}" y2="262" stroke="#2c3e54" stroke-width="5"/>` : ''}
-      ${cueArt(ev.cue, s.x, 215)}
+      ${cueArt(ev.cue, s.x, 215, ev._targetDistrict)}
       ${trapGlint}
       <rect x="${s.x - 86}" y="300" width="172" height="24" rx="4" fill="#141c27" stroke="${strokeCol}" stroke-width="1.5"/>
       <text x="${s.x}" y="316" text-anchor="middle" fill="${showCat ? strokeCol : '#e8e2d5'}" font-family="Cinzel,serif" font-size="11" font-weight="700">${labelTop.slice(0, 22)}</text>
@@ -672,8 +747,9 @@ function renderVisualIntersection(picked) {
   }).join('');
 
   layer.innerHTML = `<svg viewBox="0 0 960 360" preserveAspectRatio="xMidYMid meet" width="100%" height="100%" style="overflow:visible;">
-    <rect x="-1200" y="-400" width="3360" height="1160" fill="#0d131c"/>
-    <g stroke="#182230" stroke-width="1.5" opacity="0.8">
+    <rect x="-1200" y="-400" width="3360" height="1160" fill="${curDist.bgFill}"/>
+    <image href="assets/art/districts/${curDist.id}.png" x="0" y="0" width="960" height="360" preserveAspectRatio="xMidYMid slice" opacity="0.45" onerror="this.remove()"/>
+    <g stroke="${curDist.wallLine}" stroke-width="1.5" opacity="0.8">
       <line x1="-1200" y1="68" x2="2160" y2="68"/><line x1="-1200" y1="108" x2="2160" y2="108"/>
       <line x1="-1200" y1="158" x2="2160" y2="158"/><line x1="-1200" y1="218" x2="2160" y2="218"/>
     </g>
@@ -681,10 +757,10 @@ function renderVisualIntersection(picked) {
     <rect x="115" y="30" width="14" height="22" rx="2" fill="#2c3e54"/>
     <rect x="473" y="30" width="14" height="22" rx="2" fill="#2c3e54"/>
     <rect x="830" y="30" width="14" height="22" rx="2" fill="#2c3e54"/>
-    <rect x="-1200" y="288" width="3360" height="472" fill="#151f2d" stroke="#0b1017" stroke-width="3"/>
+    <rect x="-1200" y="288" width="3360" height="472" fill="${curDist.floorFill}" stroke="#0b1017" stroke-width="3"/>
     <ellipse cx="480" cy="336" rx="220" ry="12" fill="#38bdf8" opacity="0.09"/>
-    <rect x="370" y="8" width="220" height="24" rx="4" fill="rgba(14,19,27,0.92)" stroke="#33455c" stroke-width="1.5"/>
-    <text x="480" y="24" text-anchor="middle" fill="#e0a84b" font-family="Cinzel,serif" font-size="11.5" font-weight="700">${layoutTitle}</text>
+    <rect x="345" y="8" width="270" height="24" rx="4" fill="rgba(14,19,27,0.92)" stroke="${curDist.accent}" stroke-width="1.6"/>
+    <text x="480" y="24" text-anchor="middle" fill="${curDist.accent}" font-family="Cinzel,serif" font-size="11.5" font-weight="700">${layoutTitle}</text>
     ${arches}
   </svg>`;
 }

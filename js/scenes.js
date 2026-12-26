@@ -452,7 +452,22 @@ function renderSanctuaryScene(priceFn, onRest, onStash, onBuy, onLeave, restoreA
       svg: `<g transform="translate(318, 224) scale(0.9)">${stripSvgWrap(svgNpc('old_mags'))}</g>`
     },
     {
-      id: 'leave_sanc', x: 886, y: 192, label: '🚪 Explore Vaults', labelX: 884, labelY: 292, color: '#38bdf8',
+      id: 'camp_secret_brick', x: 382, y: 156, label: '',
+      disabled: (state.secretsFound || []).includes('camp_brick'),
+      ttTitle: 'Slightly Crooked Wall Brick', ttSub: 'Inspect closely...',
+      ttBody: 'One stone behind Old Mags\' lantern sits slightly loose.',
+      onClick: () => {
+        state.secretsFound = state.secretsFound || [];
+        if (state.secretsFound.includes('camp_brick')) return;
+        state.secretsFound.push('camp_brick');
+        state.scraps += 12; AudioEngine.sfx.coin(); updateHUD();
+        SceneEngine.showBubble(382, 140, 'Hidden Stash!', 'You pry the crooked brick loose and pocket a forgotten exile\'s pouch (+12 Scraps)!');
+        showToast('🔍 Secret Found: Loose Camp Brick (+12 Scraps)!');
+      },
+      svg: pngSvgLayer('assets/art/secrets/loose_brick.png', 366, 146, 32, 20, `<rect x="368" y="148" width="28" height="15" rx="2" fill="#2d3b4d" stroke="#536880" stroke-width="1.6" transform="rotate(-4 382 156)"/>`)
+    },
+    {
+            id: 'leave_sanc', x: 886, y: 192, label: '🚪 Explore Vaults', labelX: 884, labelY: 292, color: '#38bdf8',
       ttTitle: 'Leave Camp', ttBody: 'Step back out into The King\'s Pit.',
       onClick: onLeave,
       svg: `
@@ -561,7 +576,22 @@ function renderBlackMarketScene(priceFn, onHeistTalk, onBuy, onLeave, restoreAct
         </g>`
     },
     {
-      id: 'bm_leave', x: 892, y: 196, label: '🚪 Slip Out', labelX: 890, labelY: 292, color: '#38bdf8',
+      id: 'bm_secret_turnip', x: 112, y: 242, label: '',
+      disabled: (state.secretsFound || []).includes('market_turnip'),
+      ttTitle: 'Suspiciously Clean Turnip', ttSub: 'Tucked on the crate...',
+      ttBody: 'A gleaming palace turnip sitting oddly beside stolen silverware.',
+      onClick: () => {
+        state.secretsFound = state.secretsFound || [];
+        if (state.secretsFound.includes('market_turnip')) return;
+        state.secretsFound.push('market_turnip');
+        state.scraps += 8; state.inventory.push('stale_hardtack'); AudioEngine.sfx.coin(); updateHUD();
+        SceneEngine.showBubble(130, 195, 'Secret Snag!', 'Hollowed-out royal decoy turnip! Found +8 Scraps & Stale Hardtack inside.');
+        showToast('🔍 Secret Found: Royal Decoy Turnip (+8 Scraps & Hardtack)!');
+      },
+      svg: pngSvgLayer('assets/art/secrets/royal_turnip.png', 96, 224, 32, 34, `<ellipse cx="112" cy="244" rx="11" ry="12" fill="#e8dcc4" stroke="#a774e8" stroke-width="1.6"/><path d="M107 232 Q112 222 117 232" fill="none" stroke="#45b572" stroke-width="2.5"/>`)
+    },
+    {
+            id: 'bm_leave', x: 892, y: 196, label: '🚪 Slip Out', labelX: 890, labelY: 292, color: '#38bdf8',
       ttTitle: 'Leave Rat Market', ttBody: 'Step back into the upper Vaults.',
       onClick: onLeave,
       svg: `<rect x="854" y="136" width="72" height="136" rx="4" fill="#080c12" stroke="#33455c" stroke-width="3"/><path d="M876 204 L902 204 M892 194 L904 204 L892 214" stroke="#38bdf8" stroke-width="3" fill="none"/>`

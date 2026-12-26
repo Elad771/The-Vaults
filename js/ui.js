@@ -306,6 +306,8 @@ function startNewRun() {
     tutorialDone: false,
     afflictions: [],
     sparedCount: 0, shatterKills: 0,
+    currentDistrict: 'sluices', districtSteps: 0, roomsSinceCamp: 0, lastRoomHadTrap: false,
+    secretsFound: [], campSharpFights: 0,
     quests: [{ id: 'main', title: 'The Unfathomable Truth', desc: 'Gather 5 Leads in Chapter I to unlock The Blind Warden\'s gate.', done: false }],
     understanding: 'I was dropped down the Fat Monarch\'s chute into a damp, glowing pit. I have no idea how deep this goes.',
     inSanctuary: false, currentPathways: [], combat: null
@@ -710,6 +712,7 @@ function openGearDrawer() {
         <div class="panel" style="padding:7px 9px; display:flex; justify-content:space-between; align-items:center; gap:8px;">
           <div>
             <div class="display" style="font-size:11.5px; color:var(--gold);">${cdef ? `★ ${cdef.name}` : 'No Active Companion'}</div>
+            ${cdef?.passiveDesc ? `<div style="font-size:10.5px; color:var(--moss); margin-top:2px;">${cdef.passiveTitle}: ${cdef.passiveDesc}</div>` : ''}
             <div style="margin-top:4px; display:flex; gap:4px; flex-wrap:wrap;">
               ${Object.values(COMPANIONS).map(cd => {
                 const cs = state.companions[cd.id];
@@ -937,7 +940,7 @@ function openJournal(tab = 'story') {
       ${dilHtml}
       <h4 class="display" style="color:var(--gold); margin-bottom:6px;">Quests</h4>` +
       state.quests.map(q => `<div class="panel-2" style="padding:7px 9px; margin-bottom:6px;"><strong>${q.done?'✅ ':'📜 '}${q.title}</strong><div style="font-size:12px; color:var(--muted);">${q.desc}</div></div>`).join('') +
-      `<h4 class="display" style="color:var(--violet); margin:10px 0 6px;">Discovered Lead Artifacts (${state.discoveredLeads.length}/5)</h4>` +
+      `<h4 class="display" style="color:var(--violet); margin:10px 0 6px;">Discovered Lead Artifacts (${state.discoveredLeads.length}/${LEAD_ARTIFACTS.length} • Need 5 for Boss)</h4>` +
       (state.discoveredLeads.length ? `<div style="display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:8px;">
         ${state.discoveredLeads.map(id => { const a = LEAD_ARTIFACTS.find(x => x.id === id); return `<div class="panel-2" style="padding:8px; display:flex; gap:8px; align-items:center;"><div style="width:48px; height:48px; flex-shrink:0;">${a.svg}</div><div><strong style="color:var(--gold); font-size:12px;">${a.title}</strong><div style="font-size:11px; color:var(--muted);">${a.insight}</div></div></div>`; }).join('')}
       </div>` : '<p style="color:var(--muted);">No Lead artifacts discovered yet.</p>') + reflHtml;
@@ -963,7 +966,14 @@ function openJournal(tab = 'story') {
       <div class="panel-2" style="padding:8px 10px; margin-bottom:6px; border-color:var(--moss);">
         ${race.perks.map(p => `<div style="font-size:12.5px; margin-bottom:3px;">• ${p}</div>`).join('')}
       </div>
-      <h4 class="display" style="color:var(--violet); margin:10px 0 6px;">Combat Rules Reference</h4>
+      ${state.activeCompanion && state.companions?.[state.activeCompanion]?.bonded ? `
+        <h4 class="display" style="color:var(--gold); margin:10px 0 6px;">Active Companion Aura (${COMPANIONS[state.activeCompanion].name})</h4>
+        <div class="panel-2" style="padding:8px 10px; margin-bottom:6px; border-color:var(--gold);">
+          <strong style="color:var(--gold); font-size:12.5px;">${COMPANIONS[state.activeCompanion].passiveTitle}</strong>
+          <div style="font-size:12px; color:var(--text); margin-top:2px;">${COMPANIONS[state.activeCompanion].passiveDesc}</div>
+        </div>
+      ` : ''}
+            <h4 class="display" style="color:var(--violet); margin:10px 0 6px;">Combat Rules Reference</h4>
       <div class="panel-2" style="padding:8px 10px; font-size:12px; color:var(--muted); line-height:1.5;">
         <div>• <strong style="color:var(--gold);">Charged (≥80% MN):</strong> +1 AP/turn (applies to Hero &amp; Enemies).</div>
         <div>• <strong style="color:var(--crimson);">Exhausted (0 MN):</strong> Locked to 1 AP max; excess drain on enemies deals direct <strong>Shatter HP dmg</strong>!</div>

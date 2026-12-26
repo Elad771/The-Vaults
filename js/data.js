@@ -9,6 +9,24 @@ const SLOT_LABELS = {
   amulet: 'Amulet', belt: 'Belt', compGear: 'Companion', consumable: 'Consumable'
 };
 
+const CH1_DISTRICTS = {
+  sluices: {
+    id: 'sluices', name: 'The Kitchen Sluices', shortName: 'Kitchen Sluices',
+    sanctuaryId: 'sanctuary', accent: '#e0a84b', bgFill: '#14110e', wallLine: '#2b221a', floorFill: '#1c1813',
+    desc: 'Warm grease pipes, cast-off banquet scraps, Ogre tolls, and Exiles\' Camp.'
+  },
+  cellblocks: {
+    id: 'cellblocks', name: 'The Old Cellblocks', shortName: 'Old Cellblocks',
+    sanctuaryId: 'guardroom', accent: '#94a3b8', bgFill: '#0e131b', wallLine: '#1d2838', floorFill: '#151e2b',
+    desc: 'Rusted iron grates, forgotten Pit Guards, iron ore veins, and the Hidden Guardroom.'
+  },
+  crypts: {
+    id: 'crypts', name: 'The Sunken Crypts', shortName: 'Sunken Crypts',
+    sanctuaryId: 'shrine', accent: '#38bdf8', bgFill: '#0c121e', wallLine: '#16273d', floorFill: '#111d2e',
+    desc: 'Ancient moss-lit stone arches, Crawlers, rare spores, and The Weeping Shrine.'
+  }
+};
+
 // Baseline cards for empty weapon/armor slots (replaced 1-for-1 when gear is equipped)
 const BARE_SLOT_CARDS = {
   mainHand: [
@@ -256,7 +274,7 @@ const ITEMS = {
     id: 'pie_shiv', name: 'Crust-Stained Shiv', slot: 'mainHand', light: true, icon: 'knife', rarity: 'common', price: 15,
     req: { level: 1, dex: 3 }, scaleStat: 'dex', bonuses: { crit: 6, dodge: 3 },
     cards: [
-      { id: 'back_nick', name: 'Quick Nick', ap: 1, scope: 'FRONT', bar: 'melee', icon: 'knife', anim: 'slash', dmg: 5, scale: 'dex', bleed: 2, pills: ['⚔ 5+DEX', '🩸 Bleed'], desc: 'Deal 5+DEX dmg & inflict Bleed (2T).' },
+      { id: 'back_nick', name: 'Quick Nick', ap: 1, scope: 'FRONT', bar: 'melee', icon: 'knife', anim: 'slash', dmg: 5, scale: 'dex', bleed: 2, piercing: true, pills: ['🗡 Pierce', '⚔ 5+DEX', '🩸 Bleed'], desc: 'Piercing (ignores Block): Deal 5+DEX dmg & Bleed (2T).' },
       { id: 'sidestep_cut', name: 'Sidestep Cut', ap: 1, scope: 'FRONT', bar: 'melee', icon: 'knife', anim: 'slash', dmg: 4, scale: 'dex', dodgeBuff: 10, pills: ['⚔ 4+DEX', '💨 +10% Ddg'], desc: 'Deal 4+DEX dmg & +10% Dodge (1T).' }
     ],
     desc: 'Still smells faintly of gooseberry.'
@@ -283,7 +301,7 @@ const ITEMS = {
     id: 'pastry_knife', name: 'Serrated Pastry Knife', slot: 'mainHand', light: true, icon: 'knife', rarity: 'uncommon', price: 32,
     req: { level: 2, dex: 3, luck: 2 }, scaleStat: 'dex', bonuses: { crit: 10, dodge: 4 },
     cards: [
-      { id: 'crust_cutter', name: 'Crust-Cutter', ap: 1, scope: 'FRONT', bar: 'melee', icon: 'knife', anim: 'slash', dmg: 6, scale: 'dex', bleed: 2, pills: ['⚔ 6+DEX', '🩸 Bleed'], desc: 'Deal 6+DEX dmg & inflict Bleed (2T).' },
+      { id: 'crust_cutter', name: 'Crust-Cutter', ap: 1, scope: 'FRONT', bar: 'melee', icon: 'knife', anim: 'slash', dmg: 6, scale: 'dex', bleed: 2, piercing: true, pills: ['🗡 Pierce', '⚔ 6+DEX', '🩸 Bleed'], desc: 'Piercing (ignores Block): Deal 6+DEX dmg & Bleed (2T).' },
       { id: 'quick_slice', name: 'Quick Slice', ap: 1, scope: 'FRONT', bar: 'melee', icon: 'knife', anim: 'slash', dmg: 4, scale: 'dex', draw: 1, pills: ['⚔ 4+DEX', '🃏 +1'], desc: 'Deal 4+DEX dmg & draw 1 card.' }
     ],
     desc: 'Cuts strudel crust and Vault guards equally well.'
@@ -447,12 +465,13 @@ const ITEMS = {
   martyr_ring: { id: 'martyr_ring', name: 'Ring of the Blind Martyr', slot: 'ring', icon: 'ring', rarity: 'rare', price: 60, bonuses: { wis: 1 }, synergy: 'martyr_ring', desc: 'Demoralizing an enemy (0 Manergy) grants +1 AP and draws 1 card!' },
   clerk_amulet: { id: 'clerk_amulet', name: 'Warden\'s Seal Amulet', slot: 'amulet', icon: 'amulet', rarity: 'uncommon', price: 34, bonuses: { wis: 1, cha: 1 }, desc: 'Old brass seal etched with blindfolded scales.' },
   larder_charm: { id: 'larder_charm', name: 'Royal Larder Seal-Charm', slot: 'amulet', icon: 'amulet', rarity: 'uncommon', price: 34, bonuses: { str: 1, luck: 1 }, desc: 'Heavy pantry medallion stamped with a golden goose.' },
+  gravy_boat: { id: 'gravy_boat', name: 'Monarch\'s Spare Gravy-Boat', slot: 'amulet', icon: 'amulet', rarity: 'rare', price: 68, bonuses: { luck: 1, dex: 1 }, synergy: 'gravy_boat', desc: 'Secret Vault Relic: +3 bonus Scraps on every victory & +10% Flee chance!' },
 
   // === BELT, CONSUMABLES & COMPANION GEAR (OUTSIDE DECK) ===
   holy_grease: { id: 'holy_grease', name: 'Vial of Holy Grease', slot: 'belt', icon: 'vial', rarity: 'uncommon', price: 26, refillable: true, ap: 1, desc: 'Refillable Vial (1 AP): +8 HP & +6 Manergy. Breaks Exhaustion! Recharge at Shrine.' },
   stale_hardtack: { id: 'stale_hardtack', name: 'Stale Hardtack', slot: 'consumable', icon: 'food', rarity: 'common', price: 10, ap: 1, desc: 'One-shot (1 AP): +8 HP & +2 Satiety.' },
   pocket_sand: { id: 'pocket_sand', name: 'Vault Pocket Sand', slot: 'consumable', icon: 'sand', rarity: 'common', price: 12, ap: 1, desc: 'One-shot (1 AP, ANY): 4 dmg, -5 Enemy Manergy & BLIND (2T).' },
-  rusted_shiv: { id: 'rusted_shiv', name: 'Thrown Rusted Shiv', slot: 'consumable', icon: 'knife', rarity: 'common', price: 12, ap: 1, desc: 'One-shot RANGED (1 AP, ANY): 8 dmg & BLEED (2T).' },
+  rusted_shiv: { id: 'rusted_shiv', name: 'Thrown Rusted Shiv', slot: 'consumable', icon: 'knife', rarity: 'common', price: 12, ap: 1, desc: 'One-shot PIERCING (1 AP, ANY): 8 dmg ignoring Block & BLEED (2T).' },
   ted_barrel: { id: 'ted_barrel', name: 'Rocco\'s Sawed-Off Brass Barrel', slot: 'compGear', forComp: 'ted', icon: 'gun', rarity: 'rare', price: 55, desc: 'Upgrades Rocco\'s Gunshot into AOE Brass Scattershot!' }
 };
 
@@ -461,15 +480,33 @@ const CH1_LOOT_POOL = ['soup_pot', 'fungal_hood', 'bakers_apron', 'damp_greaves'
 const COMPANIONS = {
   ted: {
     id: 'ted', name: 'Rocco', title: 'Gun-Toting Vault Rat',
-    perk: 'Sniffs out armed ambushes on mystery pathways.',
+    perk: 'Passive: +1 Trap Sense, +20% combat/chest Scraps & warns of ambushes.',
+    passiveTitle: '🐀 Scrap Hound & Tunnel Nose',
+    passiveDesc: '+1 Trap Sense, +20% Scraps from victories & chests, and sniffs out ambushes.',
     card: { id: 'ted_shot', name: 'Rocco\'s Gunshot', ap: 1, scope: 'ANY', range: [2, 3], bar: 'ranged', icon: 'gun', anim: 'projectile', dice: { count: 1, sides: 6, flat: 4 }, drain: 3, pills: ['🎯 D2-3', '⚔ 1d6+4', '💧 -3'], desc: 'Ranged (Dist 2–3): Deal 1d6+4 dmg & drain 3 Manergy.' },
     upgradedCard: { id: 'ted_shot_up', name: 'Brass Scattershot', ap: 1, scope: 'ALL', bar: 'aoe', icon: 'gun', anim: 'projectile', dice: { count: 2, sides: 6, flat: 2 }, drain: 4, pills: ['⚔ 2d6+2', '💧 -4'], desc: 'Deal 2d6+2 dmg & drain 4 Manergy!' },
+    quips: {
+      ogre_toll: 'Rocco: "Big guy\'s got grease on his apron—definitely from the royal duck ovens."',
+      pantry_valve: 'Rocco: "Eyes sharp, boss. Palace pantry walls always hide extra brass latches."',
+      iron_seam: 'Rocco: "Heavy metal! Keep it dry—a blacksmith past the Warden pays top coin."',
+      collapsed_armory: 'Rocco: "Rusted guard lockers! Check the loose floorboards too, boss."',
+      rat_patrol: 'Rocco: "Ugh, cousins from the upper chute. No manners at all."'
+    },
     romanceLine: `"I don't do feelings, boss. ...Though if we make it past the Blind Warden, I'd split a warm strudel with you."`
   },
   gregory: {
     id: 'gregory', name: 'Brother Gregory', title: 'The Confused Martyr',
-    perk: 'Senses Shrines and hidden traps on pathways.',
+    perk: 'Passive: +1 Manergy/turn in combat, -1 room on new Afflictions & senses Shrines.',
+    passiveTitle: '✝ Calm Aura & Liturgical Care',
+    passiveDesc: 'Restores +1 Manergy at the start of every combat turn and trims -1 room off new Afflictions.',
     card: { id: 'martyr_burden', name: 'Martyr\'s Burden', ap: 1, scope: 'SELF', bar: 'defense', icon: 'heal', block: 8, gainMn: 6, pills: ['🛡 +8 Blk', '💧 +6 MN'], desc: 'Gain 8 Block & +6 Manergy (breaks Exhaustion!).' },
+    quips: {
+      shrine: 'Gregory: "Ah! The weeping stone remembers hymns older than the cathedral upstairs."',
+      glow_vein_cavern: 'Gregory: "The blue moss hums in four-beat time here... strangely soothing."',
+      reliquary: 'Gregory: "Careful—that zealot\'s censer smells far too much like raw cellar spores."',
+      guardroom: 'Gregory: "Even forgotten jailers left candles lit for someone."',
+      filing_sluice: 'Gregory: "Four-hundred-year-old wax seals... the abbey records never mentioned this."'
+    },
     romanceLine: `"I took a vow of celibacy, yet sharing glowing blue moss with you feels suspiciously like a miracle."`
   }
 };

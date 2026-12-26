@@ -664,7 +664,11 @@ function startPlayerTurn() {
   c.usedAnchors = { class: false, guard: false, moss: false };
 
   const wisRegen = Math.floor(getStat('wis') / 3);
-  if (c.turn > 1 && wisRegen > 0 && state.hero.mn > 0) state.hero.mn = Math.min(state.hero.maxMn, state.hero.mn + wisRegen);
+  const gregRegen = (state.activeCompanion === 'gregory' && state.companions?.gregory?.bonded) ? 1 : 0;
+  if (c.turn > 1 && (wisRegen + gregRegen) > 0 && state.hero.mn > 0) {
+    state.hero.mn = Math.min(state.hero.maxMn, state.hero.mn + wisRegen + gregRegen);
+    if (gregRegen) logC('✝ Brother Gregory: +1 passive Manergy.', 'player');
+  }
 
   let ap = 3;
   if (state.hero.mn / state.hero.maxMn >= 0.8) { ap += 1; logC('CHARGED (≥80% MN): +1 AP (4 AP)!', 'gold'); }
@@ -840,7 +844,8 @@ function getFleeInfo() {
   let dc = 9 + (living.length * 2) + Math.floor(maxCunning / 2);
   if (adjacent) dc += 2;
   dc -= (demCount * 2);
-  dc -= dodgeBonus;
+  const gravyB = (state.hero.equip.amulet === 'gravy_boat') ? 2 : 0;
+  dc -= (dodgeBonus + gravyB);
   dc += mobPen;
   dc = Math.max(6, Math.min(22, dc));
 
@@ -855,6 +860,7 @@ function getFleeInfo() {
   parts.push(`Foes: ${living.length}${adjacent ? ' (+2 DC Adjacent!)' : ''}`);
   if (demCount > 0) parts.push(`Demoralized: -${demCount * 2} DC`);
   if (dodgeBonus > 0) parts.push(`Active Dodge: -2 DC`);
+  if (gravyB > 0) parts.push(`Gravy-Boat Relic: -2 DC (+10%)`);
   if (mobPen > 0) parts.push(`Mobility Affliction: +2 DC`);
   parts.push('Success costs -1 Satiety (0 Strikes).');
 
@@ -996,24 +1002,26 @@ function addEnemyBuff(e, id, name, icon, kind, turns, val = 0) {
   else e.buffs.push({ id, name, icon, kind, turns, val });
 }
 
-function hitEnemy(e, baseDmg, drain, label, anim = 'slash') {
+function hitEnemy(e, baseDmg, drain, label, anim = 'slash', piercing = false) {
   const c = state.combat; AudioEngine.sfx.dice();
   const d20 = Math.floor(Math.random() * 20) + 1;
   const exhPen = state.hero.mn <= 0 ? -2 : 0;
-  let dmg = Math.max(1, baseDmg + exhPen - safeAffSum('dmgPen') + (e.buffs.some(b => b.id === 'challenged') ? Math.floor(getStat('str') / 2) : 0));
+  const sharpB = (state.campSharpFights > 0) ? 2 : 0;
+  let dmg = Math.max(1, baseDmg + sharpB + exhPen - safeAffSum('dmgPen') + (e.buffs.some(b => b.id === 'challenged') ? Math.floor(getStat('str') / 2) : 0));
   if (c.orcSurgeTurns > 0) dmg = Math.round(dmg * 1.3);
   const crit = Math.random() * 100 < getCrit() || d20 === 20;
   if (crit) dmg = Math.round(dmg * 1.75);
 
-  const blk = Math.min(e.block || 0, dmg); e.block = (e.block || 0) - blk; dmg -= blk;
+  const blk = piercing ? 0 : Math.min(e.block || 0, dmg);
+  e.block = (e.block || 0) - blk; dmg -= blk;
   e.hp = Math.max(0, e.hp - dmg);
   const pos = getEnemyFXPos(e.uid, e.tile);
   spawnWeaponAnim(anim, pos.x, pos.y);
   queueUnitAnim('hero', e.tile < c.heroTile ? 'anim-lunge-left' : 'anim-lunge-right');
   queueUnitAnim(e.uid, 'anim-hit-shake');
   if (anim === 'slam') AudioEngine.sfx.thud(); else if (anim === 'projectile') AudioEngine.sfx.gun(); else if (anim === 'shockwave') AudioEngine.sfx.chime(); else AudioEngine.sfx.slash();
-  spawnFloat(pos.x, pos.y - 22, `${crit ? 'CRIT ' : ''}-${dmg}`, crit ? '#e0a84b' : '#dc4c4c');
-  logC(`[1d20:${d20}] ${label} → ${e.name}: ${dmg} dmg${blk ? ` (${blk} blk)` : ''}`, 'player');
+  spawnFloat(pos.x, pos.y - 22, `${piercing ? '🗡 ' : ''}${crit ? 'CRIT ' : ''}-${dmg}`, crit ? '#e0a84b' : (piercing ? '#f87171' : '#dc4c4c'));
+  logC(`[1d20:${d20}] ${label}${piercing ? ' [PIERCE]' : ''} → ${e.name}: ${dmg} dmg${blk ? ` (${blk} blk)` : ''}`, 'player');
   let shatTxt = '';
   if (drain > 0 && e.hp > 0) {
     const res = drainEnemyMn(e, drain);
@@ -1183,7 +1191,7 @@ window.useBeltItem = (kind, id) => {
       hitEnemy(target, 4, 5, 'Pocket Sand', 'projectile');
     } else if (id === 'rusted_shiv') {
       addEnemyBuff(target, 'bleed', 'Bleeding', '🩸', 'bad', 2, 2);
-      hitEnemy(target, 8, 0, 'Rusted Shiv', 'projectile');
+      hitEnemy(target, 8, 0, 'Rusted Shiv', 'projectile', true);
     }
   }
   hideTT(); hideCardPreview(); checkFrontlineAdvance(); checkCombatEnd(); if (state.combat) renderCombatUI();
@@ -1367,7 +1375,7 @@ function playCard(idx) {
       if (card.rattle) addEnemyBuff(e, 'rattled', 'Rattled', '🐸', 'violet', card.rattle);
       if (hasAttack) {
         const dmgVal = calcCardDamage(card, e);
-        hitEnemy(e, dmgVal, card.drain || 0, card.name, anim);
+        hitEnemy(e, dmgVal, card.drain || 0, card.name, anim, !!card.piercing);
       } else if (card.drain) {
         const res = drainEnemyMn(e, card.drain);
         logC(`${card.name} → ${e.name}: -${res.drained} MN${res.overflow ? ` (+${res.overflow} Shatter)` : ''}`, 'player');
@@ -1737,6 +1745,7 @@ function checkCombatEnd() {
   }
 
   if (enc.isBoss) {
+    if (state.campSharpFights > 0) state.campSharpFights--;
     unlockAch('ch1_clear'); if (state.difficulty !== 'standard') unlockAch('ironman_clear');
     const q = state.quests.find(x => x.id === 'main'); if (q) q.done = true;
     state.materials = state.materials || { raw_iron: 0, sun_brass: 0, singing_stone: 0, crawler_chitin: 0, spitter_bile: 0, ogre_tallow: 0 };
@@ -1794,9 +1803,13 @@ function checkCombatEnd() {
     return;
   }
 
+  if (state.campSharpFights > 0) state.campSharpFights--;
   const cls = state.hero.classId;
-  const baseScraps = cls === 'rogue' ? Math.round(enc.scraps * 1.25) : enc.scraps;
-  const totalScraps = baseScraps + bonusScraps;
+  let scrapMult = cls === 'rogue' ? 1.25 : 1;
+  const roccoActive = (state.activeCompanion === 'ted' && state.companions?.ted?.bonded);
+  if (roccoActive) scrapMult += 0.2;
+  const gravyScraps = (state.hero.equip.amulet === 'gravy_boat') ? 3 : 0;
+  const totalScraps = Math.round(enc.scraps * scrapMult) + bonusScraps + gravyScraps;
   const totalXp = enc.xp + bonusXp;
   state.scraps += totalScraps;
 
@@ -1807,20 +1820,17 @@ function checkCombatEnd() {
     lootedItems.push(dropId);
   }
 
-  state.materials = state.materials || { raw_iron: 0, sun_brass: 0, singing_stone: 0, crawler_chitin: 0, spitter_bile: 0, ogre_tallow: 0 };
-  const scavChance = Math.min(0.95, 0.50 + getStat('dex') * 0.05 + getStat('luck') * 0.04);
-  const matCounts = {};
+  const harvestList = [];
   enc.units.forEach(uKey => {
     const mId = ENEMY_TEMPLATES[uKey]?.scavengeMat;
-    if (mId && MATERIALS[mId] && Math.random() < scavChance) {
-      state.materials[mId] = (state.materials[mId] || 0) + 1;
-      matCounts[mId] = (matCounts[mId] || 0) + 1;
-    }
+    if (mId && MATERIALS[mId]) harvestList.push(mId);
   });
-  const lootedMats = Object.entries(matCounts).map(([id, qty]) => ({ id, qty }));
+  if (typeof pendingHarvestMats !== 'undefined') pendingHarvestMats = [...harvestList];
 
   const extraBadges = [];
   if (cls === 'rogue') extraBadges.push('🥧 Slippery Fingers +25% 🪙');
+  if (roccoActive) extraBadges.push('🐀 Rocco Scrap Hound +20% 🪙');
+  if (gravyScraps) extraBadges.push('🏺 Gravy-Boat +3 🪙');
   if (cls === 'true_priest' && sparedNames.length > 0) extraBadges.push(`🕊 Mercy's Grace (+${bonusXp} XP, +${bonusScraps} 🪙)`);
   if (cls === 'anti_priest' && bonusXp > 0) extraBadges.push(`💥 Zealot's Torment (+${bonusXp} XP, +${bonusScraps} 🪙)`);
 
@@ -1828,19 +1838,20 @@ function checkCombatEnd() {
 
   const dropTxt = lootedItems.length ? ` Looted: <strong>${ITEMS[lootedItems[0]].name}</strong>!` : '';
   const spareTxt = sparedNames.length ? ` <em>(Spared: ${sparedNames.join(', ')})</em>` : '';
+  const harvTxt = harvestList.length ? ' Use the <strong>Harvest</strong> buttons above to extract monster parts!' : '';
   setEventUI(`Victory: ${enc.title}`, sparedNames.length ? '🕊 Mercy Shown' : 'Spoils Claimed',
-    `Gained <strong>${totalXp} XP</strong> & <strong>${totalScraps} Scraps</strong>.${dropTxt}${spareTxt}`,
-    [{ text: '🚪 Continue Exploring →', fn: () => { hideLootShowcase(); presentPathways('You scan the corridors ahead.'); } }]);
+    `Gained <strong>${totalXp} XP</strong> & <strong>${totalScraps} Scraps</strong>.${dropTxt}${spareTxt}${harvTxt}`,
+    [{ text: '🚪 Continue Exploring →', fn: () => { if (typeof pendingHarvestMats !== 'undefined') pendingHarvestMats = []; hideLootShowcase(); presentPathways('You scan the corridors ahead.'); } }]);
 
   if (typeof showLootShowcase === 'function') {
     showLootShowcase({
       kind: sparedNames.length === enc.units.length ? 'spare' : 'victory',
       title: sparedNames.length === enc.units.length ? `🕊 PEACEFUL VICTORY: ${enc.title}` : `⚔ VICTORY: ${enc.title}`,
-      subtitle: sparedNames.length ? 'Peace Offerings & Salvage Claimed' : 'Spoils & Scavenged Parts',
+      subtitle: sparedNames.length ? 'Peace Offerings & Salvage Claimed' : 'Spoils & Monster-Part Harvest',
       xpGain: totalXp,
       scraps: totalScraps,
       items: lootedItems,
-      materials: lootedMats,
+      harvestMats: harvestList,
       sparedNames,
       extraBadges
     });

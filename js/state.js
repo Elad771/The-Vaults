@@ -51,6 +51,12 @@ function migrateState(s) {
   if (s.mossBag && typeof s.mossBag.rot !== 'number') s.mossBag.rot = 0;
   if (typeof s.sparedCount !== 'number') s.sparedCount = 0;
   if (typeof s.shatterKills !== 'number') s.shatterKills = 0;
+  if (!s.currentDistrict || (typeof CH1_DISTRICTS !== 'undefined' && !CH1_DISTRICTS[s.currentDistrict])) s.currentDistrict = 'sluices';
+  if (typeof s.districtSteps !== 'number') s.districtSteps = 0;
+  if (typeof s.roomsSinceCamp !== 'number') s.roomsSinceCamp = 0;
+  if (typeof s.lastRoomHadTrap !== 'boolean') s.lastRoomHadTrap = false;
+  if (!Array.isArray(s.secretsFound)) s.secretsFound = [];
+  if (typeof s.campSharpFights !== 'number') s.campSharpFights = 0;
   return s;
 }
 function showToast(msg) {
@@ -133,7 +139,8 @@ function addAffliction(id, customRooms = null) {
   const def = AFFLICTIONS[id];
   if (!def || !state) return;
   state.afflictions = state.afflictions || [];
-  const rooms = customRooms || def.rooms || 2;
+  const gregTrim = (state.activeCompanion === 'gregory' && state.companions?.gregory?.bonded) ? 1 : 0;
+  const rooms = Math.max(1, (customRooms || def.rooms || 2) - gregTrim);
   const ex = state.afflictions.find(a => a.id === id);
   if (ex) ex.rooms = Math.max(ex.rooms, rooms);
   else state.afflictions.push({ id, rooms });
@@ -200,6 +207,7 @@ function getTrapSense() {
   if (state.hero.classId === 'rogue') bonus += 2;
   if (state.hero.raceId === 'elf') bonus += 1;
   if (state.trueSight > 0) bonus += 4;
+  if (state.activeCompanion === 'ted' && state.companions?.ted?.bonded) bonus += 1;
   return getStat('wis') + bonus;
 }
 function canSpotTrap(trap) {
@@ -520,6 +528,10 @@ function updateHUD() {
     <div style="display:flex; gap:7px; font-size:11.5px; color:var(--text);">
       ${['str','dex','wis','cha','luck'].map(k => `<span style="display:inline-flex; align-items:center; gap:3px; cursor:help;" data-tt-title="${STAT_META[k].name}" data-tt-body="${STAT_META[k].desc}">${statIcon(k, 13)}${getStat(k)}</span>`).join('')}
     </div>
+    <div style="display:flex; gap:5px; align-items:center; flex-wrap:wrap;">
+      ${typeof CH1_DISTRICTS !== 'undefined' && CH1_DISTRICTS[state.currentDistrict] ? `<span class="buff-pill" style="border-color:${CH1_DISTRICTS[state.currentDistrict].accent}; color:${CH1_DISTRICTS[state.currentDistrict].accent};" data-tt-title="${CH1_DISTRICTS[state.currentDistrict].name}" data-tt-body="${CH1_DISTRICTS[state.currentDistrict].desc}">📍 ${CH1_DISTRICTS[state.currentDistrict].shortName}</span>` : ''}
+      ${state.campSharpFights > 0 ? `<span class="buff-pill gold" data-tt-title="Camp Whetstone" data-tt-body="+2 bonus attack damage in your next combat!">🗡 +2 Dmg Next Fight</span>` : ''}
+    </div>
     ${affHtml}
   `;
 }
@@ -709,6 +721,15 @@ function showLootShowcase(opts = {}) {
       </div>
       ${spoilsTiles.length ? `<div class="ls-spoils-grid">${spoilsTiles.join('')}</div>` : ''}
       ${badges.length ? `<div class="ls-chips">${badges.join('')}</div>` : ''}
+      ${opts.harvestMats?.length ? `
+        <div class="ls-harvest-box" id="ls-harvest-box">
+          <div class="ls-harvest-head">🔪 HARVEST MONSTER PARTS (${opts.harvestMats.map(id => MATERIALS[id]?.name || id).join(', ')})</div>
+          <div class="ls-harvest-btns">
+            <button type="button" class="btn btn-sm btn-moss" onclick="resolveCombatHarvest('dex')">⚡ DEX 3+ Clean Cut (+1 Bonus)</button>
+            <button type="button" class="btn btn-sm btn-gold" onclick="resolveCombatHarvest('wis')">👁 WIS 3+ Careful (+15 XP)</button>
+            <button type="button" class="btn btn-sm" onclick="resolveCombatHarvest('quick')">⚔ Quick Scavenge (Safe)</button>
+          </div>
+        </div>` : ''}
       ${itemCards ? `<div class="ls-items">${itemCards}</div>` : ''}
     </div>
   `;
@@ -721,3 +742,52 @@ function showLootShowcase(opts = {}) {
     });
   });
 }
+
+let pendingHarvestMats = [];
+window.resolveCombatHarvest = (mode) => {
+  if (!pendingHarvestMats.length) return;
+  const list = pendingHarvestMats.splice(0);
+  state.materials = state.materials || { raw_iron: 0, sun_brass: 0, singing_stone: 0, crawler_chitin: 0, spitter_bile: 0, ogre_tallow: 0 };
+  const box = document.getElementById('ls-harvest-box');
+  const gained = {};
+
+  const awardList = (mult = 1, extraXp = 0) => {
+    list.forEach(mId => {
+      if (MATERIALS[mId]) {
+        state.materials[mId] = (state.materials[mId] || 0) + mult;
+        gained[mId] = (gained[mId] || 0) + mult;
+      }
+    });
+    if (extraXp) gainXP(extraXp);
+    AudioEngine.sfx.coin();
+    updateHUD();
+  };
+
+  if (mode === 'dex') {
+    statCheck('dex', 3, () => {
+      awardList(2, 5);
+      const txt = Object.entries(gained).map(([id, q]) => `${MATERIALS[id].name} +${q}`).join(', ');
+      if (box) box.innerHTML = `<div class="ls-harvest-done">⚡ Clean Harvest! Gained <strong>${txt}</strong> (+5 XP)!</div>`;
+    }, () => {
+      awardList(1, 0);
+      const txt = Object.entries(gained).map(([id, q]) => `${MATERIALS[id].name} +${q}`).join(', ');
+      if (box) box.innerHTML = `<div class="ls-harvest-done">Slippery cut — still salvaged <strong>${txt}</strong>.</div>`;
+    });
+    return;
+  }
+  if (mode === 'wis') {
+    statCheck('wis', 3, () => {
+      awardList(1, 15);
+      const txt = Object.entries(gained).map(([id, q]) => `${MATERIALS[id].name} +${q}`).join(', ');
+      if (box) box.innerHTML = `<div class="ls-harvest-done">👁 Intact Extraction! Gained <strong>${txt}</strong> &amp; <strong>+15 XP</strong>!</div>`;
+    }, () => {
+      awardList(1, 5);
+      const txt = Object.entries(gained).map(([id, q]) => `${MATERIALS[id].name} +${q}`).join(', ');
+      if (box) box.innerHTML = `<div class="ls-harvest-done">Harvested <strong>${txt}</strong> (+5 XP).</div>`;
+    });
+    return;
+  }
+  awardList(1, 0);
+  const txt = Object.entries(gained).map(([id, q]) => `${MATERIALS[id].name} +${q}`).join(', ');
+  if (box) box.innerHTML = `<div class="ls-harvest-done">✓ Salvaged <strong>${txt}</strong> into Materials Pouch!</div>`;
+};
