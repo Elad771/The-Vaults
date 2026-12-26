@@ -479,7 +479,7 @@ function setDockMode(mode) {
   if (typeof clearCombatOverlays === 'function') clearCombatOverlays();
   if (isC && typeof DialogueEngine !== 'undefined') DialogueEngine.clear();
   if (isC && typeof SceneEngine !== 'undefined') SceneEngine.clear();
-  if (typeof hideLootShowcase === 'function') hideLootShowcase();
+  if (isC && typeof hideLootShowcase === 'function') hideLootShowcase();
   const dock = document.getElementById('bottom-dock');
   dock.className = `bottom-dock ${isC ? 'mode-combat' : 'mode-explore'}`;
   const mTabs = document.getElementById('mobile-combat-tabs');
@@ -549,6 +549,7 @@ window.quickEquipFromShowcase = (itemId, btnId) => {
     if (state.hero.equip[sl]) state.inventory.push(state.hero.equip[sl]);
     state.hero.equip[sl] = itemId;
   }
+  if (state.tutorialDropId === itemId) state.tutorialDropId = null;
   AudioEngine.sfx.equip();
   updateHUD();
   const btn = document.getElementById(btnId);
@@ -605,8 +606,11 @@ function showLootShowcase(opts = {}) {
   el.innerHTML = `
     <div class="ls-panel">
       <div class="ls-head">
-        <span class="display ls-title">${opts.title || 'REWARDS CLAIMED'}</span>
-        <span class="ls-sub">${opts.subtitle || ''}</span>
+        <div>
+          <span class="display ls-title">${opts.title || 'REWARDS CLAIMED'}</span>
+          ${opts.subtitle ? `<span class="ls-sub" style="margin-left:8px;">${opts.subtitle}</span>` : ''}
+        </div>
+        <button type="button" class="btn btn-sm" onclick="hideLootShowcase()" title="Close overlay">✕</button>
       </div>
       <div class="ls-xp-row">
         <span class="ls-lvl">Lv ${h.level}</span>

@@ -1554,11 +1554,23 @@ function checkCombatEnd() {
   if (state.hallucinate > 0) { state.hallucinate--; if (Math.random()*100 < 35 + getStat('luck')*8) awardNextLead(); }
 
   if (enc.isTutorial) {
-    state.scraps += enc.scraps + bonusScraps;
+    const tutScraps = enc.scraps + bonusScraps;
+    const tutXp = enc.xp + bonusXp;
+    state.scraps += tutScraps;
     const dropId = (state.hero.classId === 'rogue' || state.hero.classId === 'bard') ? 'squeaky_boots' : 'soup_pot';
     state.inventory.push(dropId);
-    gainXP(enc.xp + bonusXp);
+    gainXP(tutXp);
     finishOpeningTutorial(dropId);
+    if (typeof showLootShowcase === 'function') {
+      showLootShowcase({
+        title: sparedNames.length ? '🕊 FIRST PEACEFUL VICTORY!' : '⚔ FIRST VICTORY: The Chute Scavenger',
+        subtitle: 'Equip your new gear right here or via Gear & Party',
+        xpGain: tutXp,
+        scraps: tutScraps,
+        items: [dropId],
+        sparedNames
+      });
+    }
     return;
   }
 
@@ -1641,6 +1653,12 @@ function checkCombatEnd() {
 
   gainXP(totalXp);
 
+  const dropTxt = lootedItems.length ? ` Looted: <strong>${ITEMS[lootedItems[0]].name}</strong>!` : '';
+  const spareTxt = sparedNames.length ? ` <em>(Spared: ${sparedNames.join(', ')})</em>` : '';
+  setEventUI(`Victory: ${enc.title}`, sparedNames.length ? '🕊 Mercy Shown' : 'Spoils Claimed',
+    `Gained <strong>${totalXp} XP</strong> & <strong>${totalScraps} Scraps</strong>.${dropTxt}${spareTxt}`,
+    [{ text: '🚪 Continue Exploring →', fn: () => { hideLootShowcase(); presentPathways('You scan the corridors ahead.'); } }]);
+
   if (typeof showLootShowcase === 'function') {
     showLootShowcase({
       title: sparedNames.length === enc.units.length ? `🕊 PEACEFUL VICTORY: ${enc.title}` : `⚔ VICTORY: ${enc.title}`,
@@ -1653,12 +1671,6 @@ function checkCombatEnd() {
       extraBadges
     });
   }
-
-  const dropTxt = lootedItems.length ? ` Looted: <strong>${ITEMS[lootedItems[0]].name}</strong>!` : '';
-  const spareTxt = sparedNames.length ? ` <em>(Spared: ${sparedNames.join(', ')})</em>` : '';
-  setEventUI(`Victory: ${enc.title}`, sparedNames.length ? '🕊 Mercy Shown' : 'Spoils Claimed',
-    `Gained <strong>${totalXp} XP</strong> & <strong>${totalScraps} Scraps</strong>.${dropTxt}${spareTxt}`,
-    [{ text: '🚪 Continue Exploring →', fn: () => { hideLootShowcase(); presentPathways('You scan the corridors ahead.'); } }]);
 }
 
 function logC(msg, cls = '') { if (!state.combat) return; state.combat.log.unshift({ msg, cls }); if (state.combat.log.length > 25) state.combat.log.pop(); }

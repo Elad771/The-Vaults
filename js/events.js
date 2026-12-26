@@ -362,11 +362,11 @@ const EVENTS = [
     run: () => {
       const searchFn = () => {
         state.flags.sluice_done = true; state.inventory.push('martyr_ring'); gainXP(40); SceneEngine.clear(); awardNextLead();
+        setEventUI('Vault Unsealed!', 'Loot Claimed', 'Recovered a <strong>Lead</strong> and the <strong>Ring of the Blind Martyr</strong>!',
+          [{ text: '🚪 Continue Exploring →', fn: () => { hideLootShowcase(); presentPathways('You pocket the relic and step back into the corridor.'); } }]);
         if (typeof showLootShowcase === 'function') {
           showLootShowcase({ title: '📦 THE SEALED VAULT', subtitle: 'Centuries-Old Reliquary Opened', xpGain: 40, items: ['martyr_ring'], leadAwarded: true });
         }
-        setEventUI('Vault Unsealed!', 'Loot Claimed', 'Recovered a <strong>Lead</strong> and the <strong>Ring of the Blind Martyr</strong>!',
-          [{ text: '🚪 Continue Exploring →', fn: () => { hideLootShowcase(); presentPathways('You pocket the relic and step back into the corridor.'); } }]);
       };
       if (typeof Reactions !== 'undefined') Reactions.trigger('race_stonework');
       renderActivityScene('filing_sluice', 'The Sealed Vault',
@@ -569,29 +569,35 @@ const EVENTS = [
     run: () => {
       state.materials = state.materials || { raw_iron: 0, sun_brass: 0, singing_stone: 0, crawler_chitin: 0, spitter_bile: 0, ogre_tallow: 0 };
       const dwarfExtra = state.hero.raceId === 'dwarf' ? 1 : 0;
+      const showOreLoot = (title, body, xp, scraps, materials) => {
+        SceneEngine.clear();
+        setEventUI(title, 'Materials Gathered', body,
+          [{ text: '🚪 Continue Exploring →', fn: () => { hideLootShowcase(); presentPathways('You stow the ore and move deeper into the pit.'); } }]);
+        if (typeof showLootShowcase === 'function') showLootShowcase({ title, subtitle: 'The Rusted Iron Seam', xpGain: xp, scraps, materials });
+      };
       const mineFn = () => statCheck('str', 3, () => {
         const amt = 2 + dwarfExtra;
         state.materials.raw_iron += amt;
-        AudioEngine.sfx.thud(); gainXP(20); SceneEngine.clear();
+        AudioEngine.sfx.thud(); gainXP(20);
         if (typeof Reactions !== 'undefined') Reactions.trigger('race_stonework');
-        presentPathways(`Mined +${amt} Raw Iron for Chapter II forging!`);
+        showOreLoot('⛏ Main Vein Mined!', `Mined +${amt} Raw Iron for Chapter II forging!`, 20, 0, [{ id: 'raw_iron', qty: amt }]);
       }, () => {
-        state.materials.raw_iron += 1; damageHero(2); SceneEngine.clear();
-        presentPathways('Strained your grip (-2 HP), but still chipped loose +1 Raw Iron.');
+        state.materials.raw_iron += 1; damageHero(2);
+        showOreLoot('⛏ Rough Chip (-2 HP)', 'Strained your grip (-2 HP), but still chipped loose +1 Raw Iron.', 0, 0, [{ id: 'raw_iron', qty: 1 }]);
       });
       const pryFn = () => statCheck('dex', 3, () => {
         state.materials.raw_iron += 1; state.scraps += 8;
-        AudioEngine.sfx.coin(); gainXP(18); SceneEngine.clear();
-        presentPathways('Pried loose +1 Raw Iron & +8 Scraps cleanly!');
+        AudioEngine.sfx.coin(); gainXP(18);
+        showOreLoot('⚡ Clean Salvage!', 'Pried loose +1 Raw Iron & +8 Scraps cleanly!', 18, 8, [{ id: 'raw_iron', qty: 1 }]);
       }, () => { SceneEngine.clear(); presentPathways('Your tool slipped off the wet stone.'); });
       const luckFn = () => statCheck('luck', 3, () => {
         state.materials.raw_iron += 1;
         if (Math.random() < 0.45) {
-          state.materials.sun_brass += 1; AudioEngine.sfx.chime(); gainXP(25); SceneEngine.clear();
-          presentPathways('Jackpot! Found +1 Raw Iron AND a gleaming chunk of ancient Sun-Brass!');
+          state.materials.sun_brass += 1; AudioEngine.sfx.chime(); gainXP(25);
+          showOreLoot('🍀 Ancient Vein Jackpot!', 'Found +1 Raw Iron AND a gleaming chunk of ancient Sun-Brass!', 25, 0, [{ id: 'raw_iron', qty: 1 }, { id: 'sun_brass', qty: 1 }]);
         } else {
-          state.scraps += 14; AudioEngine.sfx.coin(); gainXP(20); SceneEngine.clear();
-          presentPathways('Found +1 Raw Iron & 14 tucked-away Scraps!');
+          state.scraps += 14; AudioEngine.sfx.coin(); gainXP(20);
+          showOreLoot('🍀 Hidden Stash!', 'Found +1 Raw Iron & 14 tucked-away Scraps!', 20, 14, [{ id: 'raw_iron', qty: 1 }]);
         }
       }, () => { SceneEngine.clear(); presentPathways('Nothing behind the crack but damp cobwebs.'); });
       const leaveFn = () => { SceneEngine.clear(); presentPathways('You leave the iron seam behind.'); };
@@ -615,9 +621,9 @@ const EVENTS = [
     run: () => {
       const showPantryLoot = (title, xp, scraps, items, gotLead) => {
         SceneEngine.clear();
-        if (typeof showLootShowcase === 'function') showLootShowcase({ title, subtitle: 'Royal Pantry Valve Looted', xpGain: xp, scraps, items, leadAwarded: gotLead });
         setEventUI(title, 'Loot Claimed', 'You pulled fresh contraband straight out of the palace pantry chute!',
           [{ text: '🚪 Continue Exploring →', fn: () => { hideLootShowcase(); presentPathways('You leave the brass valve behind.'); } }]);
+        if (typeof showLootShowcase === 'function') showLootShowcase({ title, subtitle: 'Royal Pantry Valve Looted', xpGain: xp, scraps, items, leadAwarded: gotLead });
       };
       const wheelFn = () => statCheck('str', 4, () => { state.inventory.push('stale_hardtack', 'soup_pot'); gainXP(30); showPantryLoot('📦 Pantry Valve Wrenched Open!', 30, 0, ['soup_pot', 'stale_hardtack'], false); }, () => { damageHero(3); SceneEngine.clear(); presentPathways('Bruised shoulder (-3 HP).'); });
       const lockFn = () => statCheck('dex', 4, () => { state.inventory.push('pastry_knife', 'rusted_shiv'); gainXP(35); awardNextLead(); showPantryLoot('📦 Service Lock Picked Clean!', 35, 0, ['pastry_knife', 'rusted_shiv'], true); }, () => { SceneEngine.clear(); presentPathways('Pick slipped.'); });
@@ -892,12 +898,13 @@ function finishOpeningTutorial(dropId) {
 
   renderDropZoneScene('greet', {
     onMagsClick: () => SceneEngine.showBubble(525, 162, 'Old Mags', isEquipped
-      ? '"Looking sharper already! Remember—you can pin 1 card in combat to Hold it for next turn."'
+      ? '"Looking sharper already! Remember—use Stow (0 AP) in Anchors to carry 1 card into next turn."'
       : '"Open Gear & Party in the top-right to equip that piece—every piece of gear replaces a Bare slot card in your deck!"')
   });
-  SceneEngine.showBubble(525, 162, 'Old Mags', isEquipped
-    ? `"Looking sharper already with that <strong>${it.name}</strong> equipped! Find <strong>The Exiles' Camp</strong> to rest, sell spare gear, and stash Scraps—and hold onto Raw Iron &amp; monster parts for the smith and witch past the Blind Warden!"`
-    : `"Clean work! You even knocked loose a <strong>${it.name}</strong>. Open <strong>Gear & Party</strong> to equip it—and hang onto any Raw Iron or monster parts you find later for the smith and moss-witch past the Blind Warden's gate!"`);
+  if (isEquipped) {
+    SceneEngine.showBubble(525, 162, 'Old Mags',
+      `"Looking sharper already with that <strong>${it.name}</strong> equipped! Find <strong>The Exiles' Camp</strong> to rest, sell spare gear, and stash Scraps—and hold onto Raw Iron &amp; monster parts for the smith and witch past the Blind Warden!"`);
+  }
 
   const choices = [];
   if (!isEquipped) {
