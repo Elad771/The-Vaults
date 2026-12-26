@@ -59,6 +59,7 @@ function migrateState(s) {
   if (typeof s.campSharpFights !== 'number') s.campSharpFights = 0;
   if (typeof s.humanGrit !== 'boolean') s.humanGrit = !!s.humanReroll || (s.hero?.raceId === 'human');
   if (s.hero?.baseStats && 'luck' in s.hero.baseStats) delete s.hero.baseStats.luck;
+  if (s.hero && !Array.isArray(s.hero.perks)) s.hero.perks = [];
   return s;
 }
 function showToast(msg) {
@@ -182,6 +183,9 @@ function getStartingSidesteps() {
   if (state.hero.classId === 'rogue') n += 1;
   if (getStat('dex') >= 4) n += 1;
   return n;
+}
+function hasPerk(perkId) {
+  return !!(state?.hero?.perks && state.hero.perks.includes(perkId));
 }
 function getCritMult() {
   return state?.hero?.raceId === 'elf' ? 1.75 : 1.5;
@@ -483,7 +487,49 @@ function openLevelUp(pts) {
     </div>
   `);
 }
-window.allocStat = (s, pts) => { AudioEngine.sfx.click(); state.hero.baseStats[s]++; updateHUD(); if (pts > 1) openLevelUp(pts - 1); else { closeModal(); showToast('Stats updated!'); } };
+function openPerkChoice(lv) {
+  const opts = (typeof MILESTONE_PERKS !== 'undefined' && MILESTONE_PERKS[lv]) ? MILESTONE_PERKS[lv] : null;
+  if (!opts) { closeModal(); return; }
+  openModal(`MILESTONE PERK (LEVEL ${lv})`, [], `
+    <p style="margin-bottom:10px; color:var(--moss);">Choose <strong>1 permanent build-defining perk</strong>:</p>
+    <div class="opt-grid-2">
+      ${opts.map(p => `
+        <div class="opt-card perk-pick-card" onclick="pickMilestonePerk('${p.id}')">
+          <h4 style="color:var(--gold); margin-bottom:4px;">${p.name}</h4>
+          <p style="font-size:12.5px; color:var(--text);">${p.desc}</p>
+        </div>
+      `).join('')}
+    </div>
+  `);
+}
+window.pickMilestonePerk = (perkId) => {
+  state.hero.perks = state.hero.perks || [];
+  if (!state.hero.perks.includes(perkId)) state.hero.perks.push(perkId);
+  if (perkId === 'deep_reserves') {
+    state.hero.maxMn += 4;
+    state.hero.mn = Math.min(state.hero.maxMn, state.hero.mn + 4);
+  }
+  AudioEngine.sfx.victory();
+  updateHUD();
+  closeModal();
+  const allP = Object.values(MILESTONE_PERKS || {}).flat();
+  const pDef = allP.find(x => x.id === perkId);
+  showToast(`★ Unlocked Perk: ${pDef ? pDef.name : perkId}!`);
+};
+window.allocStat = (s, pts) => {
+  AudioEngine.sfx.click();
+  state.hero.baseStats[s]++;
+  updateHUD();
+  if (pts > 1) {
+    openLevelUp(pts - 1);
+  } else {
+    const lv = state.hero.level;
+    const neededPerkLv = (lv >= 3 && !(state.hero.perks || []).some(p => ['momentum_stride','deep_reserves'].includes(p))) ? 3
+      : ((lv >= 5 && !(state.hero.perks || []).some(p => ['impact_master','quiet_resolve'].includes(p))) ? 5 : null);
+    if (neededPerkLv) openPerkChoice(neededPerkLv);
+    else { closeModal(); showToast('Stats updated!'); }
+  }
+};
 
 function triggerStrike(reason) {
   setDockMode('explore');

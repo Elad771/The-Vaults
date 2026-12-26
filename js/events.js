@@ -115,7 +115,7 @@ function renderActiveMossRoom() {
     });
     if (!known) {
       choices.push({
-        text: `👁 [WIS ${m.rarity}+] Study & identify this moss safely (+15 XP)`,
+        text: `👁 [WIS ${m.rarity}+] Study & identify this moss safely (+15 XP)`, mustMeet: true,
         fn: () => statCheck('wis', m.rarity, () => {
           discoverMoss(p.mossId);
           gainXP(15);
@@ -124,7 +124,7 @@ function renderActiveMossRoom() {
         }, () => {
           rm.statusNote = 'Just looks like damp, mildly glowing fuzz.';
           renderActiveMossRoom();
-        })
+        }, { mustMeet: true })
       });
     }
   } else {
@@ -547,7 +547,7 @@ const EVENTS = [
     run: () => {
       startWallMossRoom('weeping_sump', 'The Weeping Drain-Sump', 'sump', [
         { mossId: 'rot', qty: 1, xp: 16, x: 275, y: 218, spot: 'Glossy Rim Stone', picked: false },
-        { mossId: 'gorge', qty: 1, xp: 28, x: 485, y: 194, spot: 'Churning Sump Ledge', leadChance: 0.7, check: { stat: 'luck', dc: 3, failDmg: 3, failMsg: 'A burst of cold grease splashes over your boots!' }, picked: false },
+        { mossId: 'gorge', qty: 1, xp: 28, x: 485, y: 194, spot: 'Churning Sump Ledge', leadChance: 0.7, check: { stat: 'dex', dc: 3, failDmg: 3, failMsg: 'A burst of cold grease splashes over your boots!' }, picked: false },
         { mossId: 'neon', qty: 1, xp: 30, x: 695, y: 130, spot: 'High Humming Vent', check: { stat: 'dex', dc: 3, failDmg: 4, failMsg: 'Slipped on wet moss reaching for the neon tendrils!' }, picked: false }
       ]);
     }
@@ -589,7 +589,7 @@ const EVENTS = [
       setEventUI('Lumpy Pipe-Crawler Nest', 'Multi-Enemy Ambush', 'An Armored Crawler drops in front while a Spore-Spitter lurks in the backline!',
         [
           { text: '⚔ Stand and fight!', fn: fightFn },
-          { text: '⚡ [DEX 4+] Roll past the ambush (+30 XP)', fn: () => statCheck('dex', 4, () => { gainXP(30); SceneEngine.clear(); presentPathways('Vaulted past cleanly!'); }, () => { damageHero(3); fightFn(); }) }
+          { text: '⚡ [DEX 4+] Roll past the ambush (+30 XP)', mustMeet: true, fn: () => statCheck('dex', 4, () => { gainXP(30); SceneEngine.clear(); presentPathways('Vaulted past cleanly!'); }, () => { fightFn(); }, { mustMeet: true }) }
         ]);
     }
   },
@@ -613,7 +613,7 @@ const EVENTS = [
         'A starving Chute-Crawler scrambles in front while <strong>two Crossbow Rats</strong> take aim down the 5-tile corridor!',
         [
           { text: '⚔ Charge the pack! (3 Enemies • High Scrap & Tactical Gear)', fn: fightFn },
-          { text: '💬 [CHA 3+] Shout "ROYAL INSPECTION!" down the grate to slip past (+25 XP)', fn: () => statCheck('cha', 3, () => { gainXP(25); SceneEngine.clear(); presentPathways('The rats scatter in panic while you stroll past!'); }, () => { damageHero(2); fightFn(); }) }
+          { text: '💬 [CHA 3+] Shout "ROYAL INSPECTION!" down the grate to slip past (+25 XP)', mustMeet: true, fn: () => statCheck('cha', 3, () => { gainXP(25); SceneEngine.clear(); presentPathways('The rats scatter in panic while you stroll past!'); }, () => { fightFn(); }, { mustMeet: true }) }
         ]);
     }
   },
@@ -996,36 +996,35 @@ function statCheck(stat, dc, ok, fail, opts = {}) {
   if (delta <= 0) {
     AudioEngine.sfx.chime();
     showToast(`✓ ${stat.toUpperCase()} ${v} ≥ ${effDc}: CLEAN SUCCESS!`);
-    ok();
+    ok(0);
     return;
   }
   if (delta === 1 && state.hero.raceId === 'human' && state.humanGrit) {
     state.humanGrit = false;
     AudioEngine.sfx.chime();
     showToast(`★ Human Grit (${stat.toUpperCase()} ${v}/${effDc}): CLEAN SUCCESS!`);
-    ok();
+    ok(0);
+    return;
+  }
+
+  if (opts.mustMeet) {
+    AudioEngine.sfx.thud();
+    showToast(`🔒 Requires ${stat.toUpperCase()} ${effDc}+ (Have ${v}).`);
+    if (fail) fail(delta);
     return;
   }
 
   const isPhys = (stat === 'str' || stat === 'dex');
-  const strain = delta * (opts.allowStrain ? 3 : 2);
+  const strain = delta * 3;
   const satLoss = delta >= 2 ? 1 : 0;
   if (isPhys) damageHero(strain);
   else state.hero.mn = Math.max(0, state.hero.mn - strain);
   if (satLoss) state.satiety = Math.max(1, state.satiety - satLoss);
   AudioEngine.sfx.thud();
   updateHUD();
-
-  if (opts.allowStrain) {
-    showToast(`⚠ FORCED THROUGH (Δ${delta} Short): Paid -${strain} ${isPhys ? 'HP' : 'MN'}${satLoss ? ' & -1 Satiety' : ''} strain!`);
-    if (state.hero.hp <= 0) { triggerStrike('Collapsed from overexertion!'); return; }
-    ok(delta);
-    return;
-  }
-
-  showToast(`✗ ${stat.toUpperCase()} ${v}/${effDc} (Δ${delta} Short): FAILED (-${strain} ${isPhys ? 'HP' : 'MN'}${satLoss ? ', -1 Satiety' : ''} strain)!`);
-  if (state.hero.hp <= 0) { triggerStrike('Collapsed from failed feat strain!'); return; }
-  fail(delta);
+  showToast(`⚠ FORCED THROUGH (Δ${delta} Short): Succeeded, paying -${strain} ${isPhys ? 'HP' : 'MN'}${satLoss ? ' & -1 Satiety' : ''} strain!`);
+  if (state.hero.hp <= 0) { triggerStrike('Collapsed from overexertion!'); return; }
+  ok(delta);
 }
 
 function setEventUI(title, tag, body, choices, linkedTo = null) {
@@ -1056,12 +1055,14 @@ function setEventUI(title, tag, body, choices, linkedTo = null) {
         } else if (grit) {
           badgeHtml = `<span class="cat-tag cat-safe">★ GRIT ${val}/${effDc}</span>`;
           if (!hintTxt) hintTxt = `Human Grit bridges the 1-point gap cleanly!`;
+        } else if (ch.mustMeet) {
+          b.disabled = true;
+          badgeHtml = `<span class="cat-tag cat-combat">🔒 ${m[1]} ${val}/${effDc}</span>`;
+          if (!hintTxt) hintTxt = `🔒 Requires ${m[1]} ${effDc}+ (Have ${val}).`;
         } else {
-          const pen = delta * (ch.allowStrain ? 3 : 2);
-          badgeHtml = `<span class="cat-tag cat-combat">⚠ Δ${delta} (${val}/${effDc})</span>`;
-          if (!hintTxt) hintTxt = ch.allowStrain
-            ? `⚠ Overexert to claim reward: costs -${pen} ${resLbl}${delta >= 2 ? ' & -1 Satiety' : ''} strain!`
-            : `⚠ Below threshold (Δ${delta}): Fails with -${pen} ${resLbl}${delta >= 2 ? ' & -1 Satiety' : ''} extra strain!`;
+          const pen = delta * 3;
+          badgeHtml = `<span class="cat-tag cat-safe">⚠ Δ${delta} (${val}/${effDc})</span>`;
+          if (!hintTxt) hintTxt = `⚠ Force through (succeeds!): costs -${pen} ${resLbl}${delta >= 2 ? ' & -1 Satiety' : ''} strain!`;
         }
       }
     }
@@ -1190,6 +1191,7 @@ function presentPathways(intro) {
       run: () => {
         state.currentDistrict = targetDistId;
         state.districtSteps = 0;
+        if (typeof renderStageBg === 'function') renderStageBg();
         updateHUD();
         showToast(`📍 Entered ${td.name}!`);
         presentPathways(`You cross beneath the stone archway into <strong>${td.name}</strong>. ${td.desc}`);

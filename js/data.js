@@ -27,6 +27,56 @@ const CH1_DISTRICTS = {
   }
 };
 
+const TERRAIN_TYPES = {
+  grease: {
+    id: 'grease', name: 'Grease Slick', icon: '🛢', short: 'GREASE', elev: 0, color: '#e0a84b',
+    png: 'assets/art/tiles/grease.png',
+    desc: 'Slippery! Moving or being pushed here slides you +1 extra tile in the same direction (max 1 slide/action — can trigger Wall Slams & Bonks!).'
+  },
+  spikes: {
+    id: 'spikes', name: 'Spiked Grate', icon: '▲', short: 'SPIKES', elev: 0, color: '#dc4c4c',
+    png: 'assets/art/tiles/spikes.png',
+    desc: 'Hazard! Deals 4 PIERCING damage (ignores Block) whenever any unit enters or lands on this tile.'
+  },
+  moss_mn: {
+    id: 'moss_mn', name: 'Glowing Moss', icon: '🌿', short: '+3 MN', elev: 0, color: '#38bdf8',
+    png: 'assets/art/tiles/moss_mn.png',
+    desc: 'Contested Regen: Whoever stands here at the start of their turn restores +3 Manergy!'
+  },
+  vent_hp: {
+    id: 'vent_hp', name: 'Warm Seep', icon: '♨', short: '+3 HP', elev: 0, color: '#45b572',
+    png: 'assets/art/tiles/vent_hp.png',
+    desc: 'Contested Regen: Whoever stands here at the start of their turn restores +3 HP!'
+  },
+  high_ground: {
+    id: 'high_ground', name: 'High Ground', icon: '⬆', short: 'HIGH', elev: 1, color: '#fde047',
+    png: 'assets/art/tiles/high_ground.png',
+    desc: 'Raised Plinth (+1 Elev): Attacking lower foes grants +2 dmg & +1 max range on ranged attacks (auto-Crits foes in Low Ground!).'
+  },
+  low_ground: {
+    id: 'low_ground', name: 'Low Ground', icon: '⬇', short: 'LOW', elev: -1, color: '#a774e8',
+    png: 'assets/art/tiles/low_ground.png',
+    desc: 'Sunken Grate (-1 Elev): Takes +2 bonus dmg from higher tiles & shooting uphill loses -1 max range (min 1).'
+  }
+};
+
+const DISTRICT_TERRAIN_POOLS = {
+  sluices: ['grease', 'grease', 'vent_hp', 'low_ground', 'high_ground', 'spikes'],
+  cellblocks: ['spikes', 'spikes', 'high_ground', 'low_ground', 'grease', 'vent_hp'],
+  crypts: ['moss_mn', 'moss_mn', 'low_ground', 'spikes', 'high_ground', 'vent_hp']
+};
+
+const MILESTONE_PERKS = {
+  3: [
+    { id: 'momentum_stride', name: '🦶 Momentum Stride', desc: 'Your first manual Step or Vault-Swap in every combat costs 0 AP!' },
+    { id: 'deep_reserves', name: '💧 Deep Reserves', desc: 'Permanently gain +4 Max Manergy & start every combat with +4 Opening Block!' }
+  ],
+  5: [
+    { id: 'impact_master', name: '💥 Impact Master', desc: 'Collision Bonks, Wall Slams & shoving enemies onto Spikes deal +3 extra damage!' },
+    { id: 'quiet_resolve', name: '🕊 Quiet Resolve', desc: 'Sparing an enemy restores +4 HP & +4 MN, and Manergy Overflow Shatter deals +3 bonus damage!' }
+  ]
+};
+
 // Baseline cards for empty weapon/armor slots (replaced 1-for-1 when gear is equipped)
 const BARE_SLOT_CARDS = {
   mainHand: [
@@ -465,7 +515,7 @@ const ITEMS = {
   martyr_ring: { id: 'martyr_ring', name: 'Ring of the Blind Martyr', slot: 'ring', icon: 'ring', rarity: 'rare', price: 60, bonuses: { wis: 1 }, synergy: 'martyr_ring', desc: 'Relic: Demoralizing an enemy (0 Manergy) grants +1 AP and draws 1 card!' },
   clerk_amulet: { id: 'clerk_amulet', name: 'Warden\'s Seal Amulet', slot: 'amulet', icon: 'amulet', rarity: 'uncommon', price: 36, bonuses: { wis: 1, cha: 1 }, synergy: 'spare_heal', desc: 'Relic: Sparing or Demoralizing an enemy restores +3 HP & +3 Manergy!' },
   larder_charm: { id: 'larder_charm', name: 'Royal Larder Seal-Charm', slot: 'amulet', icon: 'amulet', rarity: 'uncommon', price: 36, bonuses: { str: 1 }, synergy: 'hollow_edge', desc: 'Relic: While Hollow (Satiety ≤ 4), Close-Range (D1) attacks deal +3 Piercing dmg!' },
-  gravy_boat: { id: 'gravy_boat', name: 'Monarch\'s Spare Gravy-Boat', slot: 'amulet', icon: 'amulet', rarity: 'rare', price: 68, bonuses: { dex: 1, cha: 1 }, synergy: 'gravy_boat', desc: 'Secret Vault Relic: +4 bonus Scraps on every victory & Wall Flee costs only 1 AP!' },
+  gravy_boat: { id: 'gravy_boat', name: 'Monarch\'s Spare Gravy-Boat', slot: 'amulet', icon: 'gravy_boat', rarity: 'rare', price: 68, bonuses: { dex: 1, cha: 1 }, synergy: 'gravy_boat', desc: 'Secret Vault Relic: +4 bonus Scraps on every victory & Wall Flee costs only 1 AP!' },
 
   // === BELT, CONSUMABLES & COMPANION GEAR (OUTSIDE DECK) ===
   holy_grease: { id: 'holy_grease', name: 'Vial of Holy Grease', slot: 'belt', icon: 'vial', rarity: 'uncommon', price: 26, refillable: true, ap: 1, desc: 'Refillable Vial (1 AP): +8 HP & +6 Manergy. Breaks Exhaustion! Recharge at Shrine.' },
@@ -561,14 +611,14 @@ const ENEMY_TEMPLATES = {
 };
 
 const ENCOUNTERS = {
-  tutorial_crawler: { title: 'The Chute Scavenger', isTutorial: true, heroTile: 2, enemyTiles: [3], xp: 20, scraps: 8, drop: 'soup_pot', altDrops: ['squeaky_boots'], units: ['chute_crawler'] },
-  ogre_toll: { title: 'The Soup-Spoon Toll', heroTile: 1, enemyTiles: [3, 5], xp: 58, scraps: 18, drop: 'bent_ladle', altDrops: ['iron_clogs', 'larder_charm'], units: ['ogre', 'sniper'] },
+  tutorial_crawler: { title: 'The Chute Scavenger', isTutorial: true, heroTile: 2, enemyTiles: [3], terrainPreset: { 1: 'moss_mn', 4: 'grease' }, xp: 20, scraps: 8, drop: 'soup_pot', altDrops: ['squeaky_boots'], units: ['chute_crawler'] },
+  ogre_toll: { title: 'The Soup-Spoon Toll', heroTile: 1, enemyTiles: [3, 5], terrainPreset: { 2: 'grease', 4: 'high_ground' }, xp: 58, scraps: 18, drop: 'bent_ladle', altDrops: ['iron_clogs', 'larder_charm'], units: ['ogre', 'sniper'] },
   crawler_ambush: { title: 'Lumpy Pipe-Crawler Nest (3-Foe Ambush!)', heroTile: 3, enemyTiles: [1, 2, 4], xp: 64, scraps: 18, drop: 'swallowed_ring', altDrops: ['rat_leggings', 'fungal_hood'], units: ['crawler', 'chute_crawler', 'spitter'] },
   rat_pack: { title: 'Chute-Rat Ambush Pack (3 Foes)', heroTile: 2, enemyTiles: [3, 4, 5], xp: 64, scraps: 22, drop: 'meat_hook', altDrops: ['long_sling', 'battering_shield'], units: ['chute_crawler', 'sniper', 'sniper'] },
   clerk_blockade: { title: 'The Gatekeeper\'s Watch', heroTile: 2, enemyTiles: [3, 5], xp: 62, scraps: 20, drop: 'clerk_amulet', altDrops: ['damp_greaves', 'brawn_band'], units: ['brute', 'clerk'] },
   heist_guards: { title: 'The Smugglers\' Heist', heroTile: 2, enemyTiles: [3, 5], xp: 75, scraps: 25, drop: 'ted_barrel', altDrops: ['parrying_cleaver', 'long_sling'], units: ['brute', 'sniper'] },
   reliquary_boss: { title: 'The Soot-Stained Reliquary', heroTile: 2, enemyTiles: [3, 5], xp: 85, scraps: 28, drop: 'relic_censer', altDrops: ['drain_halberd'], units: ['zealot', 'spitter'] },
-  auditor_boss: { title: 'The Blind Warden', isBoss: true, heroTile: 2, enemyTiles: [3, 5], xp: 150, scraps: 60, drop: 'drain_halberd', altDrops: ['relic_censer'], units: ['brute', 'auditor'] }
+  auditor_boss: { title: 'The Blind Warden', isBoss: true, heroTile: 2, enemyTiles: [3, 5], terrainPreset: { 1: 'high_ground', 3: 'moss_mn', 5: 'spikes' }, xp: 150, scraps: 60, drop: 'drain_halberd', altDrops: ['relic_censer'], units: ['brute', 'auditor'] }
 };
 
 const ACH_DEF = [

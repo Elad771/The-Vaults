@@ -103,12 +103,17 @@ const DialogueEngine = (() => {
         const effMet = effMargin >= 0;
         const delta = Math.max(0, effRating - val);
         const gritCanPass = !effMet && delta === 1 && state.hero.raceId === 'human' && state.humanGrit;
+        const canPush = !ch.hardLock && !effMet && !gritCanPass && delta <= 2;
         const resLbl = (stat === 'str' || stat === 'dex') ? 'HP' : 'MN';
-        badge = `<span class="cat-tag ${effMet || gritCanPass ? 'cat-salvage' : 'cat-combat'}">${statUp} ${val} / ${effRating}${!effMet && !gritCanPass ? ` (Δ${delta})` : ''}</span>`;
-        if (!effMet && !gritCanPass && ch.hardLock) disabled = true;
+        badge = `<span class="cat-tag ${effMet || gritCanPass ? 'cat-salvage' : (canPush ? 'cat-safe' : 'cat-combat')}">${effMet ? '✓ ' : (canPush ? '⚠ ' : '🔒 ')}${statUp} ${val}/${effRating}${canPush ? ` (Δ${delta})` : ''}</span>`;
+        if (!effMet && !gritCanPass && !canPush) disabled = true;
         if (!hint) hint = effMet
-          ? `✓ ${statUp} ${val} ≥ ${effRating}: Guaranteed ${label || 'success'}!`
-          : (gritCanPass ? `★ Human Grit: Guaranteed ${label || 'success'} (uses Grit)!` : `⚠ Short by Δ${delta}: Fails with -${delta * 2} ${resLbl}${delta >= 2 ? ' & -1 Satiety' : ''} strain!`);
+          ? `✓ ${statUp} ${val} ≥ ${effRating}: Clean ${label || 'success'}!`
+          : (gritCanPass
+            ? `★ Human Grit: Clean ${label || 'success'} (uses Grit)!`
+            : (canPush
+              ? `⚠ Press through (Δ${delta} short): Succeeds at ${label || 'check'}, costing -${delta * 3} ${resLbl}${delta >= 2 ? ' & -1 Satiety' : ''} strain!`
+              : `🔒 Too far short (Δ${delta}) — requires ${statUp} ${effRating}+.`));
       } else if (ch.classTag) {
         badge = `<span class="cat-tag cat-mystery">${ch.classTag}</span>`;
       } else if (ch.arcTag) {
@@ -136,17 +141,18 @@ const DialogueEngine = (() => {
               showToast(`★ Human Grit: Passed ${stat.toUpperCase()} ${effRating}+ check!`);
               if (ch.onSuccess) ch.onSuccess(ctx);
               go(ch.nextSuccess || ch.next);
-            } else {
-              const strain = delta * 2;
+            } else if (delta <= 2) {
+              const strain = delta * 3;
               const isPhys = (stat === 'str' || stat === 'dex');
               if (isPhys) damageHero(strain);
               else state.hero.mn = Math.max(0, state.hero.mn - strain);
               if (delta >= 2) state.satiety = Math.max(1, state.satiety - 1);
               AudioEngine.sfx.thud();
               updateHUD();
-              showToast(`✗ ${stat.toUpperCase()} ${val}/${effRating} (Δ${delta}): -${strain} ${isPhys ? 'HP' : 'MN'}${delta >= 2 ? ', -1 Satiety' : ''} strain!`);
-              if (ch.onFail) ch.onFail(ctx);
-              go(ch.nextFail || 'END');
+              showToast(`⚠ Pressed through (Δ${delta}): Succeeded, paying -${strain} ${isPhys ? 'HP' : 'MN'}${delta >= 2 ? ' & -1 Satiety' : ''} strain!`);
+              if (state.hero.hp <= 0) { clear(); triggerStrike('Collapsed from overexertion!'); return; }
+              if (ch.onSuccess) ch.onSuccess(ctx);
+              go(ch.nextSuccess || ch.next);
             }
             return;
           }

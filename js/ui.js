@@ -284,7 +284,7 @@ function startNewRun() {
     knownMosses: ['blue'],
     hero: {
       classId: cls.id, raceId: race.id, level: 1, xp: 0,
-      hp: maxHp, maxHp, mn: 16, maxMn: 16, baseStats,
+      hp: maxHp, maxHp, mn: 16, maxMn: 16, baseStats, perks: [],
       equip: { head: null, body: null, pants: null, boots: null, ring1: null, ring2: null, amulet: null, mainHand: cls.starterWeapon, offHand: cls.starterOffhand, belt: 'holy_grease' }
     },
     inventory: ['stale_hardtack', 'pocket_sand'],
@@ -938,7 +938,8 @@ function openJournal(tab = 'story') {
         <p style="font-style:italic;">"${evolved}"</p>
       </div>
       ${dilHtml}
-      <div class="panel-2" style="padding:8px 10px; margin-bottom:10px; border-color:var(--border-hi);">
+      ${typeof renderVaultCrossSection === 'function' ? renderVaultCrossSection() : ''}
+            <div class="panel-2" style="padding:8px 10px; margin-bottom:10px; border-color:var(--border-hi);">
         <div class="display" style="font-size:11px; color:var(--gold); margin-bottom:6px;">🗺 CHAPTER I DISTRICT COVERAGE &amp; SECRETS (${(state.secretsFound?.length || 0) + (state.flags?.dumbwaiter_found ? 1 : 0)}/4 Secrets Found)</div>
         <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:7px;">
           ${Object.values(CH1_DISTRICTS).map(d => {
@@ -978,7 +979,14 @@ function openJournal(tab = 'story') {
       </div>
       <h4 class="display" style="color:var(--gold); margin-bottom:6px;">Class Signature &amp; Passive Abilities</h4>
       ${cls.abilityList.map(ab => `<div class="panel-2" style="padding:8px 10px; margin-bottom:6px; border-color:var(--border-hi);"><strong style="color:var(--gold); font-size:13px;">${ab.name}</strong><div style="font-size:12px; color:var(--text); margin-top:2px;">${ab.desc}</div></div>`).join('')}
-      <h4 class="display" style="color:var(--moss); margin:10px 0 6px;">${race.name} Racial Traits</h4>
+      ${(h.perks?.length) ? `
+        <h4 class="display" style="color:var(--gold); margin:10px 0 6px;">Unlocked Milestone Perks</h4>
+        ${h.perks.map(pid => {
+          const pd = Object.values(MILESTONE_PERKS || {}).flat().find(x => x.id === pid);
+          return pd ? `<div class="panel-2" style="padding:7px 10px; margin-bottom:5px; border-color:var(--gold);"><strong style="color:var(--gold);">${pd.name}</strong><div style="font-size:12px; margin-top:2px;">${pd.desc}</div></div>` : '';
+        }).join('')}
+      ` : ''}
+            <h4 class="display" style="color:var(--moss); margin:10px 0 6px;">${race.name} Racial Traits</h4>
       <div class="panel-2" style="padding:8px 10px; margin-bottom:6px; border-color:var(--moss);">
         ${race.perks.map(p => `<div style="font-size:12.5px; margin-bottom:3px;">• ${p}</div>`).join('')}
       </div>

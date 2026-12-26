@@ -78,11 +78,146 @@ function formatRangeBadge(card) {
 
 function tileDist(t1, t2) { return Math.abs((t1 || 1) - (t2 || 1)); }
 
+function getTileTerrain(tile) {
+  return state?.combat?.terrain?.[tile] || null;
+}
+
+function getTileElevation(tile) {
+  const t = getTileTerrain(tile);
+  return (t && typeof TERRAIN_TYPES !== 'undefined' && TERRAIN_TYPES[t]) ? (TERRAIN_TYPES[t].elev || 0) : 0;
+}
+
+function getEffectiveRange(baseRange, fromTile, toTile) {
+  if (!baseRange) return null;
+  const minR = baseRange[0], baseMax = baseRange[1];
+  if (baseMax <= 1) return [minR, baseMax];
+  const elevDiff = getTileElevation(fromTile) - getTileElevation(toTile);
+  const effMax = Math.max(minR, Math.min(4, baseMax + elevDiff));
+  return [minR, effMax];
+}
+
+function rollEncounterTerrain(enc, heroTile) {
+  if (enc?.terrainPreset) return { ...enc.terrainPreset };
+  const distId = state?.currentDistrict || 'sluices';
+  const pool = (typeof DISTRICT_TERRAIN_POOLS !== 'undefined' && DISTRICT_TERRAIN_POOLS[distId])
+    ? [...DISTRICT_TERRAIN_POOLS[distId]]
+    : ['grease', 'spikes', 'moss_mn', 'vent_hp', 'high_ground', 'low_ground'];
+  const tiles = [1, 2, 3, 4, 5].sort(() => Math.random() - 0.5);
+  const out = {};
+  let placed = 0;
+  for (const tNum of tiles) {
+    if (placed >= 2) break;
+    const pick = pool[Math.floor(Math.random() * pool.length)];
+    if (tNum === heroTile && (pick === 'spikes' || pick === 'grease')) continue;
+    out[tNum] = pick;
+    placed++;
+  }
+  return out;
+}
+
+function hasLivingBoss() {
+  return !!state?.combat?.enemies?.some(e => e.hp > 0 && e.isBoss);
+}
+
+function addWardenSound(amt, reason = '') {
+  const c = state?.combat;
+  if (!c || !hasLivingBoss()) return;
+  const before = c.wardenSound || 0;
+  c.wardenSound = Math.max(0, Math.min(3, before + amt));
+  if (c.wardenSound !== before && amt > 0) {
+    logC(`🔊 Warden Sound Lock ${c.wardenSound}/3${reason ? ` (${reason})` : ''}!`, c.wardenSound >= 3 ? 'enemy' : 'gold');
+  }
+}
+
+function triggerTerrainEntryForHero(dir, alreadySlid = false, fromVaultSwap = false) {
+  const c = state?.combat;
+  if (!c || state.hero.hp <= 0) return;
+  const t = getTileTerrain(c.heroTile);
+  if (!t) return;
+  const hPos = getHeroFXPos();
+
+  if (t === 'spikes') {
+    const spikeDmg = 4;
+    damageHero(spikeDmg);
+    AudioEngine.sfx.thud();
+    queueUnitAnim('hero', 'anim-hit-shake');
+    spawnFloat(hPos.x, hPos.y - 26, `▲ SPIKES -${spikeDmg}!`, '#dc4c4c');
+    logC(`▲ SPIKED GRATE (Tile ${c.heroTile}): Pierced for -${spikeDmg} HP (ignores Block)!`, 'enemy');
+    return;
+  }
+
+  if (t === 'grease' && !alreadySlid && dir) {
+    const nextTile = c.heroTile + dir;
+    if (nextTile < 1 || nextTile > 5) {
+      if (!fromVaultSwap) applyCollisionBonkToHero('Slid on Grease into the corridor wall');
+      return;
+    }
+    const occ = getOccupantAt(nextTile);
+    if (occ === null) {
+      c.heroTile = nextTile;
+      AudioEngine.sfx.whoosh();
+      queueUnitAnim('hero', dir > 0 ? 'anim-step-right' : 'anim-step-left');
+      spawnFloat(hPos.x, hPos.y - 34, '🛢 SLIP!', '#e0a84b');
+      logC(`🛢 GREASE SLICK: You skid +1 tile onto Tile ${nextTile}!`, 'gold');
+      triggerTerrainEntryForHero(dir, true, false);
+    } else if (!fromVaultSwap && occ !== 'hero' && occ !== 'wall') {
+      applyCollisionBonkToHero(`Skidded on Grease into ${occ.name}`);
+      applyCollisionBonkToEnemy(occ, 'GREASE BONK!');
+    }
+  }
+}
+
+function triggerTerrainEntryForEnemy(e, dir, alreadySlid = false, fromPlayerPush = false) {
+  const c = state?.combat;
+  if (!c || !e || e.hp <= 0) return;
+  const t = getTileTerrain(e.tile);
+  if (!t) return;
+  const pos = getEnemyFXPos(e.uid, e.tile);
+
+  if (t === 'spikes') {
+    const perkB = (fromPlayerPush && hasPerk('impact_master')) ? 3 : 0;
+    const spikeDmg = 4 + perkB;
+    e.hp = Math.max(0, e.hp - spikeDmg);
+    AudioEngine.sfx.thud();
+    queueUnitAnim(e.uid, 'anim-hit-shake');
+    spawnFloat(pos.x, pos.y - 28, `▲ SPIKES -${spikeDmg}!`, '#dc4c4c');
+    logC(`▲ SPIKED GRATE (Tile ${e.tile}): ${e.name} takes ${spikeDmg} PIERCING dmg${perkB ? ' (Impact Master!)' : ''}!`, 'gold');
+    return;
+  }
+
+  if (t === 'grease' && !alreadySlid && dir) {
+    const nextTile = e.tile + dir;
+    if (nextTile < 1 || nextTile > 5) {
+      applyCollisionBonkToEnemy(e, 'GREASE SLAM!');
+      if (e.hp > 0) addEnemyBuff(e, 'rattled', 'Rattled', '🐸', 'violet', 2);
+      logC(`🛢 GREASE WALL SLAM! ${e.name} skids into the wall!`, 'gold');
+      return;
+    }
+    const occ = getOccupantAt(nextTile);
+    if (occ === null) {
+      e.tile = nextTile;
+      AudioEngine.sfx.whoosh();
+      queueUnitAnim(e.uid, dir > 0 ? 'anim-row-push' : 'anim-row-pull');
+      spawnFloat(pos.x, pos.y - 32, '🛢 SLIP!', '#e0a84b');
+      logC(`🛢 GREASE SLICK: ${e.name} skids +1 tile onto Tile ${nextTile}!`, 'gold');
+      triggerTerrainEntryForEnemy(e, dir, true, fromPlayerPush);
+    } else if (occ === 'hero') {
+      applyCollisionBonkToEnemy(e, 'GREASE BONK!');
+      applyCollisionBonkToHero(`${e.name} skidded on Grease into you`);
+    } else if (occ && occ !== 'wall') {
+      applyCollisionBonkToEnemy(e, 'GREASE BONK!');
+      applyCollisionBonkToEnemy(occ, 'GREASE BONK!');
+      logC(`🛢 GREASE BONK! ${e.name} skids straight into ${occ.name}!`, 'gold');
+    }
+  }
+}
+
 function isEnemyInCardRange(card, e) {
   const c = state?.combat;
   if (!c || !e || e.hp <= 0) return false;
-  const r = getCardRange(card);
-  if (!r) return true;
+  const baseR = getCardRange(card);
+  if (!baseR) return true;
+  const r = getEffectiveRange(baseR, c.heroTile, e.tile);
   const d = tileDist(c.heroTile, e.tile);
   return d >= r[0] && d <= r[1];
 }
@@ -127,7 +262,8 @@ function applyTileRangeHighlights(card = null) {
           tEl.classList.add(occ && occ !== 'hero' ? 'tile-swap-opt' : 'tile-step-opt');
         }
       } else {
-        const r = getCardRange(card);
+        const baseR = getCardRange(card);
+        const r = getEffectiveRange(baseR, c.heroTile, tNum);
         if (r && d >= r[0] && d <= r[1]) tEl.classList.add('tile-in-range');
       }
     } else if (pendingMoveCardIdx !== null) {
@@ -445,6 +581,7 @@ function startCombat(encId, opts = {}) {
   const enc = ENCOUNTERS[encId];
   const mult = state.strikes >= 1 ? 1.15 : 1;
   renderVisualIntersection([]);
+  if (typeof renderStageBg === 'function') renderStageBg();
   if (typeof DialogueEngine !== 'undefined') DialogueEngine.clear();
 
   const heroTile = enc.heroTile || 2;
@@ -476,7 +613,9 @@ function startCombat(encId, opts = {}) {
     encId, enc, enemies, resolving: false, turnLocked: false, actingUid: null, pendingAnims: [],
     heroTile, heroFacing: nearest && nearest.tile < heroTile ? 'left' : 'right', braced: false,
     targetUid: nearest ? nearest.uid : null,
-    turn: 1, ap: 3, maxAp: 3, block: 0, sidestep: getStartingSidesteps(), flankReady: false, swapSidestepUsed: false, openingBlock: opts.startBlock || 0,
+    turn: 1, ap: 3, maxAp: 3, block: 0, sidestep: getStartingSidesteps(), flankReady: false, swapSidestepUsed: false,
+    openingBlock: (opts.startBlock || 0) + (hasPerk('deep_reserves') ? 4 : 0),
+    terrain: rollEncounterTerrain(enc, heroTile), wardenSound: enc.isBoss ? 1 : 0, freeStrideUsed: false,
     anchorCd: 0, usedAnchors: { class: false, guard: false, moss: false, flee: false },
     orcSurgeUsed: false, orcSurgeTurns: 0, bonusNextDmg: 0, auditedTurns: 0,
     heldUid: null, sparedEnemies: [], shatterBonusXp: 0, shatterBonusScraps: 0, deck: shuffle(buildDeck()), hand: [], discard: [], log: []
@@ -514,7 +653,8 @@ function planEnemyTurn(e, turn) {
   let simHeroTile = c ? c.heroTile : 2;
   let simMn = e.mn;
   const minR = e.minR || 1;
-  const maxR = e.maxR || (e.role === 'back' ? 3 : 1);
+  const baseMaxR = e.maxR || (e.role === 'back' ? 3 : 1);
+  const maxR = getEffectiveRange([minR, baseMaxR], simTile, simHeroTile)[1];
   const dem = simMn <= 0;
   const actions = [];
   let usedSpecial = false;
@@ -668,6 +808,14 @@ function startPlayerTurn() {
     logC('★ Telegraphed Read (CHA Tier 3): +2 Auto-Block!', 'gold');
   }
 
+  const hTerr = getTileTerrain(c.heroTile);
+  if (hTerr === 'moss_mn') {
+    healHero(0, 3);
+    logC(`🌿 Glowing Moss (Tile ${c.heroTile}): Restored +3 Manergy!`, 'player');
+  } else if (hTerr === 'vent_hp') {
+    healHero(3, 0);
+    logC(`♨ Warm Seep (Tile ${c.heroTile}): Restored +3 HP!`, 'player');
+  }
   const wisRegen = Math.floor(getStat('wis') / 3);
   const gregRegen = (state.activeCompanion === 'gregory' && state.companions?.gregory?.bonded) ? 1 : 0;
   if (c.turn > 1 && (wisRegen + gregRegen) > 0 && state.hero.mn > 0) {
@@ -725,7 +873,8 @@ window.selectEnemy = (uid) => {
 /* ==================== MOVEMENT, VAULT-SWAP & COLLISION BONKS ==================== */
 function applyCollisionBonkToEnemy(e, label = 'BONK!') {
   if (!e || e.hp <= 0) return;
-  const dmg = 4;
+  const dmg = 4 + (hasPerk('impact_master') ? 3 : 0);
+  addWardenSound(1, 'Loud Collision');
   e.hp = Math.max(0, e.hp - dmg);
   const pos = getEnemyFXPos(e.uid, e.tile);
   AudioEngine.sfx.thud();
@@ -764,13 +913,17 @@ function applyCollisionBonkToHero(reason = 'COLLISION BONK!') {
 function moveHeroTile(dir, apCost = 1, sourceLabel = null) {
   const c = state?.combat;
   if (!c || c.resolving || c.turnLocked) return false;
-  if (c.ap < apCost) { showToast(`Need ${apCost} AP to move!`); return false; }
+  const usedFreeStride = (!sourceLabel && apCost > 0 && hasPerk('momentum_stride') && !c.freeStrideUsed);
+  const effCost = usedFreeStride ? 0 : apCost;
+  if (c.ap < effCost) { showToast(`Need ${effCost} AP to move!`); return false; }
   const dest = c.heroTile + dir;
   if (dest < 1 || dest > 5) { showToast('Corridor wall blocks that way!'); return false; }
 
   const occ = getOccupantAt(dest);
-  c.ap -= apCost;
+  c.ap -= effCost;
+  if (usedFreeStride) { c.freeStrideUsed = true; logC('🦶 Momentum Stride: Free 0-AP move!', 'gold'); }
   AudioEngine.sfx.whoosh();
+  addWardenSound(1, occ && occ !== 'hero' ? 'Vault-Swap' : 'Footsteps');
 
   if (occ && occ !== 'hero' && occ !== 'wall') {
     // VAULT-SWAP! Smooth parabolic hop over adjacent enemy
@@ -798,9 +951,12 @@ function moveHeroTile(dir, apCost = 1, sourceLabel = null) {
     logC(`👣 ${sourceLabel || 'Stepped'} to Tile ${dest}.`, 'player');
     setCombatBanner(`👣 Moved to Tile ${dest}`, 'sys');
   }
+  const wasSwap = !!(occ && occ !== 'hero' && occ !== 'wall');
+  triggerTerrainEntryForHero(dir, false, wasSwap);
+  if (wasSwap && occ.hp > 0) triggerTerrainEntryForEnemy(occ, -dir, true, true);
   updateHeroFacing();
-  hideCardPreview();
-  renderCombatUI();
+  hideTT(); hideCardPreview();
+  if (!sourceLabel) { checkFrontlineAdvance(); checkCombatEnd(); if (state.combat) renderCombatUI(); }
   return true;
 }
 
@@ -941,6 +1097,7 @@ function displaceEnemy(e, dir, kind = 'push') {
   const pos = getEnemyFXPos(e.uid, dest);
   spawnFloat(pos.x, pos.y - 34, kind === 'pull' ? '◄ PULLED!' : '► SHOVED!', kind === 'pull' ? '#38bdf8' : '#e0a84b');
   logC(`${kind === 'pull' ? '◄ Pulled' : '► Pushed'} ${e.name} to Tile ${dest}!`, 'gold');
+  triggerTerrainEntryForEnemy(e, dir, false, true);
   return true;
 }
 
@@ -982,6 +1139,7 @@ function pushHeroByEnemy(e) {
   c.heroTile = dest;
   queueUnitAnim('hero', dir > 0 ? 'anim-step-right' : 'anim-step-left');
   logC(`► ${e.name} shoves you back to Tile ${dest}!`, 'enemy');
+  triggerTerrainEntryForHero(dir, false, false);
 }
 
 /* ==================== DAMAGE, MANERGY, ANCHORS & BELT ==================== */
@@ -1001,13 +1159,18 @@ function hitEnemy(e, baseDmg, drain, label, anim = 'slash', piercing = false, he
   const effectivePiercing = piercing || hollowB > 0 || larderB > 0;
   const isChallenged = e.buffs.some(b => b.id === 'challenged');
 
-  let dmg = Math.max(1, baseDmg + sharpB + hollowB + larderB + exhPen - safeAffSum('dmgPen') + (isChallenged ? Math.floor(getStat('str') / 2) : 0));
+  const heroElev = getTileElevation(c.heroTile);
+  const enElev = getTileElevation(e.tile);
+  const elevDmgB = (heroElev > enElev) ? 2 : 0;
+  let dmg = Math.max(1, baseDmg + sharpB + hollowB + larderB + elevDmgB + exhPen - safeAffSum('dmgPen') + (isChallenged ? Math.floor(getStat('str') / 2) : 0));
   if (c.orcSurgeTurns > 0) dmg = Math.round(dmg * 1.3);
 
   let critReason = '';
   if (c.flankReady) {
     critReason = 'FLANK CRIT';
     c.flankReady = false;
+  } else if (heroElev === 1 && enElev === -1) {
+    critReason = 'HIGH-GROUND CRIT';
   } else if (isChallenged && isD1) {
     critReason = 'DUEL CRIT';
   } else if (e.mn <= 0 && (heavyBreak || piercing)) {
@@ -1060,14 +1223,15 @@ function drainEnemyMn(e, amt) {
     }
   }
   if (overflow > 0 && e.hp > 0) {
-    e.hp = Math.max(0, e.hp - overflow);
+    const shatTotal = overflow + (hasPerk('quiet_resolve') ? 3 : 0);
+    e.hp = Math.max(0, e.hp - shatTotal);
     AudioEngine.sfx.shatter();
     spawnWeaponAnim('shatter', pos.x, pos.y);
     queueUnitAnim(e.uid, 'anim-shatter-shake');
-    spawnFloat(pos.x, pos.y - 28, `-${overflow} SHATTER!`, '#c084fc');
-    logC(`💥 Manergy Overflow! ${e.name} shatters for ${overflow} direct dmg!`, 'gold');
+    spawnFloat(pos.x, pos.y - 28, `-${shatTotal} SHATTER!`, '#c084fc');
+    logC(`💥 Manergy Overflow! ${e.name} shatters for ${shatTotal} direct dmg!`, 'gold');
     if (state.hero.classId === 'anti_priest') {
-      const zHeal = Math.min(6, Math.max(2, Math.round(overflow * 0.5)));
+      const zHeal = Math.min(6, Math.max(2, Math.round(shatTotal * 0.5)));
       healHero(zHeal, 0);
       const hPos = getHeroFXPos();
       spawnFloat(hPos.x, hPos.y - 28, `🔥 +${zHeal} HP`, '#dc4c4c');
@@ -1290,6 +1454,10 @@ window.spareEnemy = (uid, ev) => {
     healHero(3, 3);
     logC("💍 Warden's Seal Amulet: Spare restored +3 HP & +3 MN!", 'gold');
   }
+  if (hasPerk('quiet_resolve')) {
+    healHero(4, 4);
+    logC('🕊 Quiet Resolve: Spare restored +4 HP & +4 MN!', 'gold');
+  }
   if (state.hero.classId === 'true_priest') {
     healHero(4, 6);
     c.shatterBonusXp = (c.shatterBonusXp || 0) + 15;
@@ -1359,6 +1527,7 @@ function playCard(idx) {
   }
 
   c.ap -= card.ap; c.hand.splice(idx, 1); if (c.heldUid === card.uid) c.heldUid = null;
+  if ((card._origAp ?? card.ap) >= 2) addWardenSound(1, card.name);
   AudioEngine.sfx.card(); hideTT(); hideCardPreview();
 
   // Optional Lunge toward target before melee hit (e.g., Low Lunge at Dist 2)
@@ -1370,6 +1539,7 @@ function playCard(idx) {
       c.heroFacing = dir > 0 ? 'right' : 'left';
       queueUnitAnim('hero', dir > 0 ? 'anim-step-right' : 'anim-step-left');
       logC(`► Lunged onto Tile ${dest}!`, 'player');
+      triggerTerrainEntryForHero(dir, false, false);
     }
   }
 
@@ -1497,6 +1667,7 @@ function moveEnemyOneStep(e, mode) {
   }
   e.tile = dest;
   queueUnitAnim(e.uid, dir > 0 ? 'anim-row-push' : 'anim-row-pull');
+  triggerTerrainEntryForEnemy(e, dir, false, false);
   return true;
 }
 
@@ -1562,6 +1733,17 @@ function endPlayerTurn() {
     cur.actingUid = e.uid;
     const ePos = getEnemyFXPos(e.uid, e.tile);
 
+    const enTerr = getTileTerrain(e.tile);
+    if (enTerr === 'moss_mn' && e.mn < e.maxMn) {
+      e.mn = Math.min(e.maxMn, e.mn + 3);
+      spawnFloat(ePos.x, ePos.y - 26, '🌿 +3 MN', '#38bdf8');
+      logC(`🌿 Glowing Moss (Tile ${e.tile}): ${e.name} restores +3 MN!`, 'enemy');
+    } else if (enTerr === 'vent_hp' && e.hp < e.maxHp) {
+      e.hp = Math.min(e.maxHp, e.hp + 3);
+      spawnFloat(ePos.x, ePos.y - 26, '♨ +3 HP', '#45b572');
+      logC(`♨ Warm Seep (Tile ${e.tile}): ${e.name} restores +3 HP!`, 'enemy');
+    }
+
     const bleed = e.buffs.find(b => b.id === 'bleed');
     if (bleed) {
       const bVal = bleed.val || 2;
@@ -1585,6 +1767,10 @@ function endPlayerTurn() {
       const live = state?.combat;
       if (!live || live.resolving || live.sessionId !== sid) return;
       if (e.hp <= 0 || state.hero.hp <= 0 || aIdx >= actions.length) {
+        if (e.isBoss && live.wardenSound > 0) {
+          live.wardenSound = Math.max(0, live.wardenSound - 1);
+          logC(`🔇 Blind Warden listens in the dark (Sound Lock decayed to ${live.wardenSound}/3).`, 'player');
+        }
         e.buffs = e.buffs.filter(b => { if (b.turns < 90) b.turns--; return b.turns > 0; });
         renderCombatUI();
         setTimeout(stepEnemy, state.hero.hp <= 0 ? 440 : 340);
@@ -1631,7 +1817,8 @@ function endPlayerTurn() {
       } else {
         const nowDist = tileDist(live.heroTile, e.tile);
         const minR = e.minR || 1;
-        const maxR = e.maxR || (e.role === 'back' ? 3 : 1);
+        const baseMaxR = e.maxR || (e.role === 'back' ? 3 : 1);
+        const maxR = getEffectiveRange([minR, baseMaxR], e.tile, live.heroTile)[1];
         if (!e.isBoss && nowDist > maxR) {
           moveEnemyOneStep(e, 'toward');
           AudioEngine.sfx.whoosh();
@@ -1652,7 +1839,9 @@ function endPlayerTurn() {
           }
         } else {
           queueUnitAnim(e.uid, live.heroTile < e.tile ? 'anim-lunge-left' : 'anim-lunge-right');
-          let raw = mv.dmg + (live.auditedTurns > 0 ? 2 : 0) + safeAffSum('incomingDmg');
+          const enElevBonus = (getTileElevation(e.tile) > getTileElevation(live.heroTile)) ? 2 : 0;
+          const wardenMod = e.isBoss ? ((live.wardenSound || 0) >= 3 ? 3 : ((live.wardenSound || 0) <= 0 ? -3 : 0)) : 0;
+          let raw = Math.max(1, mv.dmg + enElevBonus + wardenMod + (live.auditedTurns > 0 ? 2 : 0) + safeAffSum('incomingDmg'));
           if (e.buffs.some(b => b.id === 'blind')) raw = Math.round(raw * 0.65);
           if (e.buffs.some(b => b.id === 'rattled')) raw = Math.round(raw * 0.8);
           if ((live.sidestep || 0) > 0) {
@@ -1700,7 +1889,8 @@ function endPlayerTurn() {
               setCombatBanner(`🛡 Blocked ${e.name}'s ${mv.name}!`, 'player');
               logC(`${e.name} — BLOCKED!`, 'player');
             }
-            if (mv.audit) { live.auditedTurns = 2; logC('You are MARKED by the Warden (+2 incoming dmg, 2T)!', 'enemy'); }
+            if (mv.audit && (!e.isBoss || (live.wardenSound || 0) > 0)) { live.auditedTurns = 2; logC('You are MARKED by the Warden (+2 incoming dmg, 2T)!', 'enemy'); }
+            else if (mv.audit && e.isBoss && (live.wardenSound || 0) <= 0) { logC('🔇 Quiet Stance! The Blind Warden swings wide and fails to MARK you!', 'gold'); }
             if (mv.drain > 0) {
               const dr = Math.max(1, mv.drain - Math.floor(getStat('wis')/2));
               state.hero.mn = Math.max(0, state.hero.mn - dr);
@@ -1902,6 +2092,11 @@ function renderCombatUI() {
   if ((c.sidestep || 0) > 0) hBuffs.push({ t: `💨 SIDESTEP ×${c.sidestep}`, cls: 'moss', desc: 'Automatically evades the next enemy hit, hops 1 tile, and primes ⚡ FLANK CRIT!' });
   if (c.flankReady) hBuffs.push({ t: `⚡ FLANK CRIT`, cls: 'gold', desc: `Your next attack is a guaranteed ${getCritMult()}× Spatial Crit!` });
   if (getHollowBonus() > 0) hBuffs.push({ t: `🦴 HOLLOW +${getHollowBonus()}`, cls: 'bad', desc: `Satiety ${state.satiety}: +${getHollowBonus()} Piercing dmg on every attack!` });
+  if (hasLivingBoss()) {
+    const ws = c.wardenSound || 0;
+    const wsLbl = ws >= 3 ? `🔊 LOCKED (${ws}/3)` : (ws <= 0 ? `🔇 QUIET (0/3)` : `🔊 SOUND ${ws}/3`);
+    hBuffs.push({ t: wsLbl, cls: ws >= 3 ? 'bad' : (ws <= 0 ? 'good' : 'gold'), desc: 'The Blind Warden hunts by sound! Steps, Vault-Swaps, 2-AP Heavy attacks & Bonks add +1 Sound. At 0: Warden deals -3 dmg & cannot MARK! At 3: +3 dmg!' });
+  }
   if (c.bonusNextDmg > 0) hBuffs.push({ t: `⚔ +${c.bonusNextDmg} NEXT`, cls: 'gold', desc: `+${c.bonusNextDmg} damage on your next attack.` });
   if (c.auditedTurns > 0) hBuffs.push({ t: `👁 MARKED ${c.auditedTurns}T`, cls: 'bad', desc: '+2 incoming damage.' });
   if (c.orcSurgeTurns > 0) hBuffs.push({ t: `🔥 SURGE ${c.orcSurgeTurns}T`, cls: 'gold', desc: '+30% dmg & healing.' });
@@ -1931,9 +2126,14 @@ function renderCombatUI() {
     const isHero = c.heroTile === tNum;
     const en = c.enemies.find(e => e.hp > 0 && e.tile === tNum);
 
+    const tType = getTileTerrain(tNum);
+    const tDef = tType && typeof TERRAIN_TYPES !== 'undefined' ? TERRAIN_TYPES[tType] : null;
     tileEl.classList.toggle('is-hero-tile', isHero);
     tileEl.classList.toggle('has-enemy-tile', !!en);
-    tileEl.classList.toggle('can-click-step', !locked && !en && dFromHero === 1 && c.ap >= 1);
+    tileEl.classList.toggle('can-click-step', !locked && !en && dFromHero === 1 && (c.ap >= 1 || (hasPerk('momentum_stride') && !c.freeStrideUsed)));
+    tileEl.classList.toggle('tile-elev-high', tType === 'high_ground');
+    tileEl.classList.toggle('tile-elev-low', tType === 'low_ground');
+    tileEl.dataset.terrain = tType || '';
 
     let unitHtml = '';
     if (isHero) {
@@ -2010,7 +2210,10 @@ function renderCombatUI() {
 
     const isExitTile = !c.enc?.isBoss && !c.enc?.isTutorial && (tNum === 1 || tNum === 5);
     tileEl.classList.toggle('is-exit-tile', isExitTile);
-    tileEl.innerHTML = `${unitHtml}<div class="tile-floor-foot"><span>T${tNum}${isExitTile ? ' 🚪' : ''}</span>${!isHero ? `<span class="tile-d-lbl">Dist ${dFromHero}</span>` : '<span class="tile-d-lbl" style="color:var(--moss);">HERO</span>'}</div>`;
+    const terrHtml = tDef
+      ? `${typeof svgTerrainPlate === 'function' ? svgTerrainPlate(tType) : ''}<span class="terrain-chip" style="border-color:${tDef.color}; color:${tDef.color};" data-tt-title="${tDef.icon} ${tDef.name} (Tile ${tNum})" data-tt-body="${tDef.desc}">${tDef.icon} ${tDef.short}</span>`
+      : '';
+    tileEl.innerHTML = `${terrHtml}${unitHtml}<div class="tile-floor-foot"><span>T${tNum}${isExitTile ? ' 🚪' : ''}</span>${!isHero ? `<span class="tile-d-lbl">Dist ${dFromHero}</span>` : '<span class="tile-d-lbl" style="color:var(--moss);">HERO</span>'}</div>`;
   }
 
   const a = CLASSES[h.classId].anchor, totMoss = Object.values(state.mossBag || {}).reduce((s, v) => s + (v || 0), 0);
@@ -2026,10 +2229,10 @@ function renderCombatUI() {
 
   document.getElementById('ui-anchors-list').innerHTML = `
     <div class="step-btn-row">
-      <button class="btn btn-sm ${lIsSwap ? 'btn-moss' : ''}" onclick="stepHero(-1)" ${locked || c.ap < 1 || lTile < 1 ? 'disabled' : ''} data-tt-title="${lIsSwap ? 'Vault-Swap Left' : 'Step Left'} (1 AP)" data-tt-body="${lIsSwap ? 'Leapfrog over the enemy on Tile ' + lTile + ' and trade tiles!' : 'Move 1 tile left onto Tile ' + lTile + '.'}">
+      <button class="btn btn-sm ${lIsSwap ? 'btn-moss' : ''}" onclick="stepHero(-1)" ${locked || (c.ap < 1 && !(hasPerk('momentum_stride') && !c.freeStrideUsed)) || lTile < 1 ? 'disabled' : ''} data-tt-title="${lIsSwap ? 'Vault-Swap Left' : 'Step Left'} (1 AP)" data-tt-body="${lIsSwap ? 'Leapfrog over the enemy on Tile ' + lTile + ' and trade tiles!' : 'Move 1 tile left onto Tile ' + lTile + '.'}">
         ${lIsSwap ? '🤸 ◄ Swap' : '◄ Step'}
       </button>
-      <button class="btn btn-sm ${rIsSwap ? 'btn-moss' : ''}" onclick="stepHero(1)" ${locked || c.ap < 1 || rTile > 5 ? 'disabled' : ''} data-tt-title="${rIsSwap ? 'Vault-Swap Right' : 'Step Right'} (1 AP)" data-tt-body="${rIsSwap ? 'Leapfrog over the enemy on Tile ' + rTile + ' and trade tiles!' : 'Move 1 tile right onto Tile ' + rTile + '.'}">
+      <button class="btn btn-sm ${rIsSwap ? 'btn-moss' : ''}" onclick="stepHero(1)" ${locked || (c.ap < 1 && !(hasPerk('momentum_stride') && !c.freeStrideUsed)) || rTile > 5 ? 'disabled' : ''} data-tt-title="${rIsSwap ? 'Vault-Swap Right' : 'Step Right'} (1 AP)" data-tt-body="${rIsSwap ? 'Leapfrog over the enemy on Tile ' + rTile + ' and trade tiles!' : 'Move 1 tile right onto Tile ' + rTile + '.'}">
         ${rIsSwap ? 'Swap ► 🤸' : 'Step ►'}
       </button>
     </div>

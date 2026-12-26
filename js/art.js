@@ -10,9 +10,7 @@ function statIcon(k, size = 15) {
     // WIS: Bold Open Eye (Thick horizontal almond outline + bright cyan pupil)
     wis: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none"><path d="M2 12C4.8 7 8.2 5 12 5C15.8 5 19.2 7 22 12C19.2 17 15.8 19 12 19C8.2 19 4.8 17 2 12Z" fill="#0d2230" stroke="#38bdf8" stroke-width="2.4" stroke-linejoin="round"/><circle cx="12" cy="12" r="4" fill="#38bdf8"/><circle cx="12" cy="12" r="1.6" fill="#e0f7ff"/></svg>`,
     // CHA: Comedy/Drama Mask (Gold)
-    cha: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none"><path d="M4 5C4 5 8 3 12 3C16 3 20 5 20 5V12C20 17 16 20 12 21C8 20 4 17 4 12V5Z" fill="#5e4414" stroke="#e0a84b" stroke-width="2"/><circle cx="9" cy="10" r="1.5" fill="#fde047"/><circle cx="15" cy="10" r="1.5" fill="#fde047"/><path d="M8.5 14.5C10 16.5 14 16.5 15.5 14.5" stroke="#fde047" stroke-width="2" stroke-linecap="round"/></svg>`,
-    // LUCK: Four-Point Star (Violet)
-    luck: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none"><path d="M12 2L14.8 9.2L22 12L14.8 14.8L12 22L9.2 14.8L2 12L9.2 9.2L12 2Z" fill="#a774e8" stroke="#e8d5ff" stroke-width="1.5" stroke-linejoin="round"/></svg>`
+    cha: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none"><path d="M4 5C4 5 8 3 12 3C16 3 20 5 20 5V12C20 17 16 20 12 21C8 20 4 17 4 12V5Z" fill="#5e4414" stroke="#e0a84b" stroke-width="2"/><circle cx="9" cy="10" r="1.5" fill="#fde047"/><circle cx="15" cy="10" r="1.5" fill="#fde047"/><path d="M8.5 14.5C10 16.5 14 16.5 15.5 14.5" stroke="#fde047" stroke-width="2" stroke-linecap="round"/></svg>`
   };
   return `<span class="ico-inline">${svgs[k] || ''}</span>`;
 }
@@ -280,7 +278,9 @@ function svgEnemy(sprite) {
       <rect x="26" y="-8" width="6" height="12" fill="#6b4c33"/>
     </g></svg>`
   };
-  return map[sprite] || map.ogre;
+  const raw = map[sprite] || map.ogre;
+  const inner = stripSvgWrap(raw);
+  return `<svg viewBox="-45 -45 90 90"><g class="svg-fb">${inner}</g><g transform="scale(-1,1)"><image href="assets/art/enemies/${sprite}.png" x="-44" y="-44" width="88" height="88" preserveAspectRatio="xMidYMid meet" onload="this.parentNode.parentNode.querySelector('.svg-fb')?.remove()" onerror="this.parentNode.remove()"/></g></svg>`;
 }
 
 function svgIcon(k) {
@@ -310,7 +310,8 @@ function svgIcon(k) {
     dice: `<svg viewBox="0 0 48 48"><rect x="10" y="10" width="28" height="28" rx="6" fill="#f8fafc" stroke="#0b1017" stroke-width="2.6"/><circle cx="18" cy="18" r="2.8" fill="#dc4c4c"/><circle cx="30" cy="18" r="2.8" fill="#0b1017"/><circle cx="24" cy="24" r="2.8" fill="#e0a84b"/><circle cx="18" cy="30" r="2.8" fill="#0b1017"/><circle cx="30" cy="30" r="2.8" fill="#dc4c4c"/></svg>`,
     ore: `<svg viewBox="0 0 48 48"><polygon points="10,34 16,14 30,11 39,23 35,36 16,38" fill="#64748b" stroke="#0b1017" stroke-width="2.5"/><polygon points="18,22 28,16 33,24 24,31" fill="#cbd5e1" opacity="0.8"/><circle cx="29" cy="27" r="2.5" fill="#e0a84b"/></svg>`,
     part: `<svg viewBox="0 0 48 48"><path d="M14 34 Q12 16 24 11 Q36 16 34 34 Q24 39 14 34 Z" fill="#5e3a6e" stroke="#0b1017" stroke-width="2.5"/><path d="M19 26 Q24 18 29 26" fill="none" stroke="#38bdf8" stroke-width="3" stroke-linecap="round"/><circle cx="24" cy="30" r="3" fill="#a774e8"/></svg>`,
-    sling: `<svg viewBox="0 0 48 48"><path d="M12 36 Q18 14 36 12" fill="none" stroke="#87502c" stroke-width="3.5" stroke-linecap="round"/><path d="M12 36 Q32 30 36 12" fill="none" stroke="#d4a373" stroke-width="2.5"/><ellipse cx="36" cy="12" rx="6" ry="4.5" fill="#64748b" stroke="#0b1017" stroke-width="2"/><circle cx="36" cy="12" r="2" fill="#fde047"/></svg>`
+    sling: `<svg viewBox="0 0 48 48"><path d="M12 36 Q18 14 36 12" fill="none" stroke="#87502c" stroke-width="3.5" stroke-linecap="round"/><path d="M12 36 Q32 30 36 12" fill="none" stroke="#d4a373" stroke-width="2.5"/><ellipse cx="36" cy="12" rx="6" ry="4.5" fill="#64748b" stroke="#0b1017" stroke-width="2"/><circle cx="36" cy="12" r="2" fill="#fde047"/></svg>`,
+    gravy_boat: `<svg viewBox="0 0 48 48"><g class="svg-fb"><path d="M8 28 Q24 38 40 26 L44 18 Q24 23 6 18 Z" fill="#e0a84b" stroke="#0b1017" stroke-width="2"/><circle cx="24" cy="18" r="4" fill="#38bdf8"/></g><image href="assets/art/secrets/gravy_boat.png" x="1" y="1" width="46" height="46" preserveAspectRatio="xMidYMid meet" onload="this.parentNode.querySelector('.svg-fb')?.remove()" onerror="this.remove()"/></svg>`
   };
   return m[k] || m.sword;
 }
@@ -320,7 +321,7 @@ function svgIcon(k) {
    ============================================================================ */
 // PNG-Ready Asset Hook: renders optional PNG cleanly over SVG fallback (auto-removes if PNG missing)
 function pngSvgLayer(assetPath, x, y, w, h, svgFallback) {
-  return `<g>${svgFallback}<image href="${assetPath}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid meet" onerror="this.remove()"/></g>`;
+  return `<g><g class="svg-fb">${svgFallback}</g><image href="${assetPath}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid meet" onload="this.parentNode.querySelector('.svg-fb')?.remove()" onerror="this.remove()"/></g>`;
 }
 
 const LEAD_ARTIFACTS = [
@@ -514,12 +515,17 @@ function fxLoop(ts) {
 }
 
 function renderStageBg() {
+  const distId = state?.currentDistrict || 'sluices';
   document.getElementById('stage-bg-svg').innerHTML = `
     <rect width="960" height="360" fill="#0d131c"/>
-    <path d="M40 290 L40 120 Q165 25 290 120 L290 290 Z" fill="#090e15" stroke="#223144" stroke-width="5"/>
-    <path d="M335 290 L335 100 Q480 5 625 100 L625 290 Z" fill="#080c12" stroke="#2d4057" stroke-width="6"/>
-    <path d="M670 290 L670 120 Q795 25 920 120 L920 290 Z" fill="#090e15" stroke="#223144" stroke-width="5"/>
-    <rect x="0" y="280" width="960" height="80" fill="#16202e" stroke="#0b1017" stroke-width="3"/>
+    <g class="svg-fb">
+      <path d="M40 290 L40 120 Q165 25 290 120 L290 290 Z" fill="#090e15" stroke="#223144" stroke-width="5"/>
+      <path d="M335 290 L335 100 Q480 5 625 100 L625 290 Z" fill="#080c12" stroke="#2d4057" stroke-width="6"/>
+      <path d="M670 290 L670 120 Q795 25 920 120 L920 290 Z" fill="#090e15" stroke="#223144" stroke-width="5"/>
+      <rect x="0" y="280" width="960" height="80" fill="#16202e" stroke="#0b1017" stroke-width="3"/>
+    </g>
+    <image href="assets/art/districts/${distId}.png" x="0" y="0" width="960" height="360" preserveAspectRatio="xMidYMid slice" opacity="0.72" onload="this.parentNode.querySelector('.svg-fb')?.remove()" onerror="this.remove()"/>
+    <rect width="960" height="360" fill="rgba(8,12,18,0.28)"/>
   `;
 }
 
@@ -747,17 +753,19 @@ function renderVisualIntersection(picked) {
 
   layer.innerHTML = `<svg viewBox="0 0 960 360" preserveAspectRatio="xMidYMid meet" width="100%" height="100%" style="overflow:visible;">
     <rect x="-1200" y="-400" width="3360" height="1160" fill="${curDist.bgFill}"/>
-    <image href="assets/art/districts/${curDist.id}.png" x="0" y="0" width="960" height="360" preserveAspectRatio="xMidYMid slice" opacity="0.45" onerror="this.remove()"/>
-    <g stroke="${curDist.wallLine}" stroke-width="1.5" opacity="0.8">
-      <line x1="-1200" y1="68" x2="2160" y2="68"/><line x1="-1200" y1="108" x2="2160" y2="108"/>
-      <line x1="-1200" y1="158" x2="2160" y2="158"/><line x1="-1200" y1="218" x2="2160" y2="218"/>
+    <g class="svg-fb">
+      <g stroke="${curDist.wallLine}" stroke-width="1.5" opacity="0.8">
+        <line x1="-1200" y1="68" x2="2160" y2="68"/><line x1="-1200" y1="108" x2="2160" y2="108"/>
+        <line x1="-1200" y1="158" x2="2160" y2="158"/><line x1="-1200" y1="218" x2="2160" y2="218"/>
+      </g>
+      <rect x="-1200" y="34" width="3360" height="14" fill="#1a2636" stroke="#0b1017" stroke-width="2"/>
+      <rect x="115" y="30" width="14" height="22" rx="2" fill="#2c3e54"/>
+      <rect x="473" y="30" width="14" height="22" rx="2" fill="#2c3e54"/>
+      <rect x="830" y="30" width="14" height="22" rx="2" fill="#2c3e54"/>
+      <rect x="-1200" y="288" width="3360" height="472" fill="${curDist.floorFill}" stroke="#0b1017" stroke-width="3"/>
+      <ellipse cx="480" cy="336" rx="220" ry="12" fill="#38bdf8" opacity="0.09"/>
     </g>
-    <rect x="-1200" y="34" width="3360" height="14" fill="#1a2636" stroke="#0b1017" stroke-width="2"/>
-    <rect x="115" y="30" width="14" height="22" rx="2" fill="#2c3e54"/>
-    <rect x="473" y="30" width="14" height="22" rx="2" fill="#2c3e54"/>
-    <rect x="830" y="30" width="14" height="22" rx="2" fill="#2c3e54"/>
-    <rect x="-1200" y="288" width="3360" height="472" fill="${curDist.floorFill}" stroke="#0b1017" stroke-width="3"/>
-    <ellipse cx="480" cy="336" rx="220" ry="12" fill="#38bdf8" opacity="0.09"/>
+    <image href="assets/art/districts/${curDist.id}.png" x="0" y="0" width="960" height="360" preserveAspectRatio="xMidYMid slice" opacity="0.82" onload="this.parentNode.querySelector('.svg-fb')?.remove()" onerror="this.remove()"/>
     <rect x="345" y="8" width="270" height="24" rx="4" fill="rgba(14,19,27,0.92)" stroke="${curDist.accent}" stroke-width="1.6"/>
     <text x="480" y="24" text-anchor="middle" fill="${curDist.accent}" font-family="Cinzel,serif" font-size="11.5" font-weight="700">${layoutTitle}</text>
     ${arches}
@@ -780,4 +788,136 @@ function slotBadgeIcon(slot, size = 14) {
     compGear: `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none"><path d="M12 3L14.5 9L21 9.8L16 14L17.5 20.5L12 17L6.5 20.5L8 14L3 9.8L9.5 9L12 3Z" fill="#e0a84b" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>`
   };
   return `<span class="slot-ico-badge" title="${(typeof SLOT_LABELS !== 'undefined' && SLOT_LABELS[slot]) ? SLOT_LABELS[slot] : slot}">${map[slot] || map.mainHand}</span>`;
+}
+
+/* ==================== M8.6 PNG-READY CORRIDOR TERRAIN PLATES ==================== */
+function svgTerrainPlate(tId) {
+  const def = typeof TERRAIN_TYPES !== 'undefined' ? TERRAIN_TYPES[tId] : null;
+  if (!def) return '';
+  let svg = '';
+  if (tId === 'grease') {
+    svg = `<svg viewBox="0 0 160 56" class="terrain-plate-svg" preserveAspectRatio="none">
+      <ellipse cx="80" cy="34" rx="66" ry="15" fill="#78350f" opacity="0.72" stroke="#e0a84b" stroke-width="2"/>
+      <ellipse cx="72" cy="31" rx="44" ry="8" fill="#d97706" opacity="0.55"/>
+      <ellipse cx="56" cy="28" rx="16" ry="3.5" fill="#fef08a" opacity="0.65"/>
+      <path d="M98 36 Q116 32 128 38" stroke="#fde047" stroke-width="2" fill="none" opacity="0.6"/>
+    </svg>`;
+  } else if (tId === 'spikes') {
+    svg = `<svg viewBox="0 0 160 56" class="terrain-plate-svg" preserveAspectRatio="none">
+      <rect x="14" y="34" width="132" height="14" rx="3" fill="#1e293b" stroke="#64748b" stroke-width="2"/>
+      <polygon points="28,38 38,14 48,38" fill="#cbd5e1" stroke="#dc4c4c" stroke-width="1.8"/>
+      <polygon points="56,38 66,10 76,38" fill="#e2e8f0" stroke="#dc4c4c" stroke-width="1.8"/>
+      <polygon points="84,38 94,10 104,38" fill="#e2e8f0" stroke="#dc4c4c" stroke-width="1.8"/>
+      <polygon points="112,38 122,14 132,38" fill="#cbd5e1" stroke="#dc4c4c" stroke-width="1.8"/>
+    </svg>`;
+  } else if (tId === 'moss_mn') {
+    svg = `<svg viewBox="0 0 160 56" class="terrain-plate-svg" preserveAspectRatio="none">
+      <ellipse cx="80" cy="38" rx="68" ry="13" fill="#0c4a6e" opacity="0.55"/>
+      <path d="M18 44 Q40 20 64 34 Q84 16 106 32 Q126 22 142 44 Z" fill="#38bdf8" opacity="0.72" stroke="#0b1017" stroke-width="1.8"/>
+      <circle cx="52" cy="30" r="3.2" fill="#e0f2fe"/><circle cx="88" cy="26" r="3.8" fill="#e0f2fe"/><circle cx="116" cy="33" r="2.8" fill="#bae6fd"/>
+    </svg>`;
+  } else if (tId === 'vent_hp') {
+    svg = `<svg viewBox="0 0 160 56" class="terrain-plate-svg" preserveAspectRatio="none">
+      <ellipse cx="80" cy="40" rx="58" ry="11" fill="#14532d" opacity="0.6" stroke="#45b572" stroke-width="2"/>
+      <path d="M52 38 Q46 22 56 10" stroke="#86efac" stroke-width="3.2" fill="none" stroke-linecap="round" opacity="0.7"/>
+      <path d="M80 38 Q72 20 82 6" stroke="#bbf7d0" stroke-width="3.6" fill="none" stroke-linecap="round" opacity="0.8"/>
+      <path d="M108 38 Q102 24 112 12" stroke="#86efac" stroke-width="3.2" fill="none" stroke-linecap="round" opacity="0.7"/>
+    </svg>`;
+  } else if (tId === 'high_ground') {
+    svg = `<svg viewBox="0 0 160 56" class="terrain-plate-svg" preserveAspectRatio="none">
+      <polygon points="10,24 22,12 138,12 150,24" fill="#475569" stroke="#fde047" stroke-width="2"/>
+      <rect x="10" y="24" width="140" height="28" fill="#334155" stroke="#0b1017" stroke-width="2"/>
+      <line x1="52" y1="24" x2="52" y2="52" stroke="#1e293b" stroke-width="2"/>
+      <line x1="108" y1="24" x2="108" y2="52" stroke="#1e293b" stroke-width="2"/>
+    </svg>`;
+  } else if (tId === 'low_ground') {
+    svg = `<svg viewBox="0 0 160 56" class="terrain-plate-svg" preserveAspectRatio="none">
+      <rect x="8" y="18" width="144" height="32" rx="4" fill="#090d14" stroke="#a774e8" stroke-width="2" stroke-dasharray="5 3"/>
+      <line x1="36" y1="18" x2="36" y2="50" stroke="#2c1f44" stroke-width="3"/>
+      <line x1="80" y1="18" x2="80" y2="50" stroke="#2c1f44" stroke-width="3"/>
+      <line x1="124" y1="18" x2="124" y2="50" stroke="#2c1f44" stroke-width="3"/>
+    </svg>`;
+  }
+  return `<div class="terrain-plate">${svg}<img src="${def.png}" class="terrain-plate-png" alt="" onload="this.previousElementSibling?.remove()" onerror="this.remove()"/></div>`;
+}
+
+/* ==================== M8.6 MACRO VERTICAL CROSS-SECTION (MONARCH -> STARVED GARDENER) ==================== */
+function renderVaultCrossSection() {
+  if (!state || typeof CH1_DISTRICTS === 'undefined') return '';
+  const prog = typeof getDistrictProgress === 'function' ? getDistrictProgress() : {};
+  const sPct = prog.sluices?.pct || 0;
+  const cPct = prog.cellblocks?.pct || 0;
+  const rPct = prog.crypts?.pct || 0;
+  const leads = Math.min(9, state.discoveredLeads?.length || 0);
+  const gardenerReveal = Math.min(1, leads / 5);
+  const hasSecret = !!state.flags?.dumbwaiter_found;
+  const ch1Done = !!state.flags?.ch1_cleared;
+  const curD = state.currentDistrict || 'sluices';
+  const curX = curD === 'sluices' ? 120 : (curD === 'cellblocks' ? 270 : 420);
+
+  return `
+    <div class="cross-section-box">
+      <div class="cs-head">
+        <span class="display" style="color:var(--gold); font-size:11px;">🏔 VERTICAL VAULTS CROSS-SECTION</span>
+        <span style="font-size:10.5px; color:var(--muted);">Leads: ${state.leads}/5 • Strata Revealed: ${Math.round(gardenerReveal * 100)}%</span>
+      </div>
+      <svg viewBox="0 0 540 215" width="100%" style="display:block; border-radius:6px; border:1px solid var(--border); background:#080c12;">
+        <rect x="0" y="0" width="540" height="44" fill="#231814"/>
+        <line x1="0" y1="44" x2="540" y2="44" stroke="#e0a84b" stroke-width="2"/>
+        <text x="12" y="16" fill="#e0a84b" font-family="Cinzel,serif" font-size="9" font-weight="700">0 FT • PALACE DINING HALL</text>
+        <rect x="210" y="28" width="60" height="14" rx="2" fill="#5e3a1e" stroke="#0b1017" stroke-width="1.5"/>
+        <ellipse cx="238" cy="24" rx="14" ry="7" fill="#d97706"/>
+        <circle cx="294" cy="26" r="14" fill="#7c2d12" stroke="#e0a84b" stroke-width="1.4"/>
+        <polygon points="286,13 290,5 294,10 298,5 302,13" fill="#fde047"/>
+        <rect x="108" y="42" width="24" height="32" fill="#0c1118" stroke="#64748b" stroke-width="1.5"/>
+        <line x1="120" y1="44" x2="120" y2="72" stroke="#e0a84b" stroke-width="1.5" stroke-dasharray="3 3"/>
+
+        <rect x="0" y="45" width="540" height="72" fill="#101722"/>
+        <text x="12" y="59" fill="#94a3b8" font-family="Cinzel,serif" font-size="8.5" font-weight="700">CH. I • THE KING'S PIT</text>
+        <line x1="175" y1="88" x2="215" y2="88" stroke="#33455c" stroke-width="6"/>
+        <line x1="325" y1="88" x2="365" y2="88" stroke="#33455c" stroke-width="6"/>
+
+        <rect x="65" y="68" width="110" height="40" rx="5" fill="#1c1813" stroke="${curD === 'sluices' ? '#fde047' : '#e0a84b'}" stroke-width="${curD === 'sluices' ? 2.4 : 1.4}" opacity="${0.45 + (sPct / 180)}"/>
+        <text x="120" y="85" text-anchor="middle" fill="#e0a84b" font-family="Inter,sans-serif" font-size="9" font-weight="800">Kitchen Sluices</text>
+        <text x="120" y="99" text-anchor="middle" fill="#cbd5e1" font-family="Inter,sans-serif" font-size="8.5">${sPct}% Explored</text>
+
+        <rect x="215" y="68" width="110" height="40" rx="5" fill="#151e2b" stroke="${curD === 'cellblocks' ? '#fde047' : '#94a3b8'}" stroke-width="${curD === 'cellblocks' ? 2.4 : 1.4}" opacity="${0.45 + (cPct / 180)}"/>
+        <text x="270" y="85" text-anchor="middle" fill="#cbd5e1" font-family="Inter,sans-serif" font-size="9" font-weight="800">Old Cellblocks</text>
+        <text x="270" y="99" text-anchor="middle" fill="#94a3b8" font-family="Inter,sans-serif" font-size="8.5">${cPct}% Explored</text>
+
+        <rect x="365" y="68" width="110" height="40" rx="5" fill="#111d2e" stroke="${curD === 'crypts' ? '#fde047' : '#38bdf8'}" stroke-width="${curD === 'crypts' ? 2.4 : 1.4}" opacity="${0.45 + (rPct / 180)}"/>
+        <text x="420" y="85" text-anchor="middle" fill="#38bdf8" font-family="Inter,sans-serif" font-size="9" font-weight="800">Sunken Crypts</text>
+        <text x="420" y="99" text-anchor="middle" fill="#bae6fd" font-family="Inter,sans-serif" font-size="8.5">${rPct}% Explored</text>
+
+        ${hasSecret ? `
+          <path d="M72 44 L72 78 L92 78" fill="none" stroke="#dc4c4c" stroke-width="2" stroke-dasharray="3 2"/>
+          <circle cx="72" cy="78" r="4" fill="#dc4c4c"/>
+          <text x="68" y="64" text-anchor="end" fill="#fca5a5" font-family="Inter,sans-serif" font-size="7.5" font-weight="700">Secret Lift</text>
+        ` : ''}
+
+        <circle cx="${curX}" cy="64" r="4.5" fill="#fde047" stroke="#0b1017" stroke-width="1.2"/>
+
+        <rect x="0" y="118" width="540" height="42" fill="#0d131d"/>
+        <line x1="0" y1="118" x2="540" y2="118" stroke="${ch1Done ? '#38bdf8' : '#243345'}" stroke-width="1.5" stroke-dasharray="6 4"/>
+        <text x="12" y="133" fill="${ch1Done ? '#e0a84b' : '#475569'}" font-family="Cinzel,serif" font-size="8.5" font-weight="700">CH. II–III • THE BURIED STREETS &amp; STARVATION RING ${ch1Done ? '(UNSEALED)' : '(SEALED)'}</text>
+        <g opacity="${0.15 + gardenerReveal * 0.55}" stroke="#e0a84b" stroke-width="1.4" fill="none">
+          <path d="M130 158 V142 Q155 130 180 142 V158"/>
+          <path d="M245 158 V138 Q270 124 295 138 V158"/>
+          <path d="M360 158 V142 Q385 130 410 142 V158"/>
+        </g>
+
+        <rect x="0" y="160" width="540" height="55" fill="#070a10"/>
+        <g opacity="${0.08 + gardenerReveal * 0.85}">
+          <path d="M270 184 Q210 166 120 118" fill="none" stroke="#38bdf8" stroke-width="2" stroke-dasharray="4 3" opacity="0.65"/>
+          <path d="M270 184 Q340 166 420 118" fill="none" stroke="#38bdf8" stroke-width="1.8" stroke-dasharray="4 3" opacity="0.55"/>
+          <path d="M270 184 L270 118" fill="none" stroke="#a774e8" stroke-width="1.6" stroke-dasharray="3 3" opacity="0.5"/>
+          <ellipse cx="270" cy="204" rx="165" ry="26" fill="#0c2438" stroke="#38bdf8" stroke-width="1.8"/>
+          <circle cx="242" cy="195" r="3.5" fill="#38bdf8"/>
+          <circle cx="270" cy="191" r="4.5" fill="#a774e8"/>
+          <circle cx="298" cy="195" r="3.5" fill="#38bdf8"/>
+          <text x="270" y="210" text-anchor="middle" fill="#7dd3fc" font-family="Cinzel,serif" font-size="8.5" font-weight="700">${leads >= 4 ? 'SOMETHING VAST &amp; STARVED BREATHES BELOW' : '??? UNMAPPED DEEP STRATA ???'}</text>
+        </g>
+      </svg>
+    </div>
+  `;
 }
