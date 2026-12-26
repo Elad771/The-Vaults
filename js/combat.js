@@ -210,7 +210,7 @@ function showCardPreview(idx) {
         ${card.sourceName ? `<span class="pill cpb-source-pill" style="border-color:${card.isBare ? 'var(--muted)' : 'var(--moss)'}; color:${card.isBare ? 'var(--muted)' : 'var(--moss)'};">${slotBadgeIcon(card.sourceSlot, 12)} ${card.sourceName}</span>` : ''}
       </div>
       <div class="cpb-desc">${card.desc}${blkNote}${rNote}</div>
-      <div class="cpb-hint">${canPlay ? '▲ Swipe card up onto the stage (or tap Play). Pin 1 card to Hold for next turn.' : (c.turnLocked ? 'Enemy turn in progress...' : (!hasRange ? 'Reposition or Pin this card for next turn.' : 'Not enough AP this turn (you can still Pin it to Hold).'))}</div>
+      <div class="cpb-hint">${canPlay ? '▲ Swipe card up onto the stage (or tap Play). Use Stow (0 AP) in Anchors to carry 1 card into next turn.' : (c.turnLocked ? 'Enemy turn in progress...' : (!hasRange ? 'Reposition or Pin this card for next turn.' : 'Not enough AP this turn (you can still Pin it to Hold).'))}</div>
     </div>
     <div class="cpb-actions">
       <button class="btn btn-sm ${isHeld ? 'btn-moss' : ''}" ${c.turnLocked ? 'disabled' : ''} onclick="stowCardByIdx(${idx})">${isHeld ? '🎒 Stowed' : '🎒 Stow (0 AP)'}</button>
@@ -511,8 +511,8 @@ function planEnemyTurn(e, turn) {
   const { ap: maxAp, state: mnState } = getEnemyTurnAp(e);
   let remAp = maxAp;
   let simTile = e.tile;
+  let simHeroTile = c ? c.heroTile : 2;
   let simMn = e.mn;
-  const heroTile = c ? c.heroTile : 2;
   const minR = e.minR || 1;
   const maxR = e.maxR || (e.role === 'back' ? 3 : 1);
   const dem = simMn <= 0;
@@ -520,7 +520,7 @@ function planEnemyTurn(e, turn) {
   let usedSpecial = false;
 
   while (remAp > 0 && actions.length < 4) {
-    const dist = tileDist(heroTile, simTile);
+    const dist = tileDist(simHeroTile, simTile);
 
     if (e.isBoss) {
       if (!dem && !usedSpecial && turn % 3 === 0 && remAp >= 1 && actions.length === 0) {
@@ -540,11 +540,12 @@ function planEnemyTurn(e, turn) {
       remAp -= 1; continue;
     }
 
+    // 1. Strictly too far (dist > maxR) -> MUST Advance 1 tile closer (1 AP)
     if (dist > maxR) {
-      const toward = heroTile > simTile ? 1 : -1;
+      const toward = simHeroTile > simTile ? 1 : -1;
       const nextT = simTile + toward;
-      if (nextT >= 1 && nextT <= 5 && nextT !== heroTile) {
-        actions.push({ type: 'move', apCost: 1, name: 'Advance', moveDir: 'toward', dmg: 0, desc: '1 AP: Moves 1 tile closer.' });
+      if (nextT >= 1 && nextT <= 5 && nextT !== simHeroTile) {
+        actions.push({ type: 'move', apCost: 1, name: 'Advance', moveDir: 'toward', dmg: 0, desc: `1 AP: Out of range (needs D${minR}${maxR !== minR ? '-' + maxR : ''}), advances 1 tile closer.` });
         simTile = nextT;
         remAp -= 1;
         continue;
@@ -552,21 +553,34 @@ function planEnemyTurn(e, turn) {
       break;
     }
 
+    // 2. Strictly too close (dist < minR, e.g. Crossbow Rat at Dist 1) -> NEVER attacks at illegal range!
     if (dist < minR) {
-      const away = simTile > heroTile ? 1 : -1;
+      const away = simTile > simHeroTile ? 1 : -1;
       const nextT = simTile + away;
-      if (nextT >= 1 && nextT <= 5 && nextT !== heroTile && getOccupantAt(nextT) === null) {
-        actions.push({ type: 'move', apCost: 1, name: 'Backpedal', moveDir: 'away', dmg: 0, desc: '1 AP: Hops 1 tile back for firing range.' });
+      // Can backpedal 1 tile away (even ally-swapping past a friendly unit!)
+      if (nextT >= 1 && nextT <= 5 && nextT !== simHeroTile) {
+        actions.push({ type: 'move', apCost: 1, name: 'Backpedal', moveDir: 'away', dmg: 0, desc: `1 AP: Too close for D${minR}-${maxR} weapon — steps 1 tile back!` });
         simTile = nextT;
         remAp -= 1;
         continue;
       }
-      const pDmg = Math.max(2, Math.round(e.dmg * 0.65));
-      actions.push({ type: 'atk', apCost: 1, name: 'Point-Blank', dmg: pDmg, drain: 0, desc: `1 AP: Shaky point-blank shot (${pDmg} dmg).` });
+      // Cornered against corridor wall (Tile 1 or Tile 5) at Dist 1!
+      if (remAp >= 2) {
+        // Scramble (Vault-Swap) past Hero onto Hero's tile so next AP can Backpedal into firing range!
+        actions.push({ type: 'scramble', apCost: 1, name: 'Scramble', dmg: 0, desc: `1 AP: Cornered at Dist ${dist} — Vault-Swaps past you to escape the wall!` });
+        const oldE = simTile;
+        simTile = simHeroTile;
+        simHeroTile = oldE;
+        remAp -= 1;
+        continue;
+      }
+      // Only 1 AP left while pinned at Dist 1 against wall -> Take Cover (+4 Block), cannot fire!
+      actions.push({ type: 'cover', apCost: 1, name: 'Take Cover', block: 4, dmg: 0, desc: `1 AP: Pinned too close to fire (needs D${minR}-${maxR}) — braces for +4 Block!` });
       remAp -= 1;
       continue;
     }
 
+    // 3. In strict legal weapon range (minR <= dist <= maxR)!
     if (!dem && !usedSpecial && remAp >= 2 && simMn >= 6 && (turn % 2 === 0 || mnState === 'charged')) {
       actions.push({
         type: e.drainAtk ? 'drain' : 'special', apCost: 2, name: e.specMove,
@@ -587,10 +601,23 @@ function planEnemyTurn(e, turn) {
     remAp -= 1;
   }
 
-  const primary = actions[0] || { type: 'atk', name: e.basicMove, dmg: e.dmg, apCost: 1, desc: 'Attack' };
+  const primary = actions[0] || { type: 'cover', name: 'Hold', block: 0, dmg: 0, apCost: 1, desc: 'Holds position.' };
   const totalDmg = actions.reduce((s, a) => s + (a.dmg || 0), 0);
-  const summaryNames = actions.map(a => a.type === 'move' ? (a.moveDir === 'away' ? '◄Back' : '👣Adv') : (a.type === 'guard' ? '🛡Ward' : `${a.name}(${a.dmg})`)).join(' → ');
-  const shortIcons = actions.map(a => a.type === 'move' ? '👣' : (a.type === 'guard' ? '🛡' : (a.type === 'special' ? '⚠' : (a.type === 'drain' ? '💧' : '⚔')))).join('→');
+  const summaryNames = actions.map(a => {
+    if (a.type === 'move') return a.moveDir === 'away' ? '◄Back' : '👣Adv';
+    if (a.type === 'scramble') return '🤸Swap';
+    if (a.type === 'cover') return '🛡Cover';
+    if (a.type === 'guard') return '🛡Ward';
+    return `${a.name}(${a.dmg})`;
+  }).join(' → ');
+  const shortIcons = actions.map(a => {
+    if (a.type === 'move') return '👣';
+    if (a.type === 'scramble') return '🤸';
+    if (a.type === 'cover' || a.type === 'guard') return '🛡';
+    if (a.type === 'special') return '⚠';
+    if (a.type === 'drain') return '💧';
+    return '⚔';
+  }).join('→');
   return { ap: maxAp, mnState, actions, primary, totalDmg, summaryNames, shortIcons };
 }
 
@@ -1366,6 +1393,20 @@ function moveEnemyOneStep(e, mode) {
   return true;
 }
 
+function vaultSwapEnemyWithHero(e) {
+  const c = state?.combat;
+  if (!c || !e || e.hp <= 0) return false;
+  if (tileDist(c.heroTile, e.tile) !== 1) return false;
+  const oldEnemyTile = e.tile;
+  const dir = c.heroTile > e.tile ? 1 : -1;
+  e.tile = c.heroTile;
+  c.heroTile = oldEnemyTile;
+  updateHeroFacing();
+  queueUnitAnim(e.uid, dir > 0 ? 'anim-vault-right' : 'anim-vault-left');
+  queueUnitAnim('hero', dir > 0 ? 'anim-swap-left' : 'anim-swap-right');
+  return true;
+}
+
 function endPlayerTurn() {
   const c = state.combat; if (!c || c.resolving || c.turnLocked) return;
   hideCardPreview();
@@ -1453,6 +1494,25 @@ function endPlayerTurn() {
         AudioEngine.sfx.whoosh();
         setCombatBanner(moved ? `👣 ${e.name} ${mv.name}s to Tile ${e.tile}!` : `👣 ${e.name} holds Tile ${e.tile}.`, 'enemy');
         logC(moved ? `${e.name} ${mv.name}s to Tile ${e.tile}.` : `${e.name} cannot move.`, 'enemy');
+      } else if (mv.type === 'scramble') {
+        const swapped = vaultSwapEnemyWithHero(e);
+        AudioEngine.sfx.whoosh();
+        if (swapped) {
+          spawnFloat(curEPos.x, curEPos.y - 28, '🤸 SCRAMBLE!', '#e0a84b');
+          setCombatBanner(`🤸 ${e.name} scrambles past you onto Tile ${e.tile}!`, 'enemy');
+          logC(`🤸 ${e.name} Vault-Swaps past you onto Tile ${e.tile} to escape the corner!`, 'enemy');
+        } else {
+          e.block = (e.block || 0) + 4;
+          logC(`${e.name} takes cover (+4 Block).`, 'enemy');
+        }
+      } else if (mv.type === 'cover') {
+        const blkGain = mv.block || 4;
+        e.block = (e.block || 0) + blkGain;
+        AudioEngine.sfx.block();
+        spawnFloat(curEPos.x, curEPos.y - 20, `🛡 +${blkGain} BLK`, '#45b572');
+        queueUnitAnim(e.uid, 'anim-guard-pulse');
+        setCombatBanner(`🛡 ${e.name} is pinned too close — Takes Cover (+${blkGain} Block)!`, 'enemy');
+        logC(`🛡 ${e.name} cannot fire at Dist ${tileDist(live.heroTile, e.tile)} — Takes Cover (+${blkGain} Block)!`, 'enemy');
       } else if (mv.type === 'guard') {
         e.block = (e.block || 0) + mv.block;
         live.enemies.forEach(ally => { if (ally.uid !== e.uid && ally.hp > 0) ally.dmg += 2; });
@@ -1463,11 +1523,26 @@ function endPlayerTurn() {
         logC(`${e.name} uses ${mv.name}: +${mv.block} Block & bolsters allies!`, 'enemy');
       } else {
         const nowDist = tileDist(live.heroTile, e.tile);
+        const minR = e.minR || 1;
         const maxR = e.maxR || (e.role === 'back' ? 3 : 1);
         if (!e.isBoss && nowDist > maxR) {
           moveEnemyOneStep(e, 'toward');
           AudioEngine.sfx.whoosh();
-          logC(`${e.name} steps closer to Tile ${e.tile}.`, 'enemy');
+          setCombatBanner(`👣 ${e.name} advances to Tile ${e.tile}!`, 'enemy');
+          logC(`${e.name} out of range (D${nowDist} > D${maxR}) — steps closer to Tile ${e.tile}.`, 'enemy');
+        } else if (!e.isBoss && nowDist < minR) {
+          const backed = moveEnemyOneStep(e, 'away');
+          if (backed) {
+            AudioEngine.sfx.whoosh();
+            setCombatBanner(`◄ ${e.name} backpedals to Tile ${e.tile}!`, 'enemy');
+            logC(`${e.name} too close (D${nowDist} < D${minR}) — backpedals to Tile ${e.tile}.`, 'enemy');
+          } else {
+            e.block = (e.block || 0) + 4;
+            AudioEngine.sfx.block();
+            spawnFloat(curEPos.x, curEPos.y - 20, '🛡 +4 BLK', '#45b572');
+            setCombatBanner(`🛡 ${e.name} pinned too close to fire (+4 Block)!`, 'enemy');
+            logC(`${e.name} pinned at Dist ${nowDist} (needs D${minR}-${maxR}) — takes cover (+4 Block)!`, 'enemy');
+          }
         } else {
           queueUnitAnim(e.uid, live.heroTile < e.tile ? 'anim-lunge-left' : 'anim-lunge-right');
           let raw = mv.dmg + (live.auditedTurns > 0 ? 2 : 0) + safeAffSum('incomingDmg');
@@ -1710,9 +1785,12 @@ function renderCombatUI() {
   }
 
   document.getElementById('combat-hero-hud').innerHTML = `
-    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:12px;">
-      <strong class="display" style="color:var(--gold);">Lv ${h.level} ${CLASSES[h.classId].name}</strong>
-      <span class="pill" style="border-color:var(--moss); color:var(--moss);">Tile ${c.heroTile}/5</span>
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; font-size:12px; flex-wrap:wrap;">
+      <strong class="display" style="color:var(--gold); cursor:help;" data-tt-title="${CLASSES[h.classId].name} (${RACES[h.raceId].name}) Passives" data-tt-body="${CLASSES[h.classId].abilityList.map(ab => ab.name + ': ' + ab.desc).join(' | ')} | Race: ${RACES[h.raceId].perks.join(' • ')}">Lv ${h.level} ${CLASSES[h.classId].name}</strong>
+      <span style="display:inline-flex; align-items:center; gap:4px;">
+        <button type="button" class="mini-passive-btn" onclick="openJournal('hero')" title="View Class &amp; Race Passive Abilities">★ Passives</button>
+        <span class="pill" style="border-color:var(--moss); color:var(--moss);">T${c.heroTile}/5</span>
+      </span>
     </div>
     <div class="buff-tray">${hBuffs.map(b => `<span class="buff-pill ${b.cls}" data-tt-title="${b.t}" data-tt-body="${b.desc}">${b.t}</span>`).join('') || '<span style="font-size:10px; color:var(--muted);">No active statuses</span>'}</div>
   `;
@@ -1779,7 +1857,7 @@ function renderCombatUI() {
           ${isT ? '<span class="target-reticle">🎯</span>' : ''}
           <div class="enemy-top-row">
             <span class="enemy-name">${en.name}</span>
-            <span class="dist-chip">D${dFromHero}</span>
+            <span class="dist-chip" data-tt-title="Distance &amp; Enemy Range" data-tt-body="Currently Dist ${dFromHero} away. ${en.name} can only attack at ${rSpan}.">D${dFromHero}•${rSpan}</span>
           </div>
           <div class="enemy-ap-row" data-tt-title="Enemy AP (${plan.ap} AP)" data-tt-body="${apStateTip}">
             <span class="e-ap-lbl ${plan.mnState}">⚡${plan.ap}</span>

@@ -1473,7 +1473,7 @@
   }
 
   .loot-showcase {
-    position: absolute; inset: 0; z-index: 26;
+    position: absolute; inset: 0; z-index: 44;
     display: none; align-items: center; justify-content: center;
     padding: 12px 16px; background: rgba(8, 12, 18, 0.72);
     backdrop-filter: blur(2px);
@@ -1570,3 +1570,24 @@
     border-color: rgba(56, 189, 248, 0.35);
   }
   .passive-line { font-size: 11px; color: var(--text); line-height: 1.35; }
+
+  /* ==================== M8.4R3: CLICKABLE PASSIVES PILL & TOP LOADOUT PASSIVES BAR ==================== */
+  .mini-passive-btn {
+    border: 1px solid rgba(224, 168, 75, 0.55); background: rgba(20, 30, 44, 0.92);
+    color: var(--gold); border-radius: 999px; padding: 1px 7px;
+    font-family: var(--font-ui); font-size: 10px; font-weight: 700;
+    cursor: pointer; line-height: 1.45; transition: background 0.14s, border-color 0.14s;
+  }
+  .mini-passive-btn:hover { background: rgba(224, 168, 75, 0.22); border-color: var(--gold); color: #fef08a; }
+
+  .passives-top-bar {
+    background: linear-gradient(180deg, rgba(16, 26, 39, 0.96) 0%, rgba(12, 19, 29, 0.96) 100%);
+    border: 1px solid rgba(56, 189, 248, 0.42); border-radius: 7px;
+    padding: 7px 10px; margin-bottom: 10px; display: flex; flex-direction: column; gap: 5px;
+  }
+  .passives-top-head {
+    display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+  }
+  .passives-top-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 5px 12px;
+  }

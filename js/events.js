@@ -910,7 +910,8 @@ function finishOpeningTutorial(dropId) {
       ? '"Looking sharper already! Remember—use Stow (0 AP) in Anchors to carry 1 card into next turn."'
       : '"Open Gear & Party in the top-right to equip that piece—every piece of gear replaces a Bare slot card in your deck!"')
   });
-  if (isEquipped) {
+  const showcaseOpen = document.getElementById('loot-showcase')?.classList.contains('active');
+  if (isEquipped && !showcaseOpen) {
     SceneEngine.showBubble(525, 162, 'Old Mags',
       `"Looking sharper already with that <strong>${it.name}</strong> equipped! Find <strong>The Exiles' Camp</strong> to rest, sell spare gear, and stash Scraps—and hold onto Raw Iron &amp; monster parts for the smith and witch past the Blind Warden!"`);
   }

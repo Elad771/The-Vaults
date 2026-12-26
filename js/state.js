@@ -513,7 +513,10 @@ function updateHUD() {
       }).join('')}</div>`
     : '';
   document.getElementById('explore-hero-badge').innerHTML = `
-    <strong class="display" style="color:var(--gold); font-size:12px; cursor:help;" data-tt-title="${CLASSES[h.classId].name} (${RACES[h.raceId].name}) — Passives" data-tt-sub="Click Journal → Hero &amp; Passives for full details" data-tt-body="${CLASSES[h.classId].abilityList.map(a => a.name + ': ' + a.desc).join(' | ')} | Race: ${RACES[h.raceId].perks.join(' • ')}">Lv ${h.level} ${CLASSES[h.classId].name} (${RACES[h.raceId].name}) ⓘ</strong>
+    <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;">
+      <strong class="display" style="color:var(--gold); font-size:12px; cursor:help;" data-tt-title="${CLASSES[h.classId].name} (${RACES[h.raceId].name}) — Passives" data-tt-sub="Click ★ Passives to inspect" data-tt-body="${CLASSES[h.classId].abilityList.map(a => a.name + ': ' + a.desc).join(' | ')} | Race: ${RACES[h.raceId].perks.join(' • ')}">Lv ${h.level} ${CLASSES[h.classId].name} (${RACES[h.raceId].name})</strong>
+      <button type="button" class="mini-passive-btn" onclick="openJournal('hero')" title="View Class &amp; Race Passive Abilities">★ Passives</button>
+    </div>
     <div style="display:flex; gap:7px; font-size:11.5px; color:var(--text);">
       ${['str','dex','wis','cha','luck'].map(k => `<span style="display:inline-flex; align-items:center; gap:3px; cursor:help;" data-tt-title="${STAT_META[k].name}" data-tt-body="${STAT_META[k].desc}">${statIcon(k, 13)}${getStat(k)}</span>`).join('')}
     </div>
@@ -549,11 +552,15 @@ window.quickEquipFromShowcase = (itemId, btnId) => {
     if (state.hero.equip[sl]) state.inventory.push(state.hero.equip[sl]);
     state.hero.equip[sl] = itemId;
   }
-  if (state.tutorialDropId === itemId) state.tutorialDropId = null;
+  const wasTutDrop = (state.tutorialDropId === itemId);
+  if (wasTutDrop) state.tutorialDropId = null;
   AudioEngine.sfx.equip();
   updateHUD();
   const btn = document.getElementById(btnId);
   if (btn) { btn.textContent = '✓ Equipped!'; btn.disabled = true; btn.classList.remove('btn-gold'); btn.classList.add('btn-moss'); }
+  if (wasTutDrop && typeof finishOpeningTutorial === 'function') {
+    finishOpeningTutorial(itemId);
+  }
   showToast(`Equipped ${it.name}!`);
 };
 

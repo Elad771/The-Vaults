@@ -47,7 +47,10 @@ function showCreate() {
         <div class="ability-box">
           <h5>CLASS ABILITIES</h5>
           ${(draft.classId === 'priest'
-            ? [{ name: '✚ Heal / 🔥 Torture', desc: 'Chosen during Solitary Confinement: restore HP or shatter Enemy Manergy.' }, { name: '✝ Bury / ☠ Burn Corpses', desc: 'Forgo corpse loot to refill Manergy or Health plus bonus XP.' }]
+            ? [
+                { name: '✚ Heal / 🔥 Torture', desc: 'Chosen in Solitary: restore WIS-scaled HP, or strike any foe & drain Enemy Manergy.' },
+                { name: '🕊 Mercy\'s Grace / 💥 Zealot\'s Torment', desc: 'True Priest gains HP, MN, XP & Peace Offerings when Sparing; Anti-Priest heals from Shatter & gains Shatter kill bonuses.' }
+              ]
             : pCls.abilityList
           ).map(a => `<div class="ab-row"><strong>${a.name}</strong><span>${a.desc}</span></div>`).join('')}
         </div>
@@ -65,8 +68,8 @@ function showCreate() {
               <h4>✝ Priest (Solitary Fork)</h4>
               <ul class="perk-list">
                 <li>• +2 WIS, -1 DEX</li>
-                <li>• True Priest: Heal & Bury the Fallen</li>
-                <li>• Anti-Priest: Torture & Sacred Pyre</li>
+                <li>• True Priest: Heal &amp; Mercy's Grace (Spare)</li>
+                <li>• Anti-Priest: Torture &amp; Zealot's Torment (Shatter)</li>
               </ul>
             </div>
             <div class="opt-card ${draft.classId === 'rogue' ? 'selected' : ''}" onclick="setDraft('classId','rogue')">
@@ -688,8 +691,20 @@ function openGearDrawer() {
   const cid = state.activeCompanion, cdef = cid ? COMPANIONS[cid] : null, cg = cid ? state.companions[cid].gear : null;
   const bagEntries = state.inventory.map((id, idx) => ({ id, idx })).filter(e => itemMatchesFilter(e.id, bagSlotFilter));
 
+  const heroCls = CLASSES[state.hero.classId];
+  const heroRace = RACES[state.hero.raceId];
   openModal('LOADOUT & DECK', [], `
     ${renderDeckSummaryStrip(deck)}
+    <div class="passives-top-bar">
+      <div class="passives-top-head">
+        <span class="display" style="color:var(--moss); font-size:11px;">★ ${heroCls.name.toUpperCase()} &amp; ${heroRace.name.toUpperCase()} PASSIVES</span>
+        <button type="button" class="mini-passive-btn" onclick="openJournal('hero')">Full Hero Sheet →</button>
+      </div>
+      <div class="passives-top-grid">
+        ${heroCls.abilityList.map(ab => `<div class="passive-line"><strong style="color:var(--gold);">${ab.name}:</strong> ${ab.desc}</div>`).join('')}
+        <div class="passive-line"><strong style="color:var(--moss);">🧬 ${heroRace.name} Traits:</strong> ${heroRace.perks.join(' • ')}</div>
+      </div>
+    </div>
     ${renderExpandedDeckPanel(deck, selCtx)}
     <div class="doll-layout">
       <div class="panel-2" style="padding:10px; display:flex; flex-direction:column; gap:8px;">
@@ -715,11 +730,6 @@ function openGearDrawer() {
             </div>
           </div>
           ${cdef ? `<div class="equip-slot ${cg ? 'rare' : ''} ${selectedGear?.src==='compGear'?'selected-tile':''}" data-slot="compGear" ${cg ? `onclick="selectGearItem('compGear','compGear','${cg}')" ${itemTT(cg)}` : `onclick="setBagFilter('compGear')" data-tt-title="Companion Gear" data-tt-body="Drag or equip ${cdef.name}'s gear here."`} ondragover="event.preventDefault()" ondrop="onDropSlot(event,'compGear')">${cg ? svgIcon(ITEMS[cg].icon) : `<div style="opacity:0.22;">${svgIcon('gun')}</div>`}<span class="slot-lbl">Comp</span></div>` : ''}
-        </div>
-        <div class="panel hero-passives-box">
-          <div class="display" style="font-size:11px; color:var(--moss); margin-bottom:4px;">★ ${CLASSES[state.hero.classId].name.toUpperCase()} &amp; ${RACES[state.hero.raceId].name.toUpperCase()} ABILITIES</div>
-          ${CLASSES[state.hero.classId].abilityList.map(ab => `<div class="passive-line"><strong style="color:var(--gold);">${ab.name}:</strong> ${ab.desc}</div>`).join('')}
-          <div class="passive-line"><strong style="color:var(--moss);">🧬 ${RACES[state.hero.raceId].name} Traits:</strong> ${RACES[state.hero.raceId].perks.join(' • ')}</div>
         </div>
       </div>
 
