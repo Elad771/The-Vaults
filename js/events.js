@@ -245,7 +245,7 @@ const EVENTS = [
     clue: 'Warm campfire smoke curling from a sheltered stone alcove, and quiet voices.',
     req: () => true,
     run: () => {
-      state.inSanctuary = true; state.roomsSinceCamp = 0; state.humanReroll = state.hero.raceId === 'human'; saveCampaign(true);
+      state.inSanctuary = true; state.roomsSinceCamp = 0; state.humanGrit = state.hero.raceId === 'human'; saveCampaign(true);
       const disc = getMerchantDiscount(), mk = state.strikes >= 2 ? 1.25 : 1;
       const p = id => Math.max(4, Math.round(ITEMS[id].price * (1 - disc / 100) * mk));
       const doRest = () => { healHero(8 + Math.floor(getStat('str')/2)*2, 8 + Math.floor(getStat('wis')/2)*2); const cured = clearAllAfflictions(true); state.satiety = Math.max(1, state.satiety - 1); saveCampaign(true); resetShopVisit(); SceneEngine.clear(); presentPathways(cured ? 'Rested by the fire and cured all afflictions!' : 'Rested and ready.'); };
@@ -453,7 +453,7 @@ const EVENTS = [
       AudioEngine.sfx.chime();
       const linked = state.flags.met_gregory ? 'The Confused Confessional' : null;
       const medFn = () => statCheck('wis', 3, () => { state.flags.reliquary_unlocked = true; healHero(0, 6); gainXP(25); SceneEngine.clear(); presentPathways('A hidden chant points to the Soot-Stained Reliquary!'); }, () => { SceneEngine.clear(); presentPathways('A cold drop lands in your ear.'); });
-      const tossFn = () => statCheck('luck', 3, () => { healHero(10, 10); gainXP(30); SceneEngine.clear(); presentPathways('The statue winks! (+10 HP/MN)'); }, () => { state.hero.mn = Math.max(0, state.hero.mn - 4); SceneEngine.clear(); presentPathways('Foul air (-4 MN).'); });
+      const tossFn = () => { if (state.scraps < 5) { showToast('Need 5 Scraps to toss an offering!'); return; } state.scraps -= 5; healHero(10, 10); gainXP(20); AudioEngine.sfx.chime(); SceneEngine.clear(); presentPathways('The statue winks at your 5-Scrap offering! (+10 HP, +10 MN, +20 XP)'); };
       const leaveFn = () => { SceneEngine.clear(); presentPathways('You leave The Weeping Shrine behind.'); };
 
       renderActivityScene('shrine', 'The Weeping Shrine', '', [
@@ -464,8 +464,8 @@ const EVENTS = [
           svg: `<path d="M446 244 L454 146 Q480 116 506 146 L514 244 Z" fill="#64748b" stroke="#0b1017" stroke-width="3"/><circle cx="480" cy="122" r="20" fill="#7c8ea3" stroke="#0b1017" stroke-width="2.5"/><circle cx="480" cy="122" r="30" fill="none" stroke="#e0a84b" stroke-width="2" stroke-dasharray="4 3"/>`
         },
         {
-          id: 'shrine_basin', x: 675, y: 248, label: '🍀 Toss Scrap (LUCK 3+)', labelX: 675, labelY: 306, color: '#e0a84b',
-          ttTitle: 'Mossy Coin Basin', ttSub: 'LUCK 3+', ttBody: 'Toss a Scrap for +10 HP & +10 MN!',
+          id: 'shrine_basin', x: 675, y: 248, label: '🪙 Offer 5 Scraps', labelX: 675, labelY: 306, color: '#e0a84b',
+          ttTitle: 'Mossy Coin Basin', ttSub: '5 Scraps • Guaranteed', ttBody: 'Toss a Scrap for +10 HP & +10 MN!',
           onClick: tossFn,
           svg: `<ellipse cx="675" cy="258" rx="54" ry="18" fill="#16485e" stroke="#38bdf8" stroke-width="3"/><circle cx="662" cy="256" r="4" fill="#fde047"/><circle cx="688" cy="260" r="3.5" fill="#fde047"/>`
         },
@@ -498,7 +498,7 @@ const EVENTS = [
       setEventUI('The Weeping Shrine', 'Landmark Shrine • Vials Recharged', 'An ancient mossy statue weeping clear blue water into a basin. Click the <strong>Statue</strong> to meditate or the <strong>Basin</strong> to toss a coin!',
         [
           { text: '👁 [WIS 3+] Meditate (+6 MN, +25 XP, Unlocks Reliquary)', fn: medFn },
-          { text: '🍀 [LUCK 3+] Toss a Scrap into the Basin', fn: tossFn },
+          { text: '🪙 Offer 5 Scraps into the Basin (+10 HP, +10 MN, +20 XP)', fn: tossFn },
           { text: 'Move on', fn: leaveFn }
         ], linked);
     }
@@ -613,12 +613,12 @@ const EVENTS = [
         'A starving Chute-Crawler scrambles in front while <strong>two Crossbow Rats</strong> take aim down the 5-tile corridor!',
         [
           { text: '⚔ Charge the pack! (3 Enemies • High Scrap & Tactical Gear)', fn: fightFn },
-          { text: '🍀 [LUCK 4+] Toss a pebble down a side grate to slip past (+25 XP)', fn: () => statCheck('luck', 4, () => { gainXP(25); SceneEngine.clear(); presentPathways('The rats shoot at the grate while you slip past!'); }, () => { damageHero(3); fightFn(); }) }
+          { text: '💬 [CHA 3+] Shout "ROYAL INSPECTION!" down the grate to slip past (+25 XP)', fn: () => statCheck('cha', 3, () => { gainXP(25); SceneEngine.clear(); presentPathways('The rats scatter in panic while you stroll past!'); }, () => { damageHero(2); fightFn(); }) }
         ]);
     }
   },
   {
-    id: 'iron_seam', districts: ['cellblocks'], secrecy: 2, insightNote: 'Exposed Raw Iron seam — STR mines the most metal; DEX & LUCK pry loose shards.', title: 'The Rusted Iron Seam', cat: 'salvage', cue: 'ore', weight: 14,
+    id: 'iron_seam', districts: ['cellblocks'], secrecy: 2, insightNote: 'Exposed Raw Iron seam — STR mines the most metal; DEX & WIS salvage hidden seams.', title: 'The Rusted Iron Seam', cat: 'salvage', cue: 'ore', weight: 14,
     sensory: 'Metallic tang & flaking iron veins along the wall.',
     clue: 'A cracked stone wall glittering with raw iron seams and loose metal chips.',
     req: () => true,
@@ -646,7 +646,7 @@ const EVENTS = [
         AudioEngine.sfx.coin(); gainXP(18);
         showOreLoot('⚡ Clean Salvage!', 'Pried loose +1 Raw Iron & +8 Scraps cleanly!', 18, 8, [{ id: 'raw_iron', qty: 1 }]);
       }, () => { SceneEngine.clear(); presentPathways('Your tool slipped off the wet stone.'); });
-      const luckFn = () => statCheck('luck', 3, () => {
+      const luckFn = () => statCheck('wis', 3, () => {
         state.materials.raw_iron += 1;
         if (Math.random() < 0.45) {
           state.materials.sun_brass += 1; AudioEngine.sfx.chime(); gainXP(25);
@@ -664,7 +664,7 @@ const EVENTS = [
         [
           { text: `⛏ [STR 3+] Mine the Main Vein (+${2 + dwarfExtra} Raw Iron, +20 XP)`, fn: mineFn },
           { text: '⚡ [DEX 3+] Pry Loose Shards (+1 Raw Iron, +8 Scraps, +18 XP)', fn: pryFn },
-          { text: '🍀 [LUCK 3+] Check Behind Cracked Masonry (+1 Raw Iron & Rare Find)', fn: luckFn },
+          { text: '👁 [WIS 3+] Inspect Cracked Masonry (+1 Raw Iron & Ancient Sun-Brass)', fn: luckFn },
           { text: '🚪 Move On', fn: leaveFn }
         ]);
     }
@@ -681,9 +681,9 @@ const EVENTS = [
           [{ text: '🚪 Continue Exploring →', fn: () => { hideLootShowcase(); presentPathways('You leave the brass valve behind.'); } }]);
         if (typeof showLootShowcase === 'function') showLootShowcase({ kind: 'chest', title, subtitle: 'Royal Pantry Valve Looted', xpGain: xp, scraps, items, leadAwarded: gotLead });
       };
-      const wheelFn = () => statCheck('str', 4, () => { state.inventory.push('stale_hardtack', 'soup_pot'); gainXP(30); showPantryLoot('📦 Pantry Valve Wrenched Open!', 30, 0, ['soup_pot', 'stale_hardtack'], false); }, () => { damageHero(3); SceneEngine.clear(); presentPathways('Bruised shoulder (-3 HP).'); });
-      const lockFn = () => statCheck('dex', 4, () => { state.inventory.push('pastry_knife', 'rusted_shiv'); gainXP(35); awardNextLead(); showPantryLoot('📦 Service Lock Picked Clean!', 35, 0, ['pastry_knife', 'rusted_shiv'], true); }, () => { SceneEngine.clear(); presentPathways('Pick slipped.'); });
-      const kickFn = () => statCheck('luck', 3, () => { state.scraps += 18; state.inventory.push('squeaky_boots', 'rat_leggings'); gainXP(25); showPantryLoot('📦 Lucky Kick Jackpot!', 25, 18, ['squeaky_boots', 'rat_leggings'], false); }, () => { damageHero(3); SceneEngine.clear(); presentPathways('Cold gravy (-3 HP).'); });
+      const wheelFn = () => statCheck('str', 4, () => { state.inventory.push('stale_hardtack', 'soup_pot'); gainXP(30); showPantryLoot('📦 Pantry Valve Wrenched Open!', 30, 0, ['soup_pot', 'stale_hardtack'], false); }, () => {}, { allowStrain: true, highValue: true });
+      const lockFn = () => statCheck('dex', 5, () => { state.inventory.push('pastry_knife', 'rusted_shiv'); gainXP(35); awardNextLead(); showPantryLoot('📦 Service Lock Picked Clean!', 35, 0, ['pastry_knife', 'rusted_shiv'], true); }, () => {}, { allowStrain: true, highValue: true });
+      const kickFn = () => statCheck('cha', 4, () => { state.scraps += 18; state.inventory.push('squeaky_boots', 'rat_leggings'); gainXP(25); showPantryLoot('📦 Chef Impersonation Haul!', 25, 18, ['squeaky_boots', 'rat_leggings'], false); }, () => {}, { allowStrain: true, highValue: true });
       const leaveFn = () => { SceneEngine.clear(); presentPathways('Moved on.'); };
 
       renderActivityScene('pantry_valve', 'Locked Royal Pantry Valve',
@@ -696,8 +696,8 @@ const EVENTS = [
             svg: `<circle cx="470" cy="185" r="42" fill="none" stroke="#e0a84b" stroke-width="8"/><line x1="430" y1="185" x2="510" y2="185" stroke="#e0a84b" stroke-width="6"/><line x1="470" y1="145" x2="470" y2="225" stroke="#e0a84b" stroke-width="6"/><circle cx="470" cy="185" r="11" fill="#5e4414" stroke="#e0a84b" stroke-width="2.5"/>`
           },
           {
-            id: 'pv_lock', x: 605, y: 175, label: '⚡ Pick Lock (DEX 4+)', labelX: 605, labelY: 238, color: '#45b572',
-            ttTitle: 'Rusted Service Keyhole', ttSub: 'DEX 4+', ttBody: 'Pick cleanly for Serrated Pastry Knife, Shiv & a Lead!',
+            id: 'pv_lock', x: 605, y: 175, label: '⚡ Pick Lock (DEX 5+)', labelX: 605, labelY: 238, color: '#45b572',
+            ttTitle: 'Rusted Service Keyhole', ttSub: 'DEX 5+ (Can Force w/ Strain)', ttBody: 'Pick cleanly for Serrated Pastry Knife, Shiv & a Lead!',
             onClick: lockFn,
             svg: `<rect x="582" y="148" width="46" height="58" rx="6" fill="#2c3e54" stroke="#cbd5e1" stroke-width="2.5"/><circle cx="605" cy="170" r="7" fill="#080c12"/><polygon points="601,174 609,174 612,192 598,192" fill="#080c12"/>`
           },
@@ -709,18 +709,18 @@ const EVENTS = [
             svg: pngSvgLayer('assets/art/secrets/dumbwaiter_latch.png', 386, 108, 36, 28, `<rect x="390" y="112" width="28" height="20" rx="3" fill="#4f3520" stroke="#e0a84b" stroke-width="1.8" transform="rotate(6 404 122)"/><circle cx="404" cy="122" r="4" fill="#fde047" opacity="0.85"/>`)
           },
           {
-            id: 'pv_pipe', x: 705, y: 202, label: '🍀 Kick Pipe (LUCK 3+)', labelX: 705, labelY: 274, color: '#a774e8',
-            ttTitle: 'Dripping Side Pipe', ttSub: 'LUCK 3+', ttBody: 'Kick for 18 Scraps, Squeaky Boots & Tunnel-Runner Breeches!',
+            id: 'pv_pipe', x: 705, y: 202, label: '💬 Bark Orders (CHA 4+)', labelX: 705, labelY: 274, color: '#a774e8',
+            ttTitle: 'Kitchen Voice-Pipe', ttSub: 'CHA 4+ (Can Force w/ Strain)', ttBody: 'Kick for 18 Scraps, Squeaky Boots & Tunnel-Runner Breeches!',
             onClick: kickFn,
             svg: `<rect x="688" y="102" width="32" height="156" rx="4" fill="#475569" stroke="#0b1017" stroke-width="2.5"/><rect x="682" y="176" width="44" height="14" rx="2" fill="#64748b"/>`
           }
         ]);
 
-      setEventUI('Locked Royal Pantry Valve', 'Interactive Salvage Wall', 'Click the <strong>Brass Wheel</strong> (STR), <strong>Keyhole</strong> (DEX), or <strong>Side Pipe</strong> (LUCK) directly on the service wall!',
+      setEventUI('Locked Royal Pantry Valve', 'Interactive Salvage Wall', 'Click the <strong>Brass Wheel</strong> (STR), <strong>Keyhole</strong> (DEX), or <strong>Voice-Pipe</strong> (CHA) directly on the service wall!',
         [
-          { text: '💪 [STR 4+] Wrench wheel (Soup Pot + Hardtack)', fn: wheelFn },
-          { text: '⚡ [DEX 4+] Pick lock (Pastry Knife + Lead)', fn: lockFn },
-          { text: '🍀 [LUCK 3+] Kick side pipe (Boots + Breeches + Scraps)', fn: kickFn },
+          { text: '💪 [STR 4+] Wrench wheel (Soup Pot + Hardtack)', allowStrain: true, fn: wheelFn },
+          { text: '⚡ [DEX 5+] Pick high-security lock (Pastry Knife, Shiv & Lead)', allowStrain: true, fn: lockFn },
+          { text: '💬 [CHA 4+] Bark royal chef orders into pipe (Boots + Breeches + Scraps)', allowStrain: true, fn: kickFn },
           { text: 'Leave it', fn: leaveFn }
         ]);
     }
@@ -984,15 +984,48 @@ function bondComp(id, amt) {
   updateHUD();
 }
 function discoverMoss(id) { if (!state.knownMosses.includes(id)) { state.knownMosses.push(id); showToast(`🌿 Logged ${MOSSES[id].name}!`); if (state.knownMosses.length >= 4) unlockAch('moss_guide'); } }
-function statCheck(stat, dc, ok, fail) {
-  AudioEngine.sfx.dice();
-  const r = Math.floor(Math.random()*20)+1, v = getStat(stat), tgt = dc*3 + (state.strikes >= 2 ? 2 : 0);
-  if (r + v >= tgt) { showToast(`🎲 ${stat.toUpperCase()} ${r}+${v} vs ${tgt}: SUCCESS`); ok(); }
-  else if (state.humanReroll) {
-    state.humanReroll = false; const r2 = Math.floor(Math.random()*20)+1;
-    if (r2 + v >= tgt) { showToast(`🎲 Human Reroll ${r2}+${v}: SUCCESS`); ok(); return; }
-    showToast(`🎲 ${stat.toUpperCase()} Failed`); fail();
-  } else { showToast(`🎲 ${stat.toUpperCase()} ${r}+${v} vs ${tgt}: FAILED`); fail(); }
+function getEffectiveCheckDc(dc, opts = {}) {
+  const highVal = !!opts.highValue || dc >= 4;
+  return dc + (highVal && state?.difficulty && state.difficulty !== 'standard' ? 1 : 0);
+}
+
+function statCheck(stat, dc, ok, fail, opts = {}) {
+  const effDc = getEffectiveCheckDc(dc, opts);
+  const v = getStat(stat);
+  const delta = effDc - v;
+  if (delta <= 0) {
+    AudioEngine.sfx.chime();
+    showToast(`✓ ${stat.toUpperCase()} ${v} ≥ ${effDc}: CLEAN SUCCESS!`);
+    ok();
+    return;
+  }
+  if (delta === 1 && state.hero.raceId === 'human' && state.humanGrit) {
+    state.humanGrit = false;
+    AudioEngine.sfx.chime();
+    showToast(`★ Human Grit (${stat.toUpperCase()} ${v}/${effDc}): CLEAN SUCCESS!`);
+    ok();
+    return;
+  }
+
+  const isPhys = (stat === 'str' || stat === 'dex');
+  const strain = delta * (opts.allowStrain ? 3 : 2);
+  const satLoss = delta >= 2 ? 1 : 0;
+  if (isPhys) damageHero(strain);
+  else state.hero.mn = Math.max(0, state.hero.mn - strain);
+  if (satLoss) state.satiety = Math.max(1, state.satiety - satLoss);
+  AudioEngine.sfx.thud();
+  updateHUD();
+
+  if (opts.allowStrain) {
+    showToast(`⚠ FORCED THROUGH (Δ${delta} Short): Paid -${strain} ${isPhys ? 'HP' : 'MN'}${satLoss ? ' & -1 Satiety' : ''} strain!`);
+    if (state.hero.hp <= 0) { triggerStrike('Collapsed from overexertion!'); return; }
+    ok(delta);
+    return;
+  }
+
+  showToast(`✗ ${stat.toUpperCase()} ${v}/${effDc} (Δ${delta} Short): FAILED (-${strain} ${isPhys ? 'HP' : 'MN'}${satLoss ? ', -1 Satiety' : ''} strain)!`);
+  if (state.hero.hp <= 0) { triggerStrike('Collapsed from failed feat strain!'); return; }
+  fail(delta);
 }
 
 function setEventUI(title, tag, body, choices, linkedTo = null) {
@@ -1006,7 +1039,33 @@ function setEventUI(title, tag, body, choices, linkedTo = null) {
   choices.forEach(ch => {
     const b = document.createElement('button'); b.className = 'btn choice-btn';
     if (ch.disabled) b.disabled = true;
-    b.innerHTML = `<div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">${ch.badge || ''}<span>${ch.text}</span></div>${ch.hint ? `<span class="choice-hint">${ch.hint}</span>` : ''}`;
+    let badgeHtml = ch.badge || '';
+    let hintTxt = ch.hint || '';
+    if (!badgeHtml && typeof ch.text === 'string' && state?.hero) {
+      const m = ch.text.match(/\[(STR|DEX|WIS|CHA)\s+(\d+)\+?\]/);
+      if (m) {
+        const sKey = m[1].toLowerCase();
+        const rawDc = parseInt(m[2], 10);
+        const effDc = getEffectiveCheckDc(rawDc, { highValue: !!ch.allowStrain || rawDc >= 4 });
+        const val = getStat(sKey);
+        const delta = effDc - val;
+        const grit = delta === 1 && state.hero.raceId === 'human' && state.humanGrit;
+        const resLbl = (sKey === 'str' || sKey === 'dex') ? 'HP' : 'MN';
+        if (delta <= 0) {
+          badgeHtml = `<span class="cat-tag cat-salvage">✓ ${m[1]} ${val}/${effDc}</span>`;
+        } else if (grit) {
+          badgeHtml = `<span class="cat-tag cat-safe">★ GRIT ${val}/${effDc}</span>`;
+          if (!hintTxt) hintTxt = `Human Grit bridges the 1-point gap cleanly!`;
+        } else {
+          const pen = delta * (ch.allowStrain ? 3 : 2);
+          badgeHtml = `<span class="cat-tag cat-combat">⚠ Δ${delta} (${val}/${effDc})</span>`;
+          if (!hintTxt) hintTxt = ch.allowStrain
+            ? `⚠ Overexert to claim reward: costs -${pen} ${resLbl}${delta >= 2 ? ' & -1 Satiety' : ''} strain!`
+            : `⚠ Below threshold (Δ${delta}): Fails with -${pen} ${resLbl}${delta >= 2 ? ' & -1 Satiety' : ''} extra strain!`;
+        }
+      }
+    }
+    b.innerHTML = `<div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">${badgeHtml}<span>${ch.text}</span></div>${hintTxt ? `<span class="choice-hint">${hintTxt}</span>` : ''}`;
     b.onclick = () => { AudioEngine.sfx.click(); ch.fn(); };
     list.appendChild(b);
   });
@@ -1029,7 +1088,7 @@ function openDumbwaiterSecretChamber() {
     AudioEngine.sfx.victory();
     SceneEngine.clear();
     setEventUI('The Forgotten Dumbwaiter Vault', 'Secret Chamber Looted!',
-      'Inside the greased oak lift sits the <strong>Monarch\'s Spare Gravy-Boat</strong> (Rare Amulet: +1 LUCK, +1 DEX, +3 Scraps/win & +10% Flee!), +24 Scraps, and a panicked kitchen note warning that something tugs the lift cables from below!',
+      'Inside the greased oak lift sits the <strong>Monarch\'s Spare Gravy-Boat</strong> (Rare Amulet: +1 DEX, +1 CHA, +4 Scraps/win & 1-AP Wall Flee!), +24 Scraps, and a panicked kitchen note warning that something tugs the lift cables from below!',
       [
         { text: '🔥 Take the Secret Service Chute Straight to Exiles\' Camp!', fn: () => { hideLootShowcase(); state.currentDistrict = 'sluices'; EVENTS.find(e => e.id === 'sanctuary').run(); } },
         { text: '🚪 Step Back Into The Kitchen Sluices', fn: () => { hideLootShowcase(); presentPathways('You pull the secret brass latch shut behind you.'); } }
@@ -1049,7 +1108,7 @@ function openDumbwaiterSecretChamber() {
       {
         id: 'dw_boat', x: 550, y: 196, disabled: alreadyLooted,
         label: alreadyLooted ? '✓ Vault Cleared' : '🏺 Claim Gravy-Boat Relic', labelX: 550, labelY: 274, color: '#e0a84b',
-        ttTitle: 'Monarch\'s Spare Gravy-Boat', ttBody: 'Exclusive Rare Amulet (+1 LUCK, +1 DEX, +3 Scraps/win, +10% Flee) + Bonus Lead!',
+        ttTitle: 'Monarch\'s Spare Gravy-Boat', ttBody: 'Exclusive Rare Amulet (+1 DEX, +1 CHA, +4 Scraps/win, 1-AP Flee) + Bonus Lead!',
         onClick: claimVault,
         svg: pngSvgLayer('assets/art/secrets/gravy_boat.png', 506, 166, 88, 56, `<path d="M518 206 Q550 226 584 202 L592 184 Q550 194 510 184 Z" fill="#e0a84b" stroke="#0b1017" stroke-width="2.4"/><path d="M584 188 Q600 184 596 200 Q592 210 578 206" fill="none" stroke="#e0a84b" stroke-width="3.5"/><circle cx="550" cy="182" r="6" fill="#38bdf8" opacity="0.8"/>`)
       }
@@ -1114,39 +1173,30 @@ function presentPathways(intro) {
       if (pi !== -1) temp.splice(pi, 1);
     }
 
-    const crossChance = state.districtSteps <= 0 ? 0.25 : (state.districtSteps === 1 ? 0.65 : 0.92);
-    let crossoverEntry = null;
-    if (Math.random() < crossChance) {
-      const targetDistId = otherDistIds[Math.floor(Math.random() * otherDistIds.length)];
-      const td = CH1_DISTRICTS[targetDistId];
-      crossoverEntry = {
-        id: `cross_${targetDistId}`,
-        _isCrossover: true,
-        _targetDistrict: targetDistId,
-        title: `Cross into ${td.name}`,
-        cat: 'mystery',
-        cue: 'crossover',
-        secrecy: 1,
-        sensory: `Archway leading toward ${td.name} — ${td.desc}`,
-        clue: td.desc,
-        insightNote: `Moves you into ${td.name} (Local Sanctuary: ${EVENTS.find(e => e.id === td.sanctuaryId)?.title || 'Camp'}).`,
-        run: () => {
-          state.currentDistrict = targetDistId;
-          state.districtSteps = 0;
-          updateHUD();
-          const entryEvents = EVENTS.filter(e => e.id !== 'auditor_boss' && e.req() && e.districts?.includes(targetDistId) && e.id !== td.sanctuaryId);
-          if (entryEvents.length && Math.random() < 0.65) {
-            const pickEv = entryEvents[Math.floor(Math.random() * entryEvents.length)];
-            showToast(`📍 Entered ${td.name}!`);
-            pickEv.run();
-          } else {
-            presentPathways(`You cross beneath the archway into <strong>${td.name}</strong>. ${td.desc}`);
-          }
-        }
-      };
-    }
+    state._crossFlip = (state._crossFlip || 0) + 1;
+    const targetDistId = otherDistIds[state._crossFlip % otherDistIds.length];
+    const td = CH1_DISTRICTS[targetDistId];
+    const crossoverEntry = {
+      id: `cross_${targetDistId}`,
+      _isCrossover: true,
+      _targetDistrict: targetDistId,
+      title: `Cross into ${td.name}`,
+      cat: 'mystery',
+      cue: 'crossover',
+      secrecy: 1,
+      sensory: `Archway leading toward ${td.name} — ${td.desc}`,
+      clue: td.desc,
+      insightNote: `Moves you directly into ${td.name} (Local Sanctuary: ${EVENTS.find(e => e.id === td.sanctuaryId)?.title || 'Camp'}).`,
+      run: () => {
+        state.currentDistrict = targetDistId;
+        state.districtSteps = 0;
+        updateHUD();
+        showToast(`📍 Entered ${td.name}!`);
+        presentPathways(`You cross beneath the stone archway into <strong>${td.name}</strong>. ${td.desc}`);
+      }
+    };
 
-    const desiredTotal = (state.leads >= 5 && Math.random() < 0.25) ? 3 : (Math.random() < 0.22 ? 2 : 3);
+    const desiredTotal = 3;
     const localSlots = crossoverEntry ? Math.max(1, desiredTotal - 1) : desiredTotal;
 
     while (picked.length < localSlots && temp.length) {

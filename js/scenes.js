@@ -870,8 +870,8 @@ function renderIronSeamScene(onMine, onPry, onLuckCheck, onLeave) {
         <polygon points="592,238 614,212 630,236" fill="#94a3b8"/>`
     },
     {
-      id: 'ore_crack', x: 750, y: 174, label: '🍀 Check Crack (LUCK 3+)', labelX: 750, labelY: 238, color: '#a774e8',
-      ttTitle: 'Deep Cracked Masonry', ttSub: 'LUCK 3+ • Rare Find',
+      id: 'ore_crack', x: 750, y: 174, label: '👁 Inspect Seam (WIS 3+)', labelX: 750, labelY: 238, color: '#a774e8',
+      ttTitle: 'Deep Cracked Masonry', ttSub: 'WIS 3+ • Ancient Vein',
       ttBody: 'Search behind the old masonry for Raw Iron and a chance at ancient Sun-Brass!',
       onClick: onLuckCheck,
       svg: `

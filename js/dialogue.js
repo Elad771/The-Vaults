@@ -98,9 +98,17 @@ const DialogueEngine = (() => {
         const margin = val - rating;
         const met = margin >= 0;
         const statUp = stat.toUpperCase();
-        badge = `<span class="cat-tag ${met ? 'cat-salvage' : 'cat-combat'}">${statUp} ${val} vs ${rating}</span>`;
-        if (!met && ch.hardLock) disabled = true;
-        if (!hint) hint = met ? `✓ Margin +${margin}: Guaranteed ${label || 'success'}!` : `Needs ${statUp} ${rating}+ (or roll 1d20 check).`;
+        const effRating = rating + (rating >= 4 && state.difficulty !== 'standard' ? 1 : 0);
+        const effMargin = val - effRating;
+        const effMet = effMargin >= 0;
+        const delta = Math.max(0, effRating - val);
+        const gritCanPass = !effMet && delta === 1 && state.hero.raceId === 'human' && state.humanGrit;
+        const resLbl = (stat === 'str' || stat === 'dex') ? 'HP' : 'MN';
+        badge = `<span class="cat-tag ${effMet || gritCanPass ? 'cat-salvage' : 'cat-combat'}">${statUp} ${val} / ${effRating}${!effMet && !gritCanPass ? ` (Δ${delta})` : ''}</span>`;
+        if (!effMet && !gritCanPass && ch.hardLock) disabled = true;
+        if (!hint) hint = effMet
+          ? `✓ ${statUp} ${val} ≥ ${effRating}: Guaranteed ${label || 'success'}!`
+          : (gritCanPass ? `★ Human Grit: Guaranteed ${label || 'success'} (uses Grit)!` : `⚠ Short by Δ${delta}: Fails with -${delta * 2} ${resLbl}${delta >= 2 ? ' & -1 Satiety' : ''} strain!`);
       } else if (ch.classTag) {
         badge = `<span class="cat-tag cat-mystery">${ch.classTag}</span>`;
       } else if (ch.arcTag) {
@@ -115,18 +123,30 @@ const DialogueEngine = (() => {
         fn: () => {
           if (ch.statGate && !ch.hardLock) {
             const { stat, rating } = ch.statGate;
+            const effRating = rating + (rating >= 4 && state.difficulty !== 'standard' ? 1 : 0);
             const val = getStat(stat) + (stat === 'cha' && state.hero.classId === 'bard' ? 2 : 0);
-            if (val >= rating) {
+            const delta = effRating - val;
+            if (delta <= 0) {
+              AudioEngine.sfx.chime();
+              if (ch.onSuccess) ch.onSuccess(ctx);
+              go(ch.nextSuccess || ch.next);
+            } else if (delta === 1 && state.hero.raceId === 'human' && state.humanGrit) {
+              state.humanGrit = false;
+              AudioEngine.sfx.chime();
+              showToast(`★ Human Grit: Passed ${stat.toUpperCase()} ${effRating}+ check!`);
               if (ch.onSuccess) ch.onSuccess(ctx);
               go(ch.nextSuccess || ch.next);
             } else {
-              statCheck(stat, Math.max(2, rating - 1), () => {
-                if (ch.onSuccess) ch.onSuccess(ctx);
-                go(ch.nextSuccess || ch.next);
-              }, () => {
-                if (ch.onFail) ch.onFail(ctx);
-                go(ch.nextFail || 'END');
-              });
+              const strain = delta * 2;
+              const isPhys = (stat === 'str' || stat === 'dex');
+              if (isPhys) damageHero(strain);
+              else state.hero.mn = Math.max(0, state.hero.mn - strain);
+              if (delta >= 2) state.satiety = Math.max(1, state.satiety - 1);
+              AudioEngine.sfx.thud();
+              updateHUD();
+              showToast(`✗ ${stat.toUpperCase()} ${val}/${effRating} (Δ${delta}): -${strain} ${isPhys ? 'HP' : 'MN'}${delta >= 2 ? ', -1 Satiety' : ''} strain!`);
+              if (ch.onFail) ch.onFail(ctx);
+              go(ch.nextFail || 'END');
             }
             return;
           }

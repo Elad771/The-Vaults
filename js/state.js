@@ -57,6 +57,8 @@ function migrateState(s) {
   if (typeof s.lastRoomHadTrap !== 'boolean') s.lastRoomHadTrap = false;
   if (!Array.isArray(s.secretsFound)) s.secretsFound = [];
   if (typeof s.campSharpFights !== 'number') s.campSharpFights = 0;
+  if (typeof s.humanGrit !== 'boolean') s.humanGrit = !!s.humanReroll || (s.hero?.raceId === 'human');
+  if (s.hero?.baseStats && 'luck' in s.hero.baseStats) delete s.hero.baseStats.luck;
   return s;
 }
 function showToast(msg) {
@@ -167,13 +169,39 @@ function tickAfflictionsOnTravel() {
     .filter(a => a.rooms > 0);
   updateHUD();
 }
-function getDodge() {
-  const temp = state?.combat?.tempDodge || 0;
-  const rogueBonus = state?.hero?.classId === 'rogue' ? 10 : 0;
-  return Math.max(0, Math.min(75, getStat('dex') * 3 + getEquipBonus('dodge') + temp + rogueBonus - getAfflictionSum('dodgePen') - (state.hero.raceId === 'dwarf' ? 10 : 0)));
+function hasJewelrySynergy(synKey) {
+  if (!state?.hero?.equip) return false;
+  return JEWELRY_SLOTS.some(sl => {
+    const id = state.hero.equip[sl];
+    return id && ITEMS[id]?.synergy === synKey;
+  });
 }
-function getCrit() {
-  return Math.min(80, getStat('luck') * 4 + getEquipBonus('crit') + (state.hero.raceId === 'elf' ? 15 : 0));
+function getStartingSidesteps() {
+  if (!state?.hero) return 0;
+  let n = 0;
+  if (state.hero.classId === 'rogue') n += 1;
+  if (getStat('dex') >= 4) n += 1;
+  return n;
+}
+function getCritMult() {
+  return state?.hero?.raceId === 'elf' ? 1.75 : 1.5;
+}
+function getHollowBonus() {
+  if (!state) return 0;
+  if (state.satiety > 3) return 0;
+  return state.chapter >= 3 ? 3 : (state.chapter === 2 ? 2 : 1);
+}
+function getDistrictProgress() {
+  if (typeof CH1_DISTRICTS === 'undefined' || typeof EVENTS === 'undefined' || !state) return {};
+  const visits = state.eventVisits || {};
+  const out = {};
+  Object.keys(CH1_DISTRICTS).forEach(dId => {
+    const evs = EVENTS.filter(e => e.id !== 'auditor_boss' && e.id !== 'class_discovery' && e.districts?.includes(dId));
+    const seen = evs.filter(e => (visits[e.id] || 0) > 0).length;
+    const total = Math.max(1, evs.length);
+    out[dId] = { seen, total, pct: Math.min(100, Math.round((seen / total) * 100)) };
+  });
+  return out;
 }
 function isRingItem(it) {
   return !!it && (it.slot === 'ring' || it.slot === 'ring1' || it.slot === 'ring2');
@@ -239,7 +267,7 @@ function chaTierLabel(c) {
 function canEquip(id) {
   const it = ITEMS[id]; if (!it?.req) return { ok: true };
   if (it.req.level && state.hero.level < it.req.level) return { ok: false, reason: `Lv ${it.req.level}` };
-  for (const s of ['str','dex','wis','cha','luck']) if (it.req[s] && getStat(s) < it.req[s]) return { ok: false, reason: `${s.toUpperCase()} ${it.req[s]}` };
+  for (const s of ['str','dex','wis','cha']) if (it.req[s] && getStat(s) < it.req[s]) return { ok: false, reason: `${s.toUpperCase()} ${it.req[s]}` };
   return { ok: true };
 }
 
@@ -361,7 +389,7 @@ function getEquipCardDiff(itemId, forcedSlot = null) {
 
 function formatBonusesShort(bonuses) {
   if (!bonuses) return '';
-  const map = { str: 'STR', dex: 'DEX', wis: 'WIS', cha: 'CHA', luck: 'LUCK', def: 'Def', dodge: '% Dodge', crit: '% Crit', guardBonus: ' Guard' };
+  const map = { str: 'STR', dex: 'DEX', wis: 'WIS', cha: 'CHA', def: 'Def', guardBonus: ' Guard' };
   return Object.entries(bonuses).map(([k, v]) => {
     const sign = v > 0 ? '+' : '';
     if (k === 'dodge' || k === 'crit') return `${sign}${v}${map[k]}`;
@@ -429,19 +457,19 @@ function gainXP(amt) {
   updateHUD();
 }
 function openLevelUp(pts) {
-  const s = { str: getStat('str'), dex: getStat('dex'), wis: getStat('wis'), cha: getStat('cha'), luck: getStat('luck') };
+  const s = { str: getStat('str'), dex: getStat('dex'), wis: getStat('wis'), cha: getStat('cha') };
   const derived = [
-    `HP Moss/Rest Bonus: +${Math.floor(s.str/2)*2} HP`,
-    `Dodge Chance: ${getDodge()}%`,
+    `HP Moss/Rest Bonus: +${Math.floor(s.str/2)*2} HP • Guard: +${Math.floor(s.str/2)} Blk`,
+    `Starting 💨 Sidesteps: ${getStartingSidesteps()} (DEX 4+ grants +1)`,
     `WIS Pathway Tier: ${wisTierLabel(s.wis)}`,
     `CHA Intent Read: ${chaTierLabel(s.cha)}`,
-    `Crit Chance: ${getCrit()}%`
+    `Earned Spatial Crit: ${getCritMult()}× (Vault-Swap / Challenged / Break)`
   ];
   openModal(`LEVEL UP! (Lv ${state.hero.level})`, [], `
-    <p style="margin-bottom:10px; color:var(--moss);">Allocate <strong>${pts}</strong> Stat Point(s):</p>
+    <p style="margin-bottom:10px; color:var(--moss);">Allocate <strong>${pts}</strong> Stat Point(s) (Deterministic — every point unlocks exact thresholds!):</p>
     <div class="lvl-grid">
       <div style="display:flex; flex-direction:column; gap:7px;">
-        ${['str','dex','wis','cha','luck'].map(k => `
+        ${['str','dex','wis','cha'].map(k => `
           <div class="lvl-stat-card" data-tt-title="${STAT_META[k].name}" data-tt-body="${STAT_META[k].desc}">
             <span style="display:inline-flex; align-items:center; gap:6px; font-weight:700;">${statIcon(k, 16)} ${k.toUpperCase()}: <strong style="color:var(--gold); font-size:14px;">${s[k]}</strong></span>
             <button class="btn btn-sm btn-gold" onclick="allocStat('${k}',${pts})">+1 ${k.toUpperCase()}</button>
@@ -526,10 +554,18 @@ function updateHUD() {
       <button type="button" class="mini-passive-btn" onclick="openJournal('hero')" title="View Class &amp; Race Passive Abilities">★ Passives</button>
     </div>
     <div style="display:flex; gap:7px; font-size:11.5px; color:var(--text);">
-      ${['str','dex','wis','cha','luck'].map(k => `<span style="display:inline-flex; align-items:center; gap:3px; cursor:help;" data-tt-title="${STAT_META[k].name}" data-tt-body="${STAT_META[k].desc}">${statIcon(k, 13)}${getStat(k)}</span>`).join('')}
+      ${['str','dex','wis','cha'].map(k => `<span style="display:inline-flex; align-items:center; gap:3px; cursor:help;" data-tt-title="${STAT_META[k].name}" data-tt-body="${STAT_META[k].desc}">${statIcon(k, 13)}${getStat(k)}</span>`).join('')}
     </div>
     <div style="display:flex; gap:5px; align-items:center; flex-wrap:wrap;">
-      ${typeof CH1_DISTRICTS !== 'undefined' && CH1_DISTRICTS[state.currentDistrict] ? `<span class="buff-pill" style="border-color:${CH1_DISTRICTS[state.currentDistrict].accent}; color:${CH1_DISTRICTS[state.currentDistrict].accent};" data-tt-title="${CH1_DISTRICTS[state.currentDistrict].name}" data-tt-body="${CH1_DISTRICTS[state.currentDistrict].desc}">📍 ${CH1_DISTRICTS[state.currentDistrict].shortName}</span>` : ''}
+      ${(() => {
+        if (typeof CH1_DISTRICTS === 'undefined' || !CH1_DISTRICTS[state.currentDistrict]) return '';
+        const d = CH1_DISTRICTS[state.currentDistrict];
+        const prog = getDistrictProgress()[d.id];
+        const pTxt = prog ? ` ${prog.pct}%` : '';
+        return `<span class="buff-pill" style="border-color:${d.accent}; color:${d.accent};" data-tt-title="${d.name} (${pTxt.trim()} Explored)" data-tt-body="${d.desc}">📍 ${d.shortName}${pTxt}</span>`;
+      })()}
+      ${getHollowBonus() > 0 ? `<span class="buff-pill violet" data-tt-title="Hollow Hunger (Satiety ${state.satiety})" data-tt-body="Gnawing edge of the Pit: +${getHollowBonus()} Piercing dmg on all attacks!">🦴 HOLLOW +${getHollowBonus()}</span>` : ''}
+      ${state.hero.raceId === 'human' && state.humanGrit ? `<span class="buff-pill good" data-tt-title="Human Grit Ready" data-tt-body="Automatically passes 1 stat check up to 1 point below requirement (resets at Sanctuaries).">★ Grit Ready</span>` : ''}
       ${state.campSharpFights > 0 ? `<span class="buff-pill gold" data-tt-title="Camp Whetstone" data-tt-body="+2 bonus attack damage in your next combat!">🗡 +2 Dmg Next Fight</span>` : ''}
     </div>
     ${affHtml}

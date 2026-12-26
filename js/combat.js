@@ -476,7 +476,7 @@ function startCombat(encId, opts = {}) {
     encId, enc, enemies, resolving: false, turnLocked: false, actingUid: null, pendingAnims: [],
     heroTile, heroFacing: nearest && nearest.tile < heroTile ? 'left' : 'right', braced: false,
     targetUid: nearest ? nearest.uid : null,
-    turn: 1, ap: 3, maxAp: 3, block: 0, tempDodge: 0, openingBlock: opts.startBlock || 0,
+    turn: 1, ap: 3, maxAp: 3, block: 0, sidestep: getStartingSidesteps(), flankReady: false, swapSidestepUsed: false, openingBlock: opts.startBlock || 0,
     anchorCd: 0, usedAnchors: { class: false, guard: false, moss: false, flee: false },
     orcSurgeUsed: false, orcSurgeTurns: 0, bonusNextDmg: 0, auditedTurns: 0,
     heldUid: null, sparedEnemies: [], shatterBonusXp: 0, shatterBonusScraps: 0, deck: shuffle(buildDeck()), hand: [], discard: [], log: []
@@ -657,11 +657,16 @@ function startPlayerTurn() {
   hideCardPreview();
   c.block = (c.turn === 1 && c.openingBlock) ? c.openingBlock : 0;
   c.openingBlock = 0;
-  c.tempDodge = 0;
+  if (c.turn > 1) c.sidestep = 0;
+  c.swapSidestepUsed = false;
   if (c.anchorCd > 0) c.anchorCd--;
   if (c.orcSurgeTurns > 0) c.orcSurgeTurns--;
   if (c.auditedTurns > 0) c.auditedTurns--;
-  c.usedAnchors = { class: false, guard: false, moss: false };
+  c.usedAnchors = { class: false, guard: false, moss: false, flee: false };
+  if (c.enemies.some(e => e.hp > 0 && getEnemyIntentIntel(e).tier >= 3)) {
+    c.block += 2;
+    logC('★ Telegraphed Read (CHA Tier 3): +2 Auto-Block!', 'gold');
+  }
 
   const wisRegen = Math.floor(getStat('wis') / 3);
   const gregRegen = (state.activeCompanion === 'gregory' && state.companions?.gregory?.bonded) ? 1 : 0;
@@ -687,10 +692,19 @@ function startPlayerTurn() {
   const kept = [];
   c.hand.forEach(card => {
     if (c.heldUid && card.uid === c.heldUid && kept.length === 0) kept.push(card);
-    else c.discard.push(card);
+    else if (card._origAp !== undefined) { card.ap = card._origAp; delete card._origAp; }
+  c.discard.push(card);
   });
   c.hand = kept;
-  if (kept.length) logC(`📌 Held "${kept[0].name}" into Turn ${c.turn}!`, 'gold');
+  if (kept.length) {
+    if (hasJewelrySynergy('stow_discount') && kept[0].ap > 0) {
+      kept[0]._origAp = kept[0]._origAp ?? kept[0].ap;
+      kept[0].ap = Math.max(0, kept[0].ap - 1);
+      logC(`💍 Swallowed Brass Ring: Stowed "${kept[0].name}" costs ${kept[0].ap} AP this turn!`, 'gold');
+    } else {
+      logC(`🎒 Stowed "${kept[0].name}" into Turn ${c.turn}!`, 'gold');
+    }
+  }
   c.heldUid = null;
   drawCards(Math.max(0, 3 - c.hand.length));
   checkFrontlineAdvance();
@@ -718,6 +732,12 @@ function applyCollisionBonkToEnemy(e, label = 'BONK!') {
   FX.shake = Math.max(FX.shake, 7);
   queueUnitAnim(e.uid, 'anim-hit-shake');
   spawnFloat(pos.x, pos.y - 32, `💥 ${label} -${dmg}`, '#e0a84b');
+  if (hasJewelrySynergy('bonk_mn')) {
+    healHero(0, 3);
+    const hPos = getHeroFXPos();
+    spawnFloat(hPos.x, hPos.y - 34, '💍 +3 MN', '#38bdf8');
+    logC("💍 Ironworker's Band: Collision Bonk restored +3 Manergy!", 'gold');
+  }
   if (e.hp > 0) drainEnemyMn(e, 2);
 }
 
@@ -762,8 +782,15 @@ function moveHeroTile(dir, apCost = 1, sourceLabel = null) {
     queueUnitAnim(occ.uid, dir > 0 ? 'anim-swap-left' : 'anim-swap-right');
     const hPos = getHeroFXPos();
     spawnFloat(hPos.x, hPos.y - 34, '🤸 VAULT-SWAP!', '#38bdf8');
-    logC(`🤸 ${sourceLabel || 'Vault-Swap'}: Leaped over ${occ.name} (Hero → T${dest}, ${occ.name} → T${oldHeroTile})!`, 'gold');
-    setCombatBanner(`🤸 Vault-Swapped with ${occ.name} onto Tile ${dest}!`, 'player');
+    c.flankReady = true;
+    let swapExtra = ' • ⚡ FLANK CRIT READY!';
+    if (hasJewelrySynergy('swap_sidestep') && !c.swapSidestepUsed) {
+      c.swapSidestepUsed = true;
+      c.sidestep = (c.sidestep || 0) + 1;
+      swapExtra += ' • 💍 +1 Sidestep!';
+    }
+    logC(`🤸 ${sourceLabel || 'Vault-Swap'}: Leaped over ${occ.name} (Hero → T${dest})${swapExtra}`, 'gold');
+    setCombatBanner(`🤸 Vault-Swap!${swapExtra}`, 'gold');
   } else {
     c.heroTile = dest;
     c.heroFacing = dir > 0 ? 'right' : 'left';
@@ -812,9 +839,9 @@ window.resolveMoveCard = (idx, dir) => {
 
   // Apply any riders on upgraded movement boots (e.g., Squeaky Vault)
   const hPos = getHeroFXPos();
-  if (card.dodgeBuff) {
-    c.tempDodge += card.dodgeBuff;
-    spawnFloat(hPos.x, hPos.y - 44, `+${card.dodgeBuff}% DDG`, '#38bdf8');
+  if (card.sidestep) {
+    c.sidestep = (c.sidestep || 0) + card.sidestep;
+    spawnFloat(hPos.x, hPos.y - 44, `+${card.sidestep} 💨 SIDESTEP`, '#38bdf8');
   }
   if (card.block) {
     const blk = Math.max(1, card.block - safeAffSum('blockPen'));
@@ -823,6 +850,7 @@ window.resolveMoveCard = (idx, dir) => {
   }
   if (card.draw) drawCards(card.draw);
 
+  if (card._origAp !== undefined) { card.ap = card._origAp; delete card._origAp; }
   c.discard.push(card);
   checkCombatEnd();
   if (state.combat) renderCombatUI();
@@ -831,40 +859,25 @@ window.resolveMoveCard = (idx, dir) => {
 function getFleeInfo() {
   const c = state?.combat;
   if (!c || c.enc?.isBoss || c.enc?.isTutorial) {
-    return { allowed: false, atWall: false, dc: 99, bonus: 0, pct: 0, breakdown: 'Cannot flee this encounter.' };
+    return { allowed: false, atWall: false, apCost: 2, canBolt: false, reason: 'Cannot flee this encounter.' };
   }
   const atWall = (c.heroTile === 1 || c.heroTile === 5);
   const living = c.enemies.filter(e => e.hp > 0);
   const adjacent = living.some(e => tileDist(c.heroTile, e.tile) === 1);
-  const demCount = living.filter(e => e.mn <= 0).length;
-  const maxCunning = living.reduce((m, e) => Math.max(m, e.cunning || 2), 2);
-  const mobPen = (state.afflictions || []).some(a => ['bleeding_ankle', 'bloated', 'grease_soaked'].includes(a.id)) ? 2 : 0;
-  const dodgeBonus = (c.tempDodge || 0) > 0 ? 2 : 0;
-
-  let dc = 9 + (living.length * 2) + Math.floor(maxCunning / 2);
-  if (adjacent) dc += 2;
-  dc -= (demCount * 2);
-  const gravyB = (state.hero.equip.amulet === 'gravy_boat') ? 2 : 0;
-  dc -= (dodgeBonus + gravyB);
-  dc += mobPen;
-  dc = Math.max(6, Math.min(22, dc));
-
   const dex = getStat('dex');
-  const luckHalf = Math.floor(getStat('luck') / 2);
-  const bonus = dex + luckHalf;
-  const neededRoll = dc - bonus;
-  const wins = Math.max(1, Math.min(19, 21 - neededRoll));
-  const pct = Math.round((wins / 20) * 100);
+  const hasGravy = hasJewelrySynergy('gravy_boat');
+  const apCost = (hasGravy || (!adjacent && dex >= 4)) ? 1 : 2;
+  const slipPastPinned = !adjacent || dex >= 4 || (c.sidestep || 0) > 0;
+  const canBolt = atWall && slipPastPinned;
 
-  const parts = [`Roll: 1d20 + DEX(${dex}) + LUCK/2(${luckHalf}) vs DC ${dc}`];
-  parts.push(`Foes: ${living.length}${adjacent ? ' (+2 DC Adjacent!)' : ''}`);
-  if (demCount > 0) parts.push(`Demoralized: -${demCount * 2} DC`);
-  if (dodgeBonus > 0) parts.push(`Active Dodge: -2 DC`);
-  if (gravyB > 0) parts.push(`Gravy-Boat Relic: -2 DC (+10%)`);
-  if (mobPen > 0) parts.push(`Mobility Affliction: +2 DC`);
-  parts.push('Success costs -1 Satiety (0 Strikes).');
+  let reason = '';
+  if (!atWall) reason = `Step to a corridor wall (Tile 1 or Tile 5) to Flee (${apCost} AP, -1 Satiety).`;
+  else if (!adjacent) reason = `✓ CLEAR EXIT (${apCost} AP): No foe adjacent — guaranteed escape (-1 Satiety, 0 Strikes)!`;
+  else if (dex >= 4) reason = `✓ NIMBLE ESCAPE (${apCost} AP): DEX ${dex} slips cleanly past adjacent foe (-1 Satiety)!`;
+  else if ((c.sidestep || 0) > 0) reason = `✓ SIDESTEP ESCAPE (${apCost} AP): Spend 1 💨 Sidestep to slip past adjacent foe (-1 Satiety)!`;
+  else reason = `⚠ PINNED AT WALL: An enemy is adjacent (Dist 1)! Shove/Swap them away, gain 💨 Sidestep, or reach DEX 4+ to escape.`;
 
-  return { allowed: true, atWall, dc, bonus, pct, breakdown: parts.join(' • ') };
+  return { allowed: true, atWall, apCost, canBolt, adjacent, reason };
 }
 
 window.attemptFlee = () => {
@@ -873,47 +886,23 @@ window.attemptFlee = () => {
   const info = getFleeInfo();
   if (!info.allowed) { showToast('You cannot flee from this battle!'); return; }
   if (!info.atWall) { showToast('Move to a corridor exit wall (Tile 1 or Tile 5) to Flee!'); return; }
-  if (c.usedAnchors.flee) { showToast('Already attempted to flee this turn!'); return; }
-  if (c.ap < 2) { showToast('Need 2 AP to attempt Flee!'); return; }
+  if (!info.canBolt) { showToast('Pinned by an adjacent enemy! Push/Swap them or gain Sidestep first.'); return; }
+  if (c.ap < info.apCost) { showToast(`Need ${info.apCost} AP to Flee!`); return; }
 
-  c.ap -= 2;
-  c.usedAnchors.flee = true;
-  AudioEngine.sfx.dice();
+  c.ap -= info.apCost;
+  if (info.adjacent && getStat('dex') < 4 && (c.sidestep || 0) > 0) c.sidestep -= 1;
 
-  let roll = Math.floor(Math.random() * 20) + 1;
-  let total = roll + info.bonus;
-  let escaped = (roll === 20) || (roll !== 1 && total >= info.dc);
-  if (!escaped && state.humanReroll) {
-    state.humanReroll = false;
-    roll = Math.floor(Math.random() * 20) + 1;
-    total = roll + info.bonus;
-    escaped = (roll === 20) || (roll !== 1 && total >= info.dc);
-    if (escaped) showToast(`🎲 Human Reroll (${roll}+${info.bonus} vs DC ${info.dc}): ESCAPED!`);
-  }
-
-  const hPos = getHeroFXPos();
-  if (escaped) {
-    c.resolving = true;
-    const title = c.enc.title;
-    state.satiety = Math.max(1, state.satiety - 1);
-    AudioEngine.sfx.whoosh();
-    state.combat = null;
-    clearCombatOverlays();
-    setDockMode('explore');
-    AudioEngine.startMusic('explore');
-    updateHUD();
-    showToast(`🏃 Escaped ${title}! (${roll}+${info.bonus} vs DC ${info.dc}, -1 Satiety)`);
-    presentPathways(`You slipped past the corridor wall and escaped <strong>${title}</strong> (-1 Satiety, no loot gained).`);
-    return;
-  }
-
-  AudioEngine.sfx.thud();
-  queueUnitAnim('hero', 'anim-hit-shake');
-  spawnFloat(hPos.x, hPos.y - 26, `FLEE FAILED (${roll}+${info.bonus})`, '#dc4c4c');
-  setCombatBanner(`🏃 Escape failed! (${roll}+${info.bonus} vs DC ${info.dc})`, 'enemy');
-  logC(`🏃 Flee failed! Rolled ${roll}+${info.bonus} vs DC ${info.dc} — enemies close in!`, 'enemy');
-  hideTT(); hideCardPreview();
-  renderCombatUI();
+  c.resolving = true;
+  const title = c.enc.title;
+  state.satiety = Math.max(1, state.satiety - 1);
+  AudioEngine.sfx.whoosh();
+  state.combat = null;
+  clearCombatOverlays();
+  setDockMode('explore');
+  AudioEngine.startMusic('explore');
+  updateHUD();
+  showToast(`🏃 Escaped ${title}! (-1 Satiety, 0 Strikes)`);
+  presentPathways(`You slipped cleanly out of the corridor and escaped <strong>${title}</strong> (-1 Satiety, no loot gained).`);
 };
 
 function displaceEnemy(e, dir, kind = 'push') {
@@ -1002,17 +991,32 @@ function addEnemyBuff(e, id, name, icon, kind, turns, val = 0) {
   else e.buffs.push({ id, name, icon, kind, turns, val });
 }
 
-function hitEnemy(e, baseDmg, drain, label, anim = 'slash', piercing = false) {
-  const c = state.combat; AudioEngine.sfx.dice();
-  const d20 = Math.floor(Math.random() * 20) + 1;
+function hitEnemy(e, baseDmg, drain, label, anim = 'slash', piercing = false, heavyBreak = false) {
+  const c = state.combat;
   const exhPen = state.hero.mn <= 0 ? -2 : 0;
   const sharpB = (state.campSharpFights > 0) ? 2 : 0;
-  let dmg = Math.max(1, baseDmg + sharpB + exhPen - safeAffSum('dmgPen') + (e.buffs.some(b => b.id === 'challenged') ? Math.floor(getStat('str') / 2) : 0));
-  if (c.orcSurgeTurns > 0) dmg = Math.round(dmg * 1.3);
-  const crit = Math.random() * 100 < getCrit() || d20 === 20;
-  if (crit) dmg = Math.round(dmg * 1.75);
+  const hollowB = getHollowBonus();
+  const isD1 = tileDist(c.heroTile, e.tile) === 1;
+  const larderB = (hasJewelrySynergy('hollow_edge') && state.satiety <= 4 && isD1) ? 3 : 0;
+  const effectivePiercing = piercing || hollowB > 0 || larderB > 0;
+  const isChallenged = e.buffs.some(b => b.id === 'challenged');
 
-  const blk = piercing ? 0 : Math.min(e.block || 0, dmg);
+  let dmg = Math.max(1, baseDmg + sharpB + hollowB + larderB + exhPen - safeAffSum('dmgPen') + (isChallenged ? Math.floor(getStat('str') / 2) : 0));
+  if (c.orcSurgeTurns > 0) dmg = Math.round(dmg * 1.3);
+
+  let critReason = '';
+  if (c.flankReady) {
+    critReason = 'FLANK CRIT';
+    c.flankReady = false;
+  } else if (isChallenged && isD1) {
+    critReason = 'DUEL CRIT';
+  } else if (e.mn <= 0 && (heavyBreak || piercing)) {
+    critReason = 'BREAK CRIT';
+  }
+  const crit = !!critReason;
+  if (crit) dmg = Math.round(dmg * getCritMult());
+
+  const blk = effectivePiercing ? 0 : Math.min(e.block || 0, dmg);
   e.block = (e.block || 0) - blk; dmg -= blk;
   e.hp = Math.max(0, e.hp - dmg);
   const pos = getEnemyFXPos(e.uid, e.tile);
@@ -1020,14 +1024,14 @@ function hitEnemy(e, baseDmg, drain, label, anim = 'slash', piercing = false) {
   queueUnitAnim('hero', e.tile < c.heroTile ? 'anim-lunge-left' : 'anim-lunge-right');
   queueUnitAnim(e.uid, 'anim-hit-shake');
   if (anim === 'slam') AudioEngine.sfx.thud(); else if (anim === 'projectile') AudioEngine.sfx.gun(); else if (anim === 'shockwave') AudioEngine.sfx.chime(); else AudioEngine.sfx.slash();
-  spawnFloat(pos.x, pos.y - 22, `${piercing ? '🗡 ' : ''}${crit ? 'CRIT ' : ''}-${dmg}`, crit ? '#e0a84b' : (piercing ? '#f87171' : '#dc4c4c'));
-  logC(`[1d20:${d20}] ${label}${piercing ? ' [PIERCE]' : ''} → ${e.name}: ${dmg} dmg${blk ? ` (${blk} blk)` : ''}`, 'player');
+  spawnFloat(pos.x, pos.y - 22, `${effectivePiercing ? '🗡 ' : ''}${crit ? critReason + ' ' : ''}-${dmg}`, crit ? '#e0a84b' : (effectivePiercing ? '#f87171' : '#dc4c4c'));
+  logC(`${label}${effectivePiercing ? ' [PIERCE]' : ''}${crit ? ` [${critReason} ${getCritMult()}×]` : ''} → ${e.name}: ${dmg} dmg${blk ? ` (${blk} blk)` : ''}`, crit ? 'gold' : 'player');
   let shatTxt = '';
   if (drain > 0 && e.hp > 0) {
     const res = drainEnemyMn(e, drain);
     if (res.overflow > 0) shatTxt = ` + ${res.overflow} Shatter!`;
   }
-  setCombatBanner(`${label} → ${e.name}: ${crit ? 'CRIT ' : ''}-${dmg} dmg${shatTxt}`, crit ? 'gold' : 'player');
+  setCombatBanner(`${label} → ${e.name}: ${crit ? critReason + ' ' : ''}-${dmg} dmg${shatTxt}`, crit ? 'gold' : 'player');
 }
 
 function drainEnemyMn(e, amt) {
@@ -1046,9 +1050,13 @@ function drainEnemyMn(e, amt) {
   if (was && e.mn <= 0) {
     addEnemyBuff(e, 'demoralized', 'Demoralized', '💧', 'moss', 99);
     logC(`${e.name} DEMORALIZED (0 MN)! Excess drain now shatters HP!`, 'gold');
-    if (state.hero.equip.ring1 === 'martyr_ring' || state.hero.equip.ring2 === 'martyr_ring') {
+    if (hasJewelrySynergy('martyr_ring')) {
       c.ap += 1; drawCards(1);
-      logC('Blind Martyr Ring: +1 AP & Draw 1!', 'gold');
+      logC('💍 Ring of the Blind Martyr: +1 AP & Draw 1!', 'gold');
+    }
+    if (hasJewelrySynergy('spare_heal')) {
+      healHero(3, 3);
+      logC("💍 Warden's Seal Amulet: Demoralize restored +3 HP & +3 MN!", 'gold');
     }
   }
   if (overflow > 0 && e.hp > 0) {
@@ -1095,7 +1103,7 @@ window.playAnchor = (type) => {
       logC(`Challenged ${target.name}!`, 'player');
     } else if (a.id === 'heal') {
       AudioEngine.sfx.chime();
-      const w = getStat('wis'); let h = 0; for (let i = 0; i < w; i++) h += Math.floor(Math.random()*3)+1;
+      let h = getStat('wis') * 2 + 2;
       if (c.orcSurgeTurns > 0) h = Math.round(h*1.3);
       healHero(h, 0);
       spawnWeaponAnim('heal', hPos.x, hPos.y);
@@ -1105,12 +1113,12 @@ window.playAnchor = (type) => {
       logC(`Heal: +${h} HP`, 'player');
     } else if (a.id === 'torture') {
       AudioEngine.sfx.chime();
-      const w = getStat('wis'); let d = 0; for (let i = 0; i < w; i++) d += Math.floor(Math.random()*3)+1;
-      hitEnemy(target, d, 5, 'Torture', 'shockwave');
+      const d = getStat('wis') * 2 + 1;
+      hitEnemy(target, d, 5, 'Torture', 'shockwave', false, true);
     } else if (a.id === 'slice_of_pie') {
-      const dx = getStat('dex'); let d = 0; for (let i = 0; i < dx; i++) d += Math.floor(Math.random()*3)+1;
+      const d = getStat('dex') * 2 + 1;
       addEnemyBuff(target, 'bleed', 'Bleeding', '🩸', 'bad', 2, 2);
-      hitEnemy(target, d, 0, 'Slice of Pie', 'slash');
+      hitEnemy(target, d, 0, 'Slice of Pie', 'slash', true, false);
       state.scraps += 5; AudioEngine.sfx.coin();
       spawnFloat(hPos.x, hPos.y - 34, '+5 🪙', '#e0a84b');
       logC(`Picked 5 Scraps off ${target.name}!`, 'gold');
@@ -1278,6 +1286,10 @@ window.spareEnemy = (uid, ev) => {
   logC(`🕊 SPARED ${e.name}: ${line}`, 'gold');
   setCombatBanner(`🕊 Spared ${e.name}!`, 'gold');
 
+  if (hasJewelrySynergy('spare_heal')) {
+    healHero(3, 3);
+    logC("💍 Warden's Seal Amulet: Spare restored +3 HP & +3 MN!", 'gold');
+  }
   if (state.hero.classId === 'true_priest') {
     healHero(4, 6);
     c.shatterBonusXp = (c.shatterBonusXp || 0) + 15;
@@ -1366,7 +1378,7 @@ function playCard(idx) {
   const targets = card.scope === 'ALL' ? validTargets : (card.scope !== 'SELF' && target ? [target] : []);
   const hPos = getHeroFXPos();
 
-  if (targets.length && (hasAttack || card.drain || card.bleed || card.blind || card.rattle || card.pull || card.push || card.wildLuck)) {
+  if (targets.length && (hasAttack || card.drain || card.bleed || card.blind || card.rattle || card.pull || card.push || card.wildWeast)) {
     const consumeBonus = hasAttack && c.bonusNextDmg > 0;
     if (card.rattle) AudioEngine.sfx.frog();
     targets.forEach(e => {
@@ -1375,7 +1387,7 @@ function playCard(idx) {
       if (card.rattle) addEnemyBuff(e, 'rattled', 'Rattled', '🐸', 'violet', card.rattle);
       if (hasAttack) {
         const dmgVal = calcCardDamage(card, e);
-        hitEnemy(e, dmgVal, card.drain || 0, card.name, anim, !!card.piercing);
+        hitEnemy(e, dmgVal, card.drain || 0, card.name, anim, !!card.piercing, (card._origAp ?? card.ap) >= 2);
       } else if (card.drain) {
         const res = drainEnemyMn(e, card.drain);
         logC(`${card.name} → ${e.name}: -${res.drained} MN${res.overflow ? ` (+${res.overflow} Shatter)` : ''}`, 'player');
@@ -1383,25 +1395,25 @@ function playCard(idx) {
       }
       if (e.hp > 0 && card.pull) pullEnemy(e);
       if (e.hp > 0 && card.push) pushEnemy(e);
-      if (card.wildLuck) {
-        const lk = getStat('luck');
+      if (card.wildWeast) {
+        const ch = getStat('cha');
         const roll = Math.floor(Math.random() * 4);
         if (roll === 0) {
           state.scraps += 6; AudioEngine.sfx.coin();
-          if (e.hp > 0) hitEnemy(e, lk + 2, 0, 'Jackpot!', 'slam');
-          spawnFloat(hPos.x, hPos.y - 34, '🎲 JACKPOT +6🪙', '#e0a84b');
-          logC(`🎲 Wild LUCK (Jackpot!): +6 Scraps & bonus hit!`, 'gold');
+          if (e.hp > 0) hitEnemy(e, ch + 2, 0, 'Weast Jackpot!', 'slam', true);
+          spawnFloat(hPos.x, hPos.y - 34, '🎲 WEAST +6🪙', '#e0a84b');
+          logC(`🎲 Weast Quirk (Jackpot!): +6 Scraps & piercing bonus hit!`, 'gold');
         } else if (roll === 1) {
-          const b = 6 + lk; c.block += b; AudioEngine.sfx.block();
+          const b = 6 + ch; c.block += b; AudioEngine.sfx.block();
           spawnFloat(hPos.x, hPos.y - 24, `🎲 +${b} BLK`, '#45b572');
-          logC(`🎲 Wild LUCK (Fool's Guard!): +${b} Block!`, 'gold');
+          logC(`🎲 Weast Quirk (Sideways Ward!): +${b} Block!`, 'gold');
         } else if (roll === 2) {
-          if (e.hp > 0) { addEnemyBuff(e, 'blind', 'Blinded', '💨', 'bad', 2); drainEnemyMn(e, 5 + lk); }
-          logC(`🎲 Wild LUCK (Jester's Hex!): -${5 + lk} MN & Blind 2T!`, 'gold');
+          if (e.hp > 0) { addEnemyBuff(e, 'blind', 'Blinded', '💨', 'bad', 2); drainEnemyMn(e, 5 + ch); }
+          logC(`🎲 Weast Quirk (Bent Sight!): -${5 + ch} MN & Blind 2T!`, 'gold');
         } else {
           c.ap += 1; drawCards(1); AudioEngine.sfx.chime();
           spawnFloat(hPos.x, hPos.y - 28, '🎲 +1 AP & DRAW!', '#38bdf8');
-          logC(`🎲 Wild LUCK (Hot Streak!): +1 AP & Draw 1 card!`, 'gold');
+          logC(`🎲 Weast Quirk (Borrowed Second!): +1 AP & Draw 1 card!`, 'gold');
         }
       }
     });
@@ -1438,11 +1450,11 @@ function playCard(idx) {
     if (mn) { selfParts.push(`+${mn} MN`); spawnFloat(hPos.x + 12, hPos.y - 8, `+${mn} MN`, '#38bdf8'); }
     if (!hasAttack) { AudioEngine.sfx.chime(); spawnWeaponAnim('heal', hPos.x, hPos.y); queueUnitAnim('hero', 'anim-guard-pulse'); }
   }
-  if (card.dodgeBuff) {
-    c.tempDodge += card.dodgeBuff;
-    selfParts.push(`+${card.dodgeBuff}% Dodge`);
+  if (card.sidestep) {
+    c.sidestep = (c.sidestep || 0) + card.sidestep;
+    selfParts.push(`+${card.sidestep} 💨 Sidestep`);
     queueUnitAnim('hero', 'anim-dodge-hop');
-    spawnFloat(hPos.x, hPos.y - 36, `+${card.dodgeBuff}% DDG`, '#38bdf8');
+    spawnFloat(hPos.x, hPos.y - 36, `+${card.sidestep} 💨 SIDESTEP`, '#38bdf8');
   }
   if (card.nextDmg) {
     c.bonusNextDmg += card.nextDmg;
@@ -1457,6 +1469,7 @@ function playCard(idx) {
     if (!hasAttack) setCombatBanner(`${card.name}: ${selfParts.join(', ')}`, 'player');
   }
 
+  if (card._origAp !== undefined) { card.ap = card._origAp; delete card._origAp; }
   c.discard.push(card);
   checkFrontlineAdvance();
   checkCombatEnd();
@@ -1642,15 +1655,31 @@ function endPlayerTurn() {
           let raw = mv.dmg + (live.auditedTurns > 0 ? 2 : 0) + safeAffSum('incomingDmg');
           if (e.buffs.some(b => b.id === 'blind')) raw = Math.round(raw * 0.65);
           if (e.buffs.some(b => b.id === 'rattled')) raw = Math.round(raw * 0.8);
-          const chaRead = getEnemyIntentIntel(e);
-          const dodgeChance = Math.min(80, getDodge() + (chaRead.tier >= 3 ? 10 : 0));
-
-          if (Math.random() * 100 < dodgeChance) {
+          if ((live.sidestep || 0) > 0) {
+            live.sidestep -= 1;
+            live.flankReady = true;
             AudioEngine.sfx.dodge();
-            queueUnitAnim('hero', 'anim-dodge-hop');
-            spawnFloat(hPos.x, hPos.y - 24, 'DODGE!', '#38bdf8');
-            setCombatBanner(`💨 Dodged ${e.name}'s ${mv.name}!`, 'player');
-            logC(`${e.name} (${mv.name}) — DODGED!`, 'player');
+            const awayDir = live.heroTile < e.tile ? -1 : 1;
+            const hopDest = live.heroTile + awayDir;
+            let moveNote = '';
+            if (hopDest >= 1 && hopDest <= 5 && getOccupantAt(hopDest) === null) {
+              live.heroTile = hopDest;
+              queueUnitAnim('hero', awayDir > 0 ? 'anim-step-right' : 'anim-step-left');
+              moveNote = ` & hopped to T${hopDest}`;
+            } else if (tileDist(live.heroTile, e.tile) === 1) {
+              const oldH = live.heroTile;
+              live.heroTile = e.tile;
+              e.tile = oldH;
+              queueUnitAnim('hero', awayDir < 0 ? 'anim-vault-right' : 'anim-vault-left');
+              queueUnitAnim(e.uid, awayDir < 0 ? 'anim-swap-left' : 'anim-swap-right');
+              moveNote = ` & Vault-Swapped to T${live.heroTile}`;
+            } else {
+              queueUnitAnim('hero', 'anim-dodge-hop');
+            }
+            updateHeroFacing();
+            spawnFloat(hPos.x, hPos.y - 24, '💨 SIDESTEP!', '#38bdf8');
+            setCombatBanner(`💨 Sidestepped ${e.name}'s ${mv.name}${moveNote} (⚡ FLANK CRIT next turn)!`, 'gold');
+            logC(`💨 SIDESTEPPED ${e.name} (${mv.name})${moveNote} — ⚡ FLANK CRIT primed!`, 'gold');
           } else {
             let dmg = Math.max(1, raw - getDef());
             if (state.hero.raceId === 'dwarf') dmg = Math.max(1, Math.round(dmg * 0.85));
@@ -1720,7 +1749,7 @@ function checkCombatEnd() {
   clearCombatOverlays();
   setDockMode('explore');
   AudioEngine.startMusic('explore'); AudioEngine.sfx.victory();
-  if (state.hallucinate > 0) { state.hallucinate--; if (Math.random()*100 < 35 + getStat('luck')*8) awardNextLead(); }
+  if (state.hallucinate > 0) { state.hallucinate--; awardNextLead(); }
 
   if (enc.isTutorial) {
     const tutScraps = enc.scraps + bonusScraps;
@@ -1808,14 +1837,14 @@ function checkCombatEnd() {
   let scrapMult = cls === 'rogue' ? 1.25 : 1;
   const roccoActive = (state.activeCompanion === 'ted' && state.companions?.ted?.bonded);
   if (roccoActive) scrapMult += 0.2;
-  const gravyScraps = (state.hero.equip.amulet === 'gravy_boat') ? 3 : 0;
+  const gravyScraps = hasJewelrySynergy('gravy_boat') ? 4 : 0;
   const totalScraps = Math.round(enc.scraps * scrapMult) + bonusScraps + gravyScraps;
   const totalXp = enc.xp + bonusXp;
   state.scraps += totalScraps;
 
   const lootedItems = [];
   const dropId = pickEncounterDrop(enc);
-  if (dropId && (dropId === 'ted_barrel' || dropId === 'relic_censer' || sparedNames.length > 0 || Math.random() < 0.78 + getStat('luck') * 0.04)) {
+  if (dropId && (dropId === 'ted_barrel' || dropId === 'relic_censer' || sparedNames.length > 0 || Math.random() < 0.85)) {
     state.inventory.push(dropId);
     lootedItems.push(dropId);
   }
@@ -1830,7 +1859,7 @@ function checkCombatEnd() {
   const extraBadges = [];
   if (cls === 'rogue') extraBadges.push('🥧 Slippery Fingers +25% 🪙');
   if (roccoActive) extraBadges.push('🐀 Rocco Scrap Hound +20% 🪙');
-  if (gravyScraps) extraBadges.push('🏺 Gravy-Boat +3 🪙');
+  if (gravyScraps) extraBadges.push('🏺 Gravy-Boat +4 🪙');
   if (cls === 'true_priest' && sparedNames.length > 0) extraBadges.push(`🕊 Mercy's Grace (+${bonusXp} XP, +${bonusScraps} 🪙)`);
   if (cls === 'anti_priest' && bonusXp > 0) extraBadges.push(`💥 Zealot's Torment (+${bonusXp} XP, +${bonusScraps} 🪙)`);
 
@@ -1870,7 +1899,9 @@ function renderCombatUI() {
   if (h.mn <= 0) hBuffs.push({ t: '☠ EXHAUSTED', cls: 'bad', desc: '0 MN: 1 AP, -2 rolls, NO passive WIS regen!' });
   if (c.block > 0) hBuffs.push({ t: `🛡 BLK ${c.block}`, cls: 'good', desc: `Blocks ${c.block} damage.` });
   if (c.braced) hBuffs.push({ t: '⚓ BRACED', cls: 'good', desc: 'Immune to enemy Push/Pull & halves Collision Bonk dmg until next turn.' });
-  if (c.tempDodge > 0) hBuffs.push({ t: `💨 +${c.tempDodge}% DDG`, cls: 'moss', desc: `Total Dodge this turn: ${getDodge()}%.` });
+  if ((c.sidestep || 0) > 0) hBuffs.push({ t: `💨 SIDESTEP ×${c.sidestep}`, cls: 'moss', desc: 'Automatically evades the next enemy hit, hops 1 tile, and primes ⚡ FLANK CRIT!' });
+  if (c.flankReady) hBuffs.push({ t: `⚡ FLANK CRIT`, cls: 'gold', desc: `Your next attack is a guaranteed ${getCritMult()}× Spatial Crit!` });
+  if (getHollowBonus() > 0) hBuffs.push({ t: `🦴 HOLLOW +${getHollowBonus()}`, cls: 'bad', desc: `Satiety ${state.satiety}: +${getHollowBonus()} Piercing dmg on every attack!` });
   if (c.bonusNextDmg > 0) hBuffs.push({ t: `⚔ +${c.bonusNextDmg} NEXT`, cls: 'gold', desc: `+${c.bonusNextDmg} damage on your next attack.` });
   if (c.auditedTurns > 0) hBuffs.push({ t: `👁 MARKED ${c.auditedTurns}T`, cls: 'bad', desc: '+2 incoming damage.' });
   if (c.orcSurgeTurns > 0) hBuffs.push({ t: `🔥 SURGE ${c.orcSurgeTurns}T`, cls: 'gold', desc: '+30% dmg & healing.' });
@@ -1927,7 +1958,7 @@ function renderCombatUI() {
       if (intel.tier >= 3) {
         intTxt = `★ ${plan.summaryNames}`;
         intCls = plan.primary.type;
-        intBody = `${plan.actions.map(a => a.desc).join(' | ')} | ★ Next turn: ${nextPlan.summaryNames} (+10% Dodge!)`;
+        intBody = `${plan.actions.map(a => a.desc).join(' | ')} | ★ Next turn: ${nextPlan.summaryNames} (+2 Auto-Block!)`;
       } else if (intel.tier >= 2) {
         intTxt = plan.summaryNames;
         intCls = plan.primary.type;
@@ -2009,11 +2040,10 @@ function renderCombatUI() {
     ${(() => {
       const fi = getFleeInfo();
       if (!fi.allowed) return '';
-      const fDis = locked || !fi.atWall || c.ap < 2 || c.usedAnchors.flee;
-      const fLabel = fi.atWall ? `🏃 Flee (${fi.pct}%)` : '🏃 Flee (T1/T5)';
-      const fTag = c.usedAnchors.flee ? '<span class="status-tag used">TRIED</span>' : '<span class="status-tag">2 AP</span>';
-      const fBody = fi.atWall ? fi.breakdown : 'Move to a corridor exit wall (Tile 1 or Tile 5) to attempt escaping this fight (2 AP, DEX + LUCK/2 check).';
-      return `<button class="btn anchor-btn ${fi.atWall && !fDis ? 'btn-crimson' : ''}" onclick="attemptFlee()" ${fDis ? 'disabled' : ''} data-tt-title="Flee From Corridor Wall (${fi.pct}%)" data-tt-sub="2 AP • Tile 1 or Tile 5 • DEX + LUCK/2" data-tt-body="${fBody}"><span>${fLabel}</span>${fTag}</button>`;
+      const fDis = locked || !fi.canBolt || c.ap < fi.apCost;
+      const fLabel = !fi.atWall ? '🏃 Flee (T1/T5)' : (fi.canBolt ? '🏃 Flee ✓' : '🏃 Pinned!');
+      const fTag = `<span class="status-tag">${fi.apCost} AP</span>`;
+      return `<button class="btn anchor-btn ${fi.canBolt && !fDis ? 'btn-crimson' : ''}" onclick="attemptFlee()" ${fDis ? 'disabled' : ''} data-tt-title="Wall Flee (${fi.apCost} AP)" data-tt-sub="Deterministic • Tile 1 or Tile 5 • -1 Satiety" data-tt-body="${fi.reason}"><span>${fLabel}</span>${fTag}</button>`;
     })()}
   `;
 

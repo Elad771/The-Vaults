@@ -4,7 +4,7 @@
 function previewStats() {
   const cls = CLASSES[draft.classId === 'priest' ? 'true_priest' : draft.classId] || CLASSES.knight;
   const r = RACES[draft.raceId];
-  const st = { str: 2, dex: 2, wis: 2, cha: 2, luck: 2 };
+  const st = { str: 2, dex: 2, wis: 2, cha: 2 };
   Object.entries(cls.mods).forEach(([k, v]) => st[k] += v);
   Object.entries(r.mods).forEach(([k, v]) => st[k] += v);
   if (draft.raceId === 'human') st[draft.humanBonus] += 1;
@@ -36,7 +36,7 @@ function showCreate() {
         <div class="preview-svg">${svgHero(pClsId, draft.raceId, eq)}</div>
         <div class="preview-stats-col">
           <div class="display" style="color:var(--gold); font-size:13px; margin-bottom:2px;">${RACES[draft.raceId].name} ${clsDisplayName}</div>
-          ${['str','dex','wis','cha','luck'].map(k => `
+          ${['str','dex','wis','cha'].map(k => `
             <div class="stat-row" data-tt-title="${STAT_META[k].name}" data-tt-body="${STAT_META[k].desc}">
               <span style="width:62px; font-weight:700; display:inline-flex; align-items:center; gap:5px;">${statIcon(k, 14)} ${k.toUpperCase()}</span>
               <div class="stat-bar"><div style="width:${Math.min(100, st[k]*16)}%;"></div></div>
@@ -97,7 +97,7 @@ function showCreate() {
           ${draft.raceId === 'human' ? `
             <div class="panel-2" style="padding:7px 10px; margin-top:8px; display:flex; align-items:center; gap:7px; flex-wrap:wrap;">
               <span style="color:var(--gold); font-weight:600;">Human Bonus (+1):</span>
-              ${['str','dex','wis','cha','luck'].map(s => `<button class="btn btn-sm ${draft.humanBonus===s?'btn-moss':''}" onclick="setDraft('humanBonus','${s}')">${statIcon(s, 13)} ${s.toUpperCase()}</button>`).join('')}
+              ${['str','dex','wis','cha'].map(s => `<button class="btn btn-sm ${draft.humanBonus===s?'btn-moss':''}" onclick="setDraft('humanBonus','${s}')">${statIcon(s, 13)} ${s.toUpperCase()}</button>`).join('')}
             </div>
           ` : ''}
         </div>
@@ -266,7 +266,7 @@ window.dropIntoVault = () => {
 
 function startNewRun() {
   const cls = CLASSES[draft.finalClassId], race = RACES[draft.raceId];
-  const baseStats = { str: 2, dex: 2, wis: 2, cha: 2, luck: 2 };
+  const baseStats = { str: 2, dex: 2, wis: 2, cha: 2 };
   Object.entries(cls.mods).forEach(([k, v]) => baseStats[k] += v);
   Object.entries(race.mods).forEach(([k, v]) => baseStats[k] += v);
   if (race.id === 'human') baseStats[draft.humanBonus] += 1;
@@ -289,7 +289,7 @@ function startNewRun() {
     },
     inventory: ['stale_hardtack', 'pocket_sand'],
     vialCharges: { holy_grease: 1 },
-    humanReroll: race.id === 'human',
+    humanGrit: race.id === 'human',
     companions: {
       ted: { bond: cls.id === 'knight' ? 1 : 0, bonded: false, gear: null, romanced: false, arcStage: 0 },
       gregory: { bond: cls.id === 'knight' ? 1 : 0, bonded: false, gear: null, romanced: false, arcStage: 0 }
@@ -701,7 +701,7 @@ function openGearDrawer() {
     <div class="doll-layout">
       <div class="panel-2" style="padding:10px; display:flex; flex-direction:column; gap:8px;">
         <div style="display:flex; justify-content:space-between; font-size:11.5px; color:var(--muted); flex-wrap:wrap; gap:4px;">
-          <span>DEF <strong>${getDef()}</strong> • DODGE <strong style="color:var(--moss);">${getDodge()}%</strong> • CRIT <strong style="color:var(--gold);">${getCrit()}%</strong></span>
+          <span>DEF <strong>${getDef()}</strong> • START SIDESTEP <strong style="color:var(--moss);">💨 ${getStartingSidesteps()}</strong> • SPATIAL CRIT <strong style="color:var(--gold);">${getCritMult()}×</strong></span>
           <span>Drag Rings / Light Gear to Swap</span>
         </div>
         <div class="doll-grid">
@@ -938,6 +938,22 @@ function openJournal(tab = 'story') {
         <p style="font-style:italic;">"${evolved}"</p>
       </div>
       ${dilHtml}
+      <div class="panel-2" style="padding:8px 10px; margin-bottom:10px; border-color:var(--border-hi);">
+        <div class="display" style="font-size:11px; color:var(--gold); margin-bottom:6px;">🗺 CHAPTER I DISTRICT COVERAGE &amp; SECRETS (${(state.secretsFound?.length || 0) + (state.flags?.dumbwaiter_found ? 1 : 0)}/4 Secrets Found)</div>
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:7px;">
+          ${Object.values(CH1_DISTRICTS).map(d => {
+            const p = getDistrictProgress()[d.id] || { seen: 0, total: 1, pct: 0 };
+            const isHere = state.currentDistrict === d.id;
+            return `<div style="background:#0f1722; border:1px solid ${isHere ? d.accent : 'var(--border)'}; border-radius:6px; padding:6px 8px;">
+              <div style="display:flex; justify-content:space-between; font-size:11px; font-weight:700; color:${d.accent};">
+                <span>${isHere ? '📍 ' : ''}${d.shortName}</span><span>${p.pct}%</span>
+              </div>
+              <div class="mini-bar" style="margin-top:4px; height:6px;"><div style="background:${d.accent}; width:${p.pct}%;"></div></div>
+              <div style="font-size:10px; color:var(--muted); margin-top:3px;">${p.seen}/${p.total} locations visited</div>
+            </div>`;
+          }).join('')}
+        </div>
+      </div>
       <h4 class="display" style="color:var(--gold); margin-bottom:6px;">Quests</h4>` +
       state.quests.map(q => `<div class="panel-2" style="padding:7px 9px; margin-bottom:6px;"><strong>${q.done?'✅ ':'📜 '}${q.title}</strong><div style="font-size:12px; color:var(--muted);">${q.desc}</div></div>`).join('') +
       `<h4 class="display" style="color:var(--violet); margin:10px 0 6px;">Discovered Lead Artifacts (${state.discoveredLeads.length}/${LEAD_ARTIFACTS.length} • Need 5 for Boss)</h4>` +
@@ -956,7 +972,7 @@ function openJournal(tab = 'story') {
           <div class="display" style="font-size:15px; color:var(--gold);">Lv ${h.level} ${cls.name} — ${race.name}</div>
           <div style="font-size:12px; color:var(--muted); margin:3px 0 7px;">XP: ${h.xp}/${reqXp} • HP: ${h.hp}/${h.maxHp} • MN: ${h.mn}/${h.maxMn} • Spared: ${state.sparedCount || 0} • Shatter Kills: ${state.shatterKills || 0}</div>
           <div style="display:flex; gap:6px; flex-wrap:wrap;">
-            ${['str','dex','wis','cha','luck'].map(k => `<span class="pill" data-tt-title="${STAT_META[k].name}" data-tt-body="${STAT_META[k].desc}">${k.toUpperCase()} <strong>${getStat(k)}</strong></span>`).join('')}
+            ${['str','dex','wis','cha'].map(k => `<span class="pill" data-tt-title="${STAT_META[k].name}" data-tt-body="${STAT_META[k].desc}">${k.toUpperCase()} <strong>${getStat(k)}</strong></span>`).join('')}
           </div>
         </div>
       </div>
@@ -978,6 +994,9 @@ function openJournal(tab = 'story') {
         <div>• <strong style="color:var(--gold);">Charged (≥80% MN):</strong> +1 AP/turn (applies to Hero &amp; Enemies).</div>
         <div>• <strong style="color:var(--crimson);">Exhausted (0 MN):</strong> Locked to 1 AP max; excess drain on enemies deals direct <strong>Shatter HP dmg</strong>!</div>
         <div>• <strong style="color:var(--emerald);">🕊 Spare (1 AP):</strong> Available on any enemy at 0 MN for peaceful victory &amp; mercy rewards.</div>
+        <div>• <strong style="color:var(--moss);">💨 Sidestep:</strong> Automatically evades the next enemy hit, hops 1 tile, and primes <strong>⚡ Flank Crit</strong>!</div>
+        <div>• <strong style="color:var(--gold);">⚡ Spatial Crits (${getCritMult()}×):</strong> Guaranteed after Vault-Swap/Sidestep, hitting an adjacent Challenged foe, or breaking a 0-MN foe with a 2-AP/Piercing attack.</div>
+        <div>• <strong style="color:var(--crimson);">⚠ Δ-Strain Checks:</strong> Below-threshold checks stay clickable with exact Δ-scaled strain penalties (and high-value vaults can be forced through for extra strain!).</div>
       </div>`;
   } else if (tab === 'moss') {
     html = Object.values(MOSSES).map(m => `<div class="panel-2" style="padding:7px 9px; margin-bottom:6px;"><strong style="color:${m.color};">${m.name}</strong>: ${state.knownMosses.includes(m.id)?m.known:'???'}</div>`).join('');

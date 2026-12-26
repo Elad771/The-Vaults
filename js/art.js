@@ -18,11 +18,10 @@ function statIcon(k, size = 15) {
 }
 
 const STAT_META = {
-  str: { name: 'Strength', desc: 'Scales Heavy weapons • +1 Block on Guard per 2 STR • +2 HP moss/rest healing per 2 STR • Physical checks.' },
-  dex: { name: 'Dexterity', desc: 'Scales Light/Finesse weapons • +3% Dodge per point • Stealth, lockpicking & trap checks.' },
-  wis: { name: 'Wisdom', desc: 'Scales Relics • +1 passive MN/turn per 3 WIS (off at 0 MN) • Scales against Room Secrecy (0-1: Aura, +2: Exact, +4: Insight Bonus).' },
-  cha: { name: 'Charisma', desc: 'Scales Bard gear • Scales against Enemy Cunning (0-1: Type, +2: Exact Move, +4: Next-Turn Read & +10% Dodge) • Merchant Discount.' },
-  luck: { name: 'Luck', desc: '+4% Crit Chance per point • Better loot drops & hallucinatory Lead visions.' }
+  str: { name: 'Strength', desc: 'Scales Heavy weapons • +1 Block on Guard per 2 STR • +2 HP moss/rest per 2 STR • Deterministic STR feats.' },
+  dex: { name: 'Dexterity', desc: 'Scales Light/Finesse weapons • DEX 4+: Start combat with +1 💨 Sidestep & easier Wall Flee • Deterministic DEX feats.' },
+  wis: { name: 'Wisdom', desc: 'Scales Relics & Guild Magic • +1 passive MN/turn per 3 WIS (off at 0 MN) • Pathway & Trap Intel • Deterministic WIS feats.' },
+  cha: { name: 'Charisma', desc: 'Scales Bard gear • Reads Enemy Multi-AP Intents (Tier 3 = +2 Auto-Block/turn) • Merchant Discounts • Deterministic CHA persuasion.' }
 };
 
 function renderArtOrPng(pngPath, fallbackSvg) {
