@@ -209,7 +209,7 @@ const SceneEngine = (() => {
     layer.innerHTML = `
       <svg viewBox="0 0 960 360" preserveAspectRatio="xMidYMid meet" width="100%" height="100%" class="scene-svg" style="overflow:visible;">
         ${bgSvg}
-        ${sceneId ? `<image href="assets/art/scenes/${sceneId}.png" x="0" y="0" width="960" height="360" preserveAspectRatio="xMidYMid slice" onerror="this.remove()"/>` : ''}
+        ${(typeof ENABLE_PNG_ART !== 'undefined' && ENABLE_PNG_ART && sceneId) ? `<image href="assets/art/scenes/${sceneId}.png" x="0" y="0" width="960" height="360" preserveAspectRatio="xMidYMid slice" onerror="this.remove()"/>` : ''}
         ${title ? `
           <rect x="355" y="6" width="250" height="23" rx="4" fill="rgba(14,19,27,0.9)" stroke="#33455c" stroke-width="1.5"/>
           <text x="480" y="21.5" text-anchor="middle" fill="#e0a84b" font-family="Cinzel,serif" font-size="11.5" font-weight="700">${title}</text>
@@ -551,7 +551,7 @@ function renderSanctuaryScene(priceFn, onRest, onStash, onBuy, onLeave, restoreA
 // 2. RODENT BLACK MARKET COUNTER SCENE (Zero clipping, bubble sits cleanly ABOVE Rat Fence's head!)
 function renderBlackMarketScene(priceFn, onHeistTalk, onBuy, onLeave, restoreActionsFn) {
   ensureShopVisit('rat_market');
-  const wares = ['martyr_ring', 'long_sling', 'parrying_cleaver', 'gamblers_cane', 'fungal_hood', 'ram_pole', 'echo_mandolin', 'drain_halberd'];
+  const wares = ['expedition_pack', 'martyr_ring', 'long_sling', 'parrying_cleaver', 'gamblers_cane', 'fungal_hood', 'echo_mandolin', 'drain_halberd'];
   const hotspots = [
     {
       id: 'rat_fence', x: 205, y: 215,

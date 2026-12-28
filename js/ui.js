@@ -204,7 +204,7 @@ window.showPrologue = (classKey, frameIdx = 0) => {
     <div class="prologue-card">
       <div class="prologue-art">
         ${f.svg}
-        <img class="prologue-png-overlay" src="assets/art/prologue/${classKey}_${frameIdx + 1}.png" alt="" onerror="this.remove()">
+        ${(typeof ENABLE_PNG_ART !== 'undefined' && ENABLE_PNG_ART) ? `<img class="prologue-png-overlay" src="assets/art/prologue/${classKey}_${frameIdx + 1}.png" alt="" onerror="this.remove()">` : ''}
       </div>
       <div class="prologue-caption">${f.caption}</div>
     </div>
@@ -277,8 +277,9 @@ function startNewRun() {
 
   state = {
     difficulty: selectedDiff,
-    maxStrikes: selectedDiff === 'ironman' ? 1 : (selectedDiff === 'hardcore' ? 2 : 3),
-    strikes: 0, satiety: 10, slowHunger: 0, trueSight: 0, hallucinate: 0,
+    chapter: 1,
+    maxStrikes: (DIFFICULTY_CONFIG[selectedDiff] || DIFFICULTY_CONFIG.standard).maxStrikes,
+    strikes: 0, satiety: (DIFFICULTY_CONFIG[selectedDiff] || DIFFICULTY_CONFIG.standard).baseMaxSat, slowHunger: 0, trueSight: 0, hallucinate: 0,
     leads: 0, discoveredLeads: [], scraps: 15, stashedScraps: 0,
     mossBag: { blue: 2, sludge: 0, gorge: 0, neon: 0, rot: 0 },
     knownMosses: ['blue'],
@@ -1004,7 +1005,8 @@ function openJournal(tab = 'story') {
         <div>• <strong style="color:var(--emerald);">🕊 Spare (1 AP):</strong> Available on any enemy at 0 MN for peaceful victory &amp; mercy rewards.</div>
         <div>• <strong style="color:var(--moss);">💨 Sidestep:</strong> Automatically evades the next enemy hit, hops 1 tile, and primes <strong>⚡ Flank Crit</strong>!</div>
         <div>• <strong style="color:var(--gold);">⚡ Spatial Crits (${getCritMult()}×):</strong> Guaranteed after Vault-Swap/Sidestep, hitting an adjacent Challenged foe, or breaking a 0-MN foe with a 2-AP/Piercing attack.</div>
-        <div>• <strong style="color:var(--crimson);">⚠ Δ-Strain Checks:</strong> Below-threshold checks stay clickable with exact Δ-scaled strain penalties (and high-value vaults can be forced through for extra strain!).</div>
+        <div>• <strong style="color:var(--amber);">🍖/🦴 Dual-Aura Hunger:</strong> Top 3 Satiety = Well-Fed (+Block every turn). Bottom = Hollow (+Piercing dmg, +Brittle taken). Overlapping Sweet Spot grants both &amp; cancels Brittle!</div>
+                <div>• <strong style="color:var(--crimson);">⚠ Δ-Strain Checks:</strong> Below-threshold checks stay clickable with exact Δ-scaled strain penalties (and high-value vaults can be forced through for extra strain!).</div>
       </div>`;
   } else if (tab === 'moss') {
     html = Object.values(MOSSES).map(m => `<div class="panel-2" style="padding:7px 9px; margin-bottom:6px;"><strong style="color:${m.color};">${m.name}</strong>: ${state.knownMosses.includes(m.id)?m.known:'???'}</div>`).join('');

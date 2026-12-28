@@ -1,3 +1,6 @@
+// Master PNG Toggle: set to true when final calibrated PNG batches are ready
+const ENABLE_PNG_ART = false;
+
 /* ============================================================================
    2. DISTINCT SVG STAT ICONS (BOLD OPEN EYE FOR WIS) & ARTWORK
    ============================================================================ */
@@ -279,6 +282,7 @@ function svgEnemy(sprite) {
     </g></svg>`
   };
   const raw = map[sprite] || map.ogre;
+  if (!ENABLE_PNG_ART) return raw;
   const inner = stripSvgWrap(raw);
   return `<svg viewBox="-45 -45 90 90"><g class="svg-fb">${inner}</g><g transform="scale(-1,1)"><image href="assets/art/enemies/${sprite}.png" x="-44" y="-44" width="88" height="88" preserveAspectRatio="xMidYMid meet" onload="this.parentNode.parentNode.querySelector('.svg-fb')?.remove()" onerror="this.parentNode.remove()"/></g></svg>`;
 }
@@ -311,7 +315,8 @@ function svgIcon(k) {
     ore: `<svg viewBox="0 0 48 48"><polygon points="10,34 16,14 30,11 39,23 35,36 16,38" fill="#64748b" stroke="#0b1017" stroke-width="2.5"/><polygon points="18,22 28,16 33,24 24,31" fill="#cbd5e1" opacity="0.8"/><circle cx="29" cy="27" r="2.5" fill="#e0a84b"/></svg>`,
     part: `<svg viewBox="0 0 48 48"><path d="M14 34 Q12 16 24 11 Q36 16 34 34 Q24 39 14 34 Z" fill="#5e3a6e" stroke="#0b1017" stroke-width="2.5"/><path d="M19 26 Q24 18 29 26" fill="none" stroke="#38bdf8" stroke-width="3" stroke-linecap="round"/><circle cx="24" cy="30" r="3" fill="#a774e8"/></svg>`,
     sling: `<svg viewBox="0 0 48 48"><path d="M12 36 Q18 14 36 12" fill="none" stroke="#87502c" stroke-width="3.5" stroke-linecap="round"/><path d="M12 36 Q32 30 36 12" fill="none" stroke="#d4a373" stroke-width="2.5"/><ellipse cx="36" cy="12" rx="6" ry="4.5" fill="#64748b" stroke="#0b1017" stroke-width="2"/><circle cx="36" cy="12" r="2" fill="#fde047"/></svg>`,
-    gravy_boat: `<svg viewBox="0 0 48 48"><g class="svg-fb"><path d="M8 28 Q24 38 40 26 L44 18 Q24 23 6 18 Z" fill="#e0a84b" stroke="#0b1017" stroke-width="2"/><circle cx="24" cy="18" r="4" fill="#38bdf8"/></g><image href="assets/art/secrets/gravy_boat.png" x="1" y="1" width="46" height="46" preserveAspectRatio="xMidYMid meet" onload="this.parentNode.querySelector('.svg-fb')?.remove()" onerror="this.remove()"/></svg>`
+    gravy_boat: `<svg viewBox="0 0 48 48"><g class="svg-fb"><path d="M8 28 Q24 38 40 26 L44 18 Q24 23 6 18 Z" fill="#e0a84b" stroke="#0b1017" stroke-width="2"/><path d="M38 19 Q45 18 43 26 Q40 30 34 27" fill="none" stroke="#e0a84b" stroke-width="2.5"/><circle cx="24" cy="19" r="4.5" fill="#38bdf8"/></g>${ENABLE_PNG_ART ? `<image href="assets/art/secrets/gravy_boat.png" x="1" y="1" width="46" height="46" preserveAspectRatio="xMidYMid meet" onload="this.parentNode.querySelector('.svg-fb')?.remove()" onerror="this.remove()"/>` : ''}</svg>`,
+    pack: `<svg viewBox="0 0 48 48"><rect x="11" y="14" width="26" height="24" rx="5" fill="#7c4a26" stroke="#0b1017" stroke-width="2.5"/><path d="M16 14 V10 Q24 6 32 10 V14" fill="none" stroke="#e0a84b" stroke-width="3"/><rect x="15" y="20" width="18" height="10" rx="2" fill="#5e361a" stroke="#e0a84b" stroke-width="1.8"/><circle cx="24" cy="25" r="2.2" fill="#fde047"/></svg>`
   };
   return m[k] || m.sword;
 }
@@ -321,6 +326,7 @@ function svgIcon(k) {
    ============================================================================ */
 // PNG-Ready Asset Hook: renders optional PNG cleanly over SVG fallback (auto-removes if PNG missing)
 function pngSvgLayer(assetPath, x, y, w, h, svgFallback) {
+  if (!ENABLE_PNG_ART) return `<g>${svgFallback}</g>`;
   return `<g><g class="svg-fb">${svgFallback}</g><image href="${assetPath}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid meet" onload="this.parentNode.querySelector('.svg-fb')?.remove()" onerror="this.remove()"/></g>`;
 }
 
@@ -524,8 +530,7 @@ function renderStageBg() {
       <path d="M670 290 L670 120 Q795 25 920 120 L920 290 Z" fill="#090e15" stroke="#223144" stroke-width="5"/>
       <rect x="0" y="280" width="960" height="80" fill="#16202e" stroke="#0b1017" stroke-width="3"/>
     </g>
-    <image href="assets/art/districts/${distId}.png" x="0" y="0" width="960" height="360" preserveAspectRatio="xMidYMid slice" opacity="0.72" onload="this.parentNode.querySelector('.svg-fb')?.remove()" onerror="this.remove()"/>
-    <rect width="960" height="360" fill="rgba(8,12,18,0.28)"/>
+    ${ENABLE_PNG_ART ? `<image href="assets/art/districts/${distId}.png" x="0" y="0" width="960" height="360" preserveAspectRatio="xMidYMid slice" opacity="0.72" onload="this.parentNode.querySelector('.svg-fb')?.remove()" onerror="this.remove()"/><rect width="960" height="360" fill="rgba(8,12,18,0.28)"/>` : ''}
   `;
 }
 
@@ -765,7 +770,7 @@ function renderVisualIntersection(picked) {
       <rect x="-1200" y="288" width="3360" height="472" fill="${curDist.floorFill}" stroke="#0b1017" stroke-width="3"/>
       <ellipse cx="480" cy="336" rx="220" ry="12" fill="#38bdf8" opacity="0.09"/>
     </g>
-    <image href="assets/art/districts/${curDist.id}.png" x="0" y="0" width="960" height="360" preserveAspectRatio="xMidYMid slice" opacity="0.82" onload="this.parentNode.querySelector('.svg-fb')?.remove()" onerror="this.remove()"/>
+    ${ENABLE_PNG_ART ? `<image href="assets/art/districts/${curDist.id}.png" x="0" y="0" width="960" height="360" preserveAspectRatio="xMidYMid slice" opacity="0.82" onload="this.parentNode.querySelector('.svg-fb')?.remove()" onerror="this.remove()"/>` : ''}
     <rect x="345" y="8" width="270" height="24" rx="4" fill="rgba(14,19,27,0.92)" stroke="${curDist.accent}" stroke-width="1.6"/>
     <text x="480" y="24" text-anchor="middle" fill="${curDist.accent}" font-family="Cinzel,serif" font-size="11.5" font-weight="700">${layoutTitle}</text>
     ${arches}
@@ -838,7 +843,7 @@ function svgTerrainPlate(tId) {
       <line x1="124" y1="18" x2="124" y2="50" stroke="#2c1f44" stroke-width="3"/>
     </svg>`;
   }
-  return `<div class="terrain-plate">${svg}<img src="${def.png}" class="terrain-plate-png" alt="" onload="this.previousElementSibling?.remove()" onerror="this.remove()"/></div>`;
+  return `<div class="terrain-plate">${svg}${ENABLE_PNG_ART ? `<img src="${def.png}" class="terrain-plate-png" alt="" onload="this.previousElementSibling?.remove()" onerror="this.remove()"/>` : ''}</div>`;
 }
 
 /* ==================== M8.6 MACRO VERTICAL CROSS-SECTION (MONARCH -> STARVED GARDENER) ==================== */

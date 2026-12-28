@@ -60,6 +60,7 @@ function migrateState(s) {
   if (typeof s.humanGrit !== 'boolean') s.humanGrit = !!s.humanReroll || (s.hero?.raceId === 'human');
   if (s.hero?.baseStats && 'luck' in s.hero.baseStats) delete s.hero.baseStats.luck;
   if (s.hero && !Array.isArray(s.hero.perks)) s.hero.perks = [];
+  if (typeof s.chapter !== 'number') s.chapter = 1;
   return s;
 }
 function showToast(msg) {
@@ -150,13 +151,15 @@ function addAffliction(id, customRooms = null) {
   showToast(`${def.icon} Afflicted: ${def.name} (${rooms} rooms)!`);
   updateHUD();
 }
-function clearAllAfflictions(silent = false) {
-  if (!state?.afflictions?.length) return false;
-  const had = state.afflictions.length;
-  state.afflictions = [];
-  if (!silent && had > 0) showToast('✨ Cured all afflictions!');
+function clearAllAfflictions(silent = false, maxCount = 99) {
+  if (!state?.afflictions?.length || maxCount <= 0) return 0;
+  const before = state.afflictions.length;
+  if (maxCount >= before) state.afflictions = [];
+  else state.afflictions.splice(0, maxCount);
+  const cured = before - state.afflictions.length;
+  if (!silent && cured > 0) showToast(cured === before ? '✨ Cured all afflictions!' : `✨ Cured ${cured} affliction(s)!`);
   updateHUD();
-  return had > 0;
+  return cured;
 }
 function tickAfflictionsOnTravel() {
   if (!state?.afflictions?.length) return;
@@ -190,10 +193,61 @@ function hasPerk(perkId) {
 function getCritMult() {
   return state?.hero?.raceId === 'elf' ? 1.75 : 1.5;
 }
+function getDiffCfg() {
+  const k = state?.difficulty || 'standard';
+  return (typeof DIFFICULTY_CONFIG !== 'undefined' && DIFFICULTY_CONFIG[k])
+    ? DIFFICULTY_CONFIG[k]
+    : { id: 'standard', label: 'Easy', maxStrikes: 3, baseMaxSat: 11, dcBump: 0, highDcBump: 0, strainMult: 2, lvlHealPct: 0.60, campCureCount: 99, campHealMult: 1.0, enemyDmgBonus: 0, vendorMult: 1.0, trapSecBump: 0 };
+}
+
+function hasExpeditionPack() {
+  if (!state?.hero?.equip) return false;
+  return Object.values(state.hero.equip).some(id => id && ITEMS[id]?.packPassive);
+}
+
+function getMaxSatiety() {
+  const cfg = getDiffCfg();
+  const ch = state?.chapter || 1;
+  const gearMaxSat = typeof getEquipBonus === 'function' ? getEquipBonus('maxSat') : 0;
+  return Math.max(4, cfg.baseMaxSat - (ch - 1) + gearMaxSat);
+}
+
+function getHungerState() {
+  const ch = state?.chapter || 1;
+  const maxSat = getMaxSatiety();
+  const sat = Math.max(0, Math.min(maxSat, state?.satiety ?? maxSat));
+  const hollowMax = Math.min(maxSat, 2 + ch);
+  const wellFedMin = Math.max(1, maxSat - 2);
+  const isHollow = sat >= 1 && sat <= hollowMax;
+  const isWellFed = sat >= wellFedMin && sat <= maxSat;
+  const isSweetSpot = isHollow && isWellFed;
+  const hasOverlap = hollowMax >= wellFedMin;
+  const wellFedBlock = 1 + ch;
+  const hollowPierce = ch;
+  const brittleDmg = (isHollow && !isWellFed) ? (ch >= 3 ? 2 : 1) : 0;
+  return { sat, maxSat, hollowMax, wellFedMin, isHollow, isWellFed, isSweetSpot, hasOverlap, wellFedBlock, hollowPierce, brittleDmg };
+}
+
 function getHollowBonus() {
-  if (!state) return 0;
-  if (state.satiety > 3) return 0;
-  return state.chapter >= 3 ? 3 : (state.chapter === 2 ? 2 : 1);
+  const hs = getHungerState();
+  return hs.isHollow ? hs.hollowPierce : 0;
+}
+
+function showChapterHungerShift(newCh, atmosLine) {
+  const hs = getHungerState();
+  const sweetTxt = hs.hasOverlap
+    ? `✨ Sweet Spot Unlocked at Satiety <strong>${hs.wellFedMin}${hs.wellFedMin === hs.hollowMax ? '' : '–' + hs.hollowMax}</strong> (Both bonuses active &amp; Brittle canceled!)`
+    : `Hollow (1–${hs.hollowMax}) and Well-Fed (${hs.wellFedMin}–${hs.maxSat}) are drawing closer...`;
+  openModal(`CHAPTER ${newCh} • THE VAULTS TIGHTEN`, [], `
+    <p style="font-style:italic; color:var(--moss); border-left:3px solid var(--moss); padding-left:9px; margin-bottom:10px;">"${atmosLine}"</p>
+    <div class="panel-2" style="padding:10px 12px; display:flex; flex-direction:column; gap:6px;">
+      <div><strong>Max Satiety:</strong> <span style="color:var(--gold);">${hs.maxSat}</span> (-1 from deeper descent)</div>
+      <div><strong>🍖 Well-Fed (${hs.wellFedMin}–${hs.maxSat}):</strong> +${hs.wellFedBlock} Block at the start of every turn.</div>
+      <div><strong>🦴 Hollow (1–${hs.hollowMax}):</strong> +${hs.hollowPierce} Piercing dmg (Brittle: +${newCh >= 3 ? 2 : 1} dmg taken unless Sweet Spot).</div>
+      <div style="color:var(--gold); margin-top:4px;">${sweetTxt}</div>
+    </div>
+    <div style="text-align:right; margin-top:10px;"><button class="btn btn-gold" onclick="closeModal()">Descend →</button></div>
+  `);
 }
 function getDistrictProgress() {
   if (typeof CH1_DISTRICTS === 'undefined' || typeof EVENTS === 'undefined' || !state) return {};
@@ -244,7 +298,7 @@ function getTrapSense() {
 }
 function canSpotTrap(trap) {
   if (!trap) return false;
-  return getTrapSense() >= (trap.secrecy || 3);
+  return getTrapSense() >= ((trap.secrecy || 3) + getDiffCfg().trapSecBump);
 }
 function isMossIdentified(mossId) {
   const m = MOSSES[mossId];
@@ -412,7 +466,7 @@ function consumeMoss(id) {
   state.mossBag[id]--; AudioEngine.sfx.moss(); discoverMoss(id);
   const m = MOSSES[id], hm = state.hero.raceId === 'human' ? 1.3 : 1;
 
-  if (m.satiety) state.satiety = Math.min(10, state.satiety + m.satiety);
+  if (m.satiety) state.satiety = Math.min(getMaxSatiety(), state.satiety + m.satiety);
   if (m.hp) healHero(Math.round((m.hp + Math.floor(getStat('str')/2)*2) * hm), 0);
   if (m.mn) healHero(0, Math.round((m.mn + Math.floor(getStat('wis')/2)*2) * hm));
 
@@ -455,7 +509,9 @@ function gainXP(amt) {
     state.hero.xp -= req; state.hero.level++;
     const cls = CLASSES[state.hero.classId];
     state.hero.maxHp += cls.hpPerLvl; state.hero.maxMn += cls.mnPerLvl;
-    state.hero.hp = state.hero.maxHp; state.hero.mn = state.hero.maxMn;
+    const pct = getDiffCfg().lvlHealPct || 0.6;
+    state.hero.hp = Math.min(state.hero.maxHp, state.hero.hp + Math.max(3, Math.round(state.hero.maxHp * pct)));
+    state.hero.mn = Math.min(state.hero.maxMn, state.hero.mn + Math.max(3, Math.round(state.hero.maxMn * pct)));
     AudioEngine.sfx.victory(); openLevelUp(2);
   }
   updateHUD();
@@ -540,7 +596,7 @@ function triggerStrike(reason) {
       openModal('IRONMAN TERMINATED', [], `<p style="color:var(--crimson); margin-bottom:10px;">${reason}</p><button class="btn btn-crimson" onclick="closeModal(); switchScreen('title');">Title Screen</button>`);
       state = null; return;
     }
-    state.strikes = 0; state.leads = 0; state.discoveredLeads = []; state.satiety = 10; state.hero.hp = state.hero.maxHp; state.hero.mn = state.hero.maxMn;
+    state.strikes = 0; state.leads = 0; state.discoveredLeads = []; state.satiety = getMaxSatiety(); state.hero.hp = state.hero.maxHp; state.hero.mn = state.hero.maxMn;
     openModal('STRIKE 3 — CHAPTER RESET', [], `<p style="color:var(--crimson); margin-bottom:10px;">${reason}</p><button class="btn btn-gold" onclick="closeModal(); EVENTS.find(e=>e.id==='sanctuary').run();">Wake at Exiles' Camp</button>`);
     return;
   }
@@ -581,8 +637,52 @@ function updateHUD() {
   document.getElementById('hud-hp-val').textContent = `${h.hp}/${h.maxHp}`;
   document.getElementById('hud-mn-fill').style.width = `${(h.mn/h.maxMn)*100}%`;
   document.getElementById('hud-mn-val').textContent = `${h.mn}/${h.maxMn}`;
-  document.getElementById('hud-sat-fill').style.width = `${(state.satiety/10)*100}%`;
-  document.getElementById('hud-sat-val').textContent = `${state.satiety}/10`;
+  const hs = getHungerState();
+  state.satiety = hs.sat;
+  document.getElementById('hud-sat-fill').style.width = `${(hs.sat / hs.maxSat) * 100}%`;
+  document.getElementById('hud-sat-val').textContent = `${hs.sat}/${hs.maxSat}`;
+  const hAura = document.getElementById('hud-sat-hollow-aura');
+  const fAura = document.getElementById('hud-sat-fed-aura');
+  const sAura = document.getElementById('hud-sat-sweet-aura');
+  const ticksEl = document.getElementById('hud-sat-ticks');
+  const satWrap = document.getElementById('hud-sat-wrap');
+  const satIco = document.getElementById('hud-sat-ico');
+  if (hAura) {
+    hAura.style.left = '0%';
+    hAura.style.width = `${(hs.hollowMax / hs.maxSat) * 100}%`;
+    hAura.classList.toggle('aura-active', hs.isHollow);
+  }
+  if (fAura) {
+    const fStartPct = ((hs.wellFedMin - 1) / hs.maxSat) * 100;
+    fAura.style.left = `${fStartPct}%`;
+    fAura.style.width = `${100 - fStartPct}%`;
+    fAura.classList.toggle('aura-active', hs.isWellFed);
+  }
+  if (sAura) {
+    if (hs.hasOverlap) {
+      const oL = ((hs.wellFedMin - 1) / hs.maxSat) * 100;
+      const oR = (hs.hollowMax / hs.maxSat) * 100;
+      sAura.style.display = 'block';
+      sAura.style.left = `${oL}%`;
+      sAura.style.width = `${Math.max(4, oR - oL)}%`;
+      sAura.classList.toggle('aura-active', hs.isSweetSpot);
+    } else {
+      sAura.style.display = 'none';
+    }
+  }
+  if (ticksEl && Number(ticksEl.dataset.max) !== hs.maxSat) {
+    ticksEl.dataset.max = hs.maxSat;
+    ticksEl.innerHTML = Array.from({ length: hs.maxSat - 1 }, (_, idx) => `<span style="left:${((idx + 1) / hs.maxSat) * 100}%"></span>`).join('');
+  }
+  if (satIco) satIco.textContent = hs.isSweetSpot ? '✨' : (hs.isHollow ? '🦴' : '🍖');
+  if (satWrap) {
+    const modeLbl = hs.isSweetSpot
+      ? `✨ SWEET SPOT! (+${hs.wellFedBlock} Blk/T & +${hs.hollowPierce} Pierce, Brittle Canceled!)`
+      : (hs.isWellFed ? `🍖 WELL-FED (+${hs.wellFedBlock} Block start of every turn)`
+      : (hs.isHollow ? `🦴 HOLLOW (+${hs.hollowPierce} Piercing dmg, Brittle +${hs.brittleDmg} dmg taken)` : 'Neutral Hunger'));
+    satWrap.dataset.ttTitle = `Satiety ${hs.sat}/${hs.maxSat} — ${modeLbl}`;
+    satWrap.dataset.ttBody = `Left Aura (1–${hs.hollowMax}): Hollow (+${hs.hollowPierce} Pierce, +${state.chapter >= 3 ? 2 : 1} Brittle taken) • Right Aura (${hs.wellFedMin}–${hs.maxSat}): Well-Fed (+${hs.wellFedBlock} Block/turn)${hs.hasOverlap ? ` • ✨ Overlap (${hs.wellFedMin}–${hs.hollowMax}): Both bonuses, NO Brittle!` : ''}${state.slowHunger > 0 ? ` • 🛢 Slow-Hunger active (${state.slowHunger} rooms)!` : ''}`;
+  }
   document.getElementById('hud-moss').textContent = `🌿 ${totMoss}`;
   document.getElementById('hud-scraps').textContent = `🪙 ${state.scraps}`;
   document.getElementById('hud-strikes').textContent = `☠ ${state.strikes}/${state.maxStrikes}`;
@@ -610,7 +710,14 @@ function updateHUD() {
         const pTxt = prog ? ` ${prog.pct}%` : '';
         return `<span class="buff-pill" style="border-color:${d.accent}; color:${d.accent};" data-tt-title="${d.name} (${pTxt.trim()} Explored)" data-tt-body="${d.desc}">📍 ${d.shortName}${pTxt}</span>`;
       })()}
-      ${getHollowBonus() > 0 ? `<span class="buff-pill violet" data-tt-title="Hollow Hunger (Satiety ${state.satiety})" data-tt-body="Gnawing edge of the Pit: +${getHollowBonus()} Piercing dmg on all attacks!">🦴 HOLLOW +${getHollowBonus()}</span>` : ''}
+      ${(() => {
+        const hs2 = getHungerState();
+        if (hs2.isSweetSpot) return `<span class="buff-pill gold" data-tt-title="✨ Sweet Spot (Satiety ${hs2.sat}/${hs2.maxSat})" data-tt-body="+${hs2.wellFedBlock} Block/turn & +${hs2.hollowPierce} Piercing dmg (Brittle canceled!)">✨ SWEET SPOT</span>`;
+        if (hs2.isWellFed) return `<span class="buff-pill good" data-tt-title="🍖 Well-Fed (${hs2.wellFedMin}–${hs2.maxSat})" data-tt-body="Gain +${hs2.wellFedBlock} Block at the start of every combat turn!">🍖 FED +${hs2.wellFedBlock}B/T</span>`;
+        if (hs2.isHollow) return `<span class="buff-pill violet" data-tt-title="🦴 Hollow (1–${hs2.hollowMax})" data-tt-body="+${hs2.hollowPierce} Piercing dmg on attacks, but Brittle (+${hs2.brittleDmg} incoming dmg)!">🦴 HOLLOW +${hs2.hollowPierce}P/-${hs2.brittleDmg}</span>`;
+        return '';
+      })()}
+      ${state.slowHunger > 0 ? `<span class="buff-pill moss" data-tt-title="Slow-Hunger Active" data-tt-body="Next ${state.slowHunger} room(s) cost 0 Satiety!">🛢 SLOW-HUNGER (${state.slowHunger})</span>` : ''}
       ${state.hero.raceId === 'human' && state.humanGrit ? `<span class="buff-pill good" data-tt-title="Human Grit Ready" data-tt-body="Automatically passes 1 stat check up to 1 point below requirement (resets at Sanctuaries).">★ Grit Ready</span>` : ''}
       ${state.campSharpFights > 0 ? `<span class="buff-pill gold" data-tt-title="Camp Whetstone" data-tt-body="+2 bonus attack damage in your next combat!">🗡 +2 Dmg Next Fight</span>` : ''}
     </div>

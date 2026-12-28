@@ -98,7 +98,7 @@ const DialogueEngine = (() => {
         const margin = val - rating;
         const met = margin >= 0;
         const statUp = stat.toUpperCase();
-        const effRating = rating + (rating >= 4 && state.difficulty !== 'standard' ? 1 : 0);
+        const effRating = getEffectiveCheckDc(rating, { highValue: rating >= 4 });
         const effMargin = val - effRating;
         const effMet = effMargin >= 0;
         const delta = Math.max(0, effRating - val);
@@ -112,7 +112,7 @@ const DialogueEngine = (() => {
           : (gritCanPass
             ? `★ Human Grit: Clean ${label || 'success'} (uses Grit)!`
             : (canPush
-              ? `⚠ Press through (Δ${delta} short): Succeeds at ${label || 'check'}, costing -${delta * 3} ${resLbl}${delta >= 2 ? ' & -1 Satiety' : ''} strain!`
+              ? `⚠ Press through (Δ${delta} short): Succeeds at ${label || 'check'}, costing -${delta * getDiffCfg().strainMult} ${resLbl}${delta >= 2 ? ' & -1 Satiety' : ''} strain!`
               : `🔒 Too far short (Δ${delta}) — requires ${statUp} ${effRating}+.`));
       } else if (ch.classTag) {
         badge = `<span class="cat-tag cat-mystery">${ch.classTag}</span>`;
@@ -128,7 +128,7 @@ const DialogueEngine = (() => {
         fn: () => {
           if (ch.statGate && !ch.hardLock) {
             const { stat, rating } = ch.statGate;
-            const effRating = rating + (rating >= 4 && state.difficulty !== 'standard' ? 1 : 0);
+            const effRating = getEffectiveCheckDc(rating, { highValue: rating >= 4 });
             const val = getStat(stat) + (stat === 'cha' && state.hero.classId === 'bard' ? 2 : 0);
             const delta = effRating - val;
             if (delta <= 0) {
@@ -142,7 +142,7 @@ const DialogueEngine = (() => {
               if (ch.onSuccess) ch.onSuccess(ctx);
               go(ch.nextSuccess || ch.next);
             } else if (delta <= 2) {
-              const strain = delta * 3;
+              const strain = delta * getDiffCfg().strainMult;
               const isPhys = (stat === 'str' || stat === 'dex');
               if (isPhys) damageHero(strain);
               else state.hero.mn = Math.max(0, state.hero.mn - strain);

@@ -334,7 +334,7 @@ function showCardPreview(idx) {
 
   const bar = document.getElementById('card-preview-bar');
   if (!bar) return;
-  const isHeld = c.heldUid === card.uid;
+  const isHeld = (c.heldUids || []).includes(card.uid);
   const blkNote = card.blockDmg ? ` <strong style="color:var(--moss);">(Current Block: +${Math.round((c.block || 0) * card.blockDmg)} dmg)</strong>` : '';
   const rNote = needsTarget && !hasRange ? ` <strong style="color:var(--crimson);">(Out of range — Step, Swap, or Pin for next turn!)</strong>` : '';
   bar.innerHTML = `
@@ -588,19 +588,25 @@ function startCombat(encId, opts = {}) {
   const defaultEnemyTiles = enc.units.length === 1 ? [3] : [3, 5];
   const enemyTiles = enc.enemyTiles || defaultEnemyTiles;
 
+  const distId = state?.currentDistrict || 'sluices';
+  const distObj = typeof CH1_DISTRICTS !== 'undefined' ? CH1_DISTRICTS[distId] : null;
+  const distDmgMult = (!enc.isTutorial && !enc.isBoss && distObj?.dmgMult) ? distObj.dmgMult : 1.0;
+  const diffDmgB = (!enc.isTutorial) ? (getDiffCfg().enemyDmgBonus || 0) : 0;
   const enemies = enc.units.map((uKey, idx) => {
     const t = ENEMY_TEMPLATES[uKey];
     state.enemyEncounters[uKey] = (state.enemyEncounters[uKey] || 0) + 1;
     const mnDrop = opts.enemyMnPenalty || 0;
     const startMn = Math.max(0, t.maxMn - mnDrop);
+    const openBlk = (!enc.isTutorial && !enc.isBoss && distId === 'cellblocks') ? 4 : 0;
     const buffs = [];
     if (opts.startRattled) buffs.push({ id: 'rattled', name: 'Rattled', icon: '🐸', kind: 'violet', turns: 2, val: 0 });
     if (startMn <= 0) buffs.push({ id: 'demoralized', name: 'Demoralized', icon: '💧', kind: 'moss', turns: 99, val: 0 });
     const tile = enemyTiles[idx] || Math.min(5, heroTile + idx + 1);
     return {
       uid: 'e_' + idx, tKey: uKey, ...t,
-      hp: t.maxHp, mn: startMn, block: 0,
-      dmg: Math.round(t.dmg * mult), specDmg: Math.round(t.specDmg * mult),
+      hp: t.maxHp, mn: startMn, block: openBlk,
+      dmg: Math.round(t.dmg * mult * distDmgMult) + diffDmgB,
+      specDmg: Math.round(t.specDmg * mult * distDmgMult) + diffDmgB,
       tile, row: t.role, buffs
     };
   });
@@ -618,12 +624,15 @@ function startCombat(encId, opts = {}) {
     terrain: rollEncounterTerrain(enc, heroTile), wardenSound: enc.isBoss ? 1 : 0, freeStrideUsed: false,
     anchorCd: 0, usedAnchors: { class: false, guard: false, moss: false, flee: false },
     orcSurgeUsed: false, orcSurgeTurns: 0, bonusNextDmg: 0, auditedTurns: 0,
-    heldUid: null, sparedEnemies: [], shatterBonusXp: 0, shatterBonusScraps: 0, deck: shuffle(buildDeck()), hand: [], discard: [], log: []
+    heldUids: [], districtRule: (!enc.isTutorial && !enc.isBoss) ? distId : null, sparedEnemies: [], shatterBonusXp: 0, shatterBonusScraps: 0, deck: shuffle(buildDeck()), hand: [], discard: [], log: []
   };
   AudioEngine.startMusic('battle');
   setDockMode('combat');
   logC(`Battle started: ${enc.title}!`, 'sys');
   if (opts.openerNote) logC(`★ ${opts.openerNote}`, 'gold');
+  if (!enc.isTutorial && !enc.isBoss && distId === 'cellblocks') logC('🛡 OLD CELLBLOCKS (Iron Discipline): Foes start with +4 Opening Block!', 'enemy');
+  if (!enc.isTutorial && !enc.isBoss && distId === 'crypts') logC('💧 SUNKEN CRYPTS (The 4/4 Hum): Foes resonate +2 MN on Turn 2!', 'enemy');
+  if (!enc.isTutorial && !enc.isBoss && distId === 'sluices') logC('🛢 KITCHEN SLUICES: Victory pays +3 bonus Sluice Scraps!', 'gold');
   const startMnLoss = safeAffSum('combatStartMnLoss');
   if (startMnLoss > 0) {
     state.hero.mn = Math.max(0, state.hero.mn - startMnLoss);
@@ -797,6 +806,11 @@ function startPlayerTurn() {
   hideCardPreview();
   c.block = (c.turn === 1 && c.openingBlock) ? c.openingBlock : 0;
   c.openingBlock = 0;
+  const hSt = getHungerState();
+  if (hSt.isWellFed) {
+    c.block += hSt.wellFedBlock;
+    logC(`${hSt.isSweetSpot ? '✨ Sweet Spot' : '🍖 Well-Fed'}: +${hSt.wellFedBlock} Block this turn!`, 'gold');
+  }
   if (c.turn > 1) c.sidestep = 0;
   c.swapSidestepUsed = false;
   if (c.anchorCd > 0) c.anchorCd--;
@@ -838,22 +852,29 @@ function startPlayerTurn() {
   c.ap = ap; c.maxAp = ap;
 
   const kept = [];
+  const heldSet = new Set(c.heldUids || []);
+  const maxStow = hasExpeditionPack() ? 99 : 1;
   c.hand.forEach(card => {
-    if (c.heldUid && card.uid === c.heldUid && kept.length === 0) kept.push(card);
-    else if (card._origAp !== undefined) { card.ap = card._origAp; delete card._origAp; }
-  c.discard.push(card);
+    if (heldSet.has(card.uid) && kept.length < maxStow) {
+      kept.push(card);
+    } else {
+      if (card._origAp !== undefined) { card.ap = card._origAp; delete card._origAp; }
+      c.discard.push(card);
+    }
   });
   c.hand = kept;
   if (kept.length) {
-    if (hasJewelrySynergy('stow_discount') && kept[0].ap > 0) {
-      kept[0]._origAp = kept[0]._origAp ?? kept[0].ap;
-      kept[0].ap = Math.max(0, kept[0].ap - 1);
-      logC(`💍 Swallowed Brass Ring: Stowed "${kept[0].name}" costs ${kept[0].ap} AP this turn!`, 'gold');
-    } else {
-      logC(`🎒 Stowed "${kept[0].name}" into Turn ${c.turn}!`, 'gold');
-    }
+    const ringOn = hasJewelrySynergy('stow_discount');
+    kept.forEach(kc => {
+      if (ringOn && kc._origAp === undefined && kc.ap > 0) {
+        kc._origAp = kc.ap;
+        kc.ap = Math.max(0, kc.ap - 1);
+      }
+    });
+    const names = kept.map(k => `"${k.name}"`).join(', ');
+    logC(ringOn ? `💍 Swallowed Brass Ring: Stowed ${names} (-1 AP each)!` : `🎒 Stowed ${names} into Turn ${c.turn}!`, 'gold');
   }
-  c.heldUid = null;
+  c.heldUids = [];
   drawCards(Math.max(0, 3 - c.hand.length));
   checkFrontlineAdvance();
   renderCombatUI();
@@ -987,7 +1008,7 @@ window.resolveMoveCard = (idx, dir) => {
 
   const apCost = card.ap || 0;
   c.hand.splice(idx, 1);
-  if (c.heldUid === card.uid) c.heldUid = null;
+  c.heldUids = (c.heldUids || []).filter(id => id !== card.uid);
   pendingMoveCardIdx = null;
   hideCardPreview();
 
@@ -1354,7 +1375,7 @@ window.useBeltItem = (kind, id) => {
     if ((id === 'pocket_sand' || id === 'rusted_shiv') && !target) return;
     c.ap -= 1; state.inventory.splice(idx, 1);
     if (id === 'stale_hardtack') {
-      healHero(8, 0); state.satiety = Math.min(10, state.satiety + 2); AudioEngine.sfx.moss();
+      healHero(8, 0); state.satiety = Math.min(getMaxSatiety(), state.satiety + 2); AudioEngine.sfx.moss();
       spawnWeaponAnim('heal', hPos.x, hPos.y); spawnFloat(hPos.x, hPos.y - 22, '+8 HP / +2 SAT', '#df8538');
       setCombatBanner('🍞 Stale Hardtack: +8 HP & +2 Satiety!', 'player');
       logC('Stale Hardtack: +8 HP, +2 Satiety.', 'player');
@@ -1383,25 +1404,31 @@ window.toggleStowMode = () => {
   hideCardPreview();
   stowSelectMode = true;
   renderCombatUI();
-  const bar = document.getElementById('card-preview-bar');
-  const heldCard = c.heldUid ? c.hand.find(x => x.uid === c.heldUid) : null;
-  if (bar) {
-    bar.innerHTML = `
-      <div class="cpb-info">
-        <div class="cpb-title">
-          <span>🎒 Stow a Card (0 AP)</span>
-          <span class="pill" style="border-color:var(--emerald); color:#bbf7d0;">Draw 2 Fresh Next Turn</span>
-        </div>
-        <div class="cpb-desc">${heldCard ? `Currently stowing <strong>${heldCard.name}</strong>. Click another card to swap, or click Unstow.` : 'Click 1 card in your hand below to carry it into next turn.'}</div>
-      </div>
-      <div class="cpb-actions">
-        ${heldCard ? '<button class="btn btn-sm" onclick="clearStowedCard()">Unstow</button>' : ''}
-        <button class="btn btn-sm" onclick="toggleStowMode()">Cancel</button>
-      </div>
-    `;
-    bar.classList.add('active');
-  }
+  renderStowPreviewBar();
 };
+
+function renderStowPreviewBar() {
+  const c = state?.combat;
+  const bar = document.getElementById('card-preview-bar');
+  if (!c || !bar) return;
+  const unlim = hasExpeditionPack();
+  const heldCards = c.hand.filter(x => (c.heldUids || []).includes(x.uid));
+  const freshDraw = Math.max(0, 3 - heldCards.length);
+  bar.innerHTML = `
+    <div class="cpb-info">
+      <div class="cpb-title">
+        <span>🎒 ${unlim ? 'Expedition Pack: Stow Any Cards' : 'Stow 1 Card'} (0 AP)</span>
+        <span class="pill" style="border-color:var(--emerald); color:#bbf7d0;">Draw ${freshDraw} Fresh Next Turn</span>
+      </div>
+      <div class="cpb-desc">${heldCards.length ? `Stowing: <strong>${heldCards.map(x => x.name).join(', ')}</strong>. Click cards to toggle.` : (unlim ? 'Click as many cards in hand as you want to carry into next turn!' : 'Click 1 card in your hand below to carry it into next turn.')}</div>
+    </div>
+    <div class="cpb-actions">
+      ${heldCards.length ? '<button class="btn btn-sm" onclick="clearStowedCard()">Unstow All</button>' : ''}
+      <button class="btn btn-sm btn-moss" onclick="toggleStowMode()">Done</button>
+    </div>
+  `;
+  bar.classList.add('active');
+}
 
 window.stowCardByIdx = (idx) => {
   const c = state.combat;
@@ -1409,20 +1436,32 @@ window.stowCardByIdx = (idx) => {
   const card = c.hand[idx];
   if (!card) return;
   AudioEngine.sfx.click();
-  c.heldUid = (c.heldUid === card.uid) ? null : card.uid;
-  stowSelectMode = false;
-  hideCardPreview();
-  showToast(c.heldUid ? `🎒 Stowed "${card.name}" for next turn (draws 2 fresh cards).` : `Unstowed "${card.name}".`);
+  c.heldUids = c.heldUids || [];
+  const unlim = hasExpeditionPack();
+  const pos = c.heldUids.indexOf(card.uid);
+  if (pos !== -1) {
+    c.heldUids.splice(pos, 1);
+    showToast(`Unstowed "${card.name}".`);
+  } else if (unlim) {
+    c.heldUids.push(card.uid);
+    showToast(`🎒 Expedition Pack: Stowed "${card.name}" (${c.heldUids.length} stowed)!`);
+  } else {
+    c.heldUids = [card.uid];
+    stowSelectMode = false;
+    hideCardPreview();
+    showToast(`🎒 Stowed "${card.name}" for next turn (draws 2 fresh cards).`);
+  }
   renderCombatUI();
+  if (stowSelectMode) renderStowPreviewBar();
 };
 
 window.clearStowedCard = () => {
   const c = state.combat;
   if (!c) return;
-  c.heldUid = null;
+  c.heldUids = [];
   stowSelectMode = false;
   hideCardPreview();
-  showToast('Cleared stowed card (will draw 3 fresh cards).');
+  showToast('Cleared all stowed cards (will draw 3 fresh cards).');
   renderCombatUI();
 };
 
@@ -1526,7 +1565,7 @@ function playCard(idx) {
     }
   }
 
-  c.ap -= card.ap; c.hand.splice(idx, 1); if (c.heldUid === card.uid) c.heldUid = null;
+  c.ap -= card.ap; c.hand.splice(idx, 1); c.heldUids = (c.heldUids || []).filter(id => id !== card.uid);
   if ((card._origAp ?? card.ap) >= 2) addWardenSound(1, card.name);
   AudioEngine.sfx.card(); hideTT(); hideCardPreview();
 
@@ -1733,6 +1772,11 @@ function endPlayerTurn() {
     cur.actingUid = e.uid;
     const ePos = getEnemyFXPos(e.uid, e.tile);
 
+    if (cur.districtRule === 'crypts' && cur.turn === 2 && e.mn > 0 && e.mn < e.maxMn) {
+      e.mn = Math.min(e.maxMn, e.mn + 2);
+      spawnFloat(ePos.x, ePos.y - 34, '💧 HUM +2 MN', '#a774e8');
+      logC(`💧 The 4/4 Hum: ${e.name} resonates (+2 MN)!`, 'enemy');
+    }
     const enTerr = getTileTerrain(e.tile);
     if (enTerr === 'moss_mn' && e.mn < e.maxMn) {
       e.mn = Math.min(e.maxMn, e.mn + 3);
@@ -1841,7 +1885,8 @@ function endPlayerTurn() {
           queueUnitAnim(e.uid, live.heroTile < e.tile ? 'anim-lunge-left' : 'anim-lunge-right');
           const enElevBonus = (getTileElevation(e.tile) > getTileElevation(live.heroTile)) ? 2 : 0;
           const wardenMod = e.isBoss ? ((live.wardenSound || 0) >= 3 ? 3 : ((live.wardenSound || 0) <= 0 ? -3 : 0)) : 0;
-          let raw = Math.max(1, mv.dmg + enElevBonus + wardenMod + (live.auditedTurns > 0 ? 2 : 0) + safeAffSum('incomingDmg'));
+          const brittlePen = getHungerState().brittleDmg;
+          let raw = Math.max(1, mv.dmg + enElevBonus + wardenMod + brittlePen + (live.auditedTurns > 0 ? 2 : 0) + safeAffSum('incomingDmg'));
           if (e.buffs.some(b => b.id === 'blind')) raw = Math.round(raw * 0.65);
           if (e.buffs.some(b => b.id === 'rattled')) raw = Math.round(raw * 0.8);
           if ((live.sidestep || 0) > 0) {
@@ -2028,7 +2073,8 @@ function checkCombatEnd() {
   const roccoActive = (state.activeCompanion === 'ted' && state.companions?.ted?.bonded);
   if (roccoActive) scrapMult += 0.2;
   const gravyScraps = hasJewelrySynergy('gravy_boat') ? 4 : 0;
-  const totalScraps = Math.round(enc.scraps * scrapMult) + bonusScraps + gravyScraps;
+  const sluiceScraps = (state.currentDistrict === 'sluices') ? 3 : 0;
+  const totalScraps = Math.round(enc.scraps * scrapMult) + bonusScraps + gravyScraps + sluiceScraps;
   const totalXp = enc.xp + bonusXp;
   state.scraps += totalScraps;
 
@@ -2050,6 +2096,7 @@ function checkCombatEnd() {
   if (cls === 'rogue') extraBadges.push('🥧 Slippery Fingers +25% 🪙');
   if (roccoActive) extraBadges.push('🐀 Rocco Scrap Hound +20% 🪙');
   if (gravyScraps) extraBadges.push('🏺 Gravy-Boat +4 🪙');
+  if (sluiceScraps) extraBadges.push('🛢 Sluices Contraband +3 🪙');
   if (cls === 'true_priest' && sparedNames.length > 0) extraBadges.push(`🕊 Mercy's Grace (+${bonusXp} XP, +${bonusScraps} 🪙)`);
   if (cls === 'anti_priest' && bonusXp > 0) extraBadges.push(`💥 Zealot's Torment (+${bonusXp} XP, +${bonusScraps} 🪙)`);
 
@@ -2091,7 +2138,12 @@ function renderCombatUI() {
   if (c.braced) hBuffs.push({ t: '⚓ BRACED', cls: 'good', desc: 'Immune to enemy Push/Pull & halves Collision Bonk dmg until next turn.' });
   if ((c.sidestep || 0) > 0) hBuffs.push({ t: `💨 SIDESTEP ×${c.sidestep}`, cls: 'moss', desc: 'Automatically evades the next enemy hit, hops 1 tile, and primes ⚡ FLANK CRIT!' });
   if (c.flankReady) hBuffs.push({ t: `⚡ FLANK CRIT`, cls: 'gold', desc: `Your next attack is a guaranteed ${getCritMult()}× Spatial Crit!` });
-  if (getHollowBonus() > 0) hBuffs.push({ t: `🦴 HOLLOW +${getHollowBonus()}`, cls: 'bad', desc: `Satiety ${state.satiety}: +${getHollowBonus()} Piercing dmg on every attack!` });
+  const chs = getHungerState();
+  if (chs.isSweetSpot) hBuffs.push({ t: `✨ SWEET SPOT`, cls: 'gold', desc: `+${chs.wellFedBlock} Block/turn & +${chs.hollowPierce} Piercing dmg (Brittle canceled!).` });
+  else if (chs.isWellFed) hBuffs.push({ t: `🍖 FED +${chs.wellFedBlock}B/T`, cls: 'good', desc: `Well-Fed: +${chs.wellFedBlock} Block at the start of every turn.` });
+  else if (chs.isHollow) hBuffs.push({ t: `🦴 HOLLOW +${chs.hollowPierce}P/-${chs.brittleDmg}`, cls: 'bad', desc: `Hollow: +${chs.hollowPierce} Piercing dmg, but Brittle (+${chs.brittleDmg} incoming dmg).` });
+  if (c.districtRule === 'cellblocks') hBuffs.push({ t: '🛡 CELLBLOCKS', cls: 'gold', desc: 'Iron Discipline: Foes start with +4 Opening Block!' });
+  else if (c.districtRule === 'crypts') hBuffs.push({ t: '💧 4/4 HUM', cls: 'bad', desc: 'Sunken Crypts: Foes pulse +2 MN on Turn 2!' });
   if (hasLivingBoss()) {
     const ws = c.wardenSound || 0;
     const wsLbl = ws >= 3 ? `🔊 LOCKED (${ws}/3)` : (ws <= 0 ? `🔇 QUIET (0/3)` : `🔊 SOUND ${ws}/3`);
@@ -2225,7 +2277,7 @@ function renderCombatUI() {
   const rOcc = rTile <= 5 ? getOccupantAt(rTile) : 'wall';
   const lIsSwap = !!(lOcc && lOcc !== 'hero' && lOcc !== 'wall');
   const rIsSwap = !!(rOcc && rOcc !== 'hero' && rOcc !== 'wall');
-  const stowedCard = c.heldUid ? c.hand.find(x => x.uid === c.heldUid) : null;
+  const stowedCount = c.hand.filter(x => (c.heldUids || []).includes(x.uid)).length;
 
   document.getElementById('ui-anchors-list').innerHTML = `
     <div class="step-btn-row">
@@ -2239,7 +2291,7 @@ function renderCombatUI() {
     <button class="btn anchor-btn btn-gold" onclick="playAnchor('class')" ${cDis ? 'disabled' : ''} data-tt-title="${a.name}" data-tt-sub="${a.ap} AP • ${a.mn} MN • ${a.cd}T CD" data-tt-body="${a.desc}"><span>★ ${a.name}</span>${cTag}</button>
     <button class="btn anchor-btn" onclick="playAnchor('guard')" ${locked || c.usedAnchors.guard || c.ap < 1 ? 'disabled' : ''} data-tt-title="Guard + Braced" data-tt-sub="1 AP • 1x/Turn" data-tt-body="Gain ${Math.max(1, 5 + Math.floor(getStat('str')/2) + getGuardBonus() - safeAffSum('blockPen'))} Block & BRACED (immune to Pushes)."><span>🛡 Guard</span>${c.usedAnchors.guard ? '<span class="status-tag used">USED</span>' : '<span class="status-tag">1 AP</span>'}</button>
     <button class="btn anchor-btn btn-moss" onclick="playAnchor('moss')" ${locked || c.usedAnchors.moss || c.ap < 1 || totMoss <= 0 ? 'disabled' : ''} data-tt-title="Eat Moss" data-tt-sub="1 AP • 1x/Turn" data-tt-body="Eat carried moss (breaks Exhaustion!)."><span>🌿 Moss (${totMoss})</span>${c.usedAnchors.moss ? '<span class="status-tag used">USED</span>' : '<span class="status-tag">1 AP</span>'}</button>
-    <button class="btn anchor-btn ${stowSelectMode || stowedCard ? 'btn-moss' : ''}" onclick="toggleStowMode()" ${locked || !c.hand.length ? 'disabled' : ''} data-tt-title="Stow 1 Card (0 AP)" data-tt-sub="0 AP • Optional" data-tt-body="Choose 1 card from your hand to carry into next turn (you will draw 2 fresh cards instead of 3)."><span>🎒 ${stowSelectMode ? 'Pick Card...' : (stowedCard ? 'Stowed' : 'Stow')}</span><span class="status-tag">${stowedCard ? '✓ 1' : '0 AP'}</span></button>
+    <button class="btn anchor-btn ${stowSelectMode || stowedCount ? 'btn-moss' : ''}" onclick="toggleStowMode()" ${locked || !c.hand.length ? 'disabled' : ''} data-tt-title="${hasExpeditionPack() ? 'Expedition Pack: Unlimited Stow (0 AP)' : 'Stow 1 Card (0 AP)'}" data-tt-sub="0 AP • Optional" data-tt-body="${hasExpeditionPack() ? 'Stow as many cards as you want into next turn!' : 'Choose 1 card from your hand to carry into next turn (draws 2 fresh cards).'}"><span>🎒 ${stowSelectMode ? 'Pick Card...' : (stowedCount ? 'Stowed' : 'Stow')}</span><span class="status-tag">${stowedCount ? '✓ ' + stowedCount : '0 AP'}</span></button>
     ${(() => {
       const fi = getFleeInfo();
       if (!fi.allowed) return '';
@@ -2276,12 +2328,12 @@ function renderCombatUI() {
 
   const keepChip = document.getElementById('ui-keep-status');
   if (keepChip) {
-    const heldCard = c.heldUid ? c.hand.find(x => x.uid === c.heldUid) : null;
+    const heldList = c.hand.filter(x => (c.heldUids || []).includes(x.uid));
     if (stowSelectMode) {
-      keepChip.textContent = '🎒 Pick 1 card to Stow';
+      keepChip.textContent = hasExpeditionPack() ? '🎒 Click cards to Stow (Unlimited!)' : '🎒 Pick 1 card to Stow';
       keepChip.className = 'keep-status-chip active';
-    } else if (heldCard) {
-      keepChip.textContent = `🎒 Stowed: ${heldCard.name}`;
+    } else if (heldList.length) {
+      keepChip.textContent = `🎒 Stowed (${heldList.length}): ${heldList.map(x => x.name).join(', ')}`;
       keepChip.className = 'keep-status-chip active';
     } else {
       keepChip.textContent = '';
@@ -2294,7 +2346,7 @@ function renderCombatUI() {
     const needsTarget = card.scope !== 'SELF';
     const hasValidTarget = !needsTarget || getValidTargetsForCard(card).length > 0;
     const canPlay = !locked && c.ap >= card.ap && hasValidTarget;
-    const isHeld = c.heldUid === card.uid;
+    const isHeld = (c.heldUids || []).includes(card.uid);
     const rangeLbl = formatRangeBadge(card);
     const blkHint = card.blockDmg ? ` [Current Block: +${Math.round((c.block || 0) * card.blockDmg)}]` : '';
     const moveHint = card.moveChoice ? ' [Drag Left/Right onto a tile to move!]' : '';

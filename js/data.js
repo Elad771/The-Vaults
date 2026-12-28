@@ -9,21 +9,48 @@ const SLOT_LABELS = {
   amulet: 'Amulet', belt: 'Belt', compGear: 'Companion', consumable: 'Consumable'
 };
 
+const DIFFICULTY_CONFIG = {
+  standard: {
+    id: 'standard', label: 'Easy', maxStrikes: 3, baseMaxSat: 11,
+    dcBump: 0, highDcBump: 0, strainMult: 2, lvlHealPct: 0.60,
+    campCureCount: 99, campHealMult: 1.0, enemyDmgBonus: 0, vendorMult: 1.0, trapSecBump: 0
+  },
+  hardcore: {
+    id: 'hardcore', label: 'Normal', maxStrikes: 2, baseMaxSat: 9,
+    dcBump: 0, highDcBump: 1, strainMult: 3, lvlHealPct: 0.40,
+    campCureCount: 1, campHealMult: 1.0, enemyDmgBonus: 1, vendorMult: 1.1, trapSecBump: 1
+  },
+  ironman: {
+    id: 'ironman', label: 'Hard', maxStrikes: 1, baseMaxSat: 7,
+    dcBump: 1, highDcBump: 2, strainMult: 4, lvlHealPct: 0.25,
+    campCureCount: 0, campHealMult: 0.75, enemyDmgBonus: 2, vendorMult: 1.2, trapSecBump: 2
+  }
+};
+
 const CH1_DISTRICTS = {
   sluices: {
     id: 'sluices', name: 'The Kitchen Sluices', shortName: 'Kitchen Sluices',
     sanctuaryId: 'sanctuary', accent: '#e0a84b', bgFill: '#14110e', wallLine: '#2b221a', floorFill: '#1c1813',
-    desc: 'Warm grease pipes, cast-off banquet scraps, Ogre tolls, and Exiles\' Camp.'
+    dmgMult: 1.0,
+    combatRuleTitle: '🛢 Grease & Contraband',
+    combatRuleDesc: 'Signature tiles: Grease Slick & Warm Seep (+3 HP). Victories pay +3 bonus Sluice Scraps!',
+    desc: 'Survival & contraband rim: Exiles\' Camp, Rocco, Rat Market, Ogre Toll & Barnaby\'s Secret Lift.'
   },
   cellblocks: {
     id: 'cellblocks', name: 'The Old Cellblocks', shortName: 'Old Cellblocks',
     sanctuaryId: 'guardroom', accent: '#94a3b8', bgFill: '#0e131b', wallLine: '#1d2838', floorFill: '#151e2b',
-    desc: 'Rusted iron grates, forgotten Pit Guards, iron ore veins, and the Hidden Guardroom.'
+    dmgMult: 1.1,
+    combatRuleTitle: '🛡 Iron Discipline',
+    combatRuleDesc: 'Signature tiles: Spiked Grates & High Ground. Foes start every battle with +4 Opening Block!',
+    desc: 'Iron & heavy armor wing: Royal Jailer, Sealed Vault, Raw Iron seams & Hidden Guardroom.'
   },
   crypts: {
     id: 'crypts', name: 'The Sunken Crypts', shortName: 'Sunken Crypts',
     sanctuaryId: 'shrine', accent: '#38bdf8', bgFill: '#0c121e', wallLine: '#16273d', floorFill: '#111d2e',
-    desc: 'Ancient moss-lit stone arches, Crawlers, rare spores, and The Weeping Shrine.'
+    dmgMult: 1.2,
+    combatRuleTitle: '💧 The 4/4 Hum',
+    combatRuleDesc: 'Signature tiles: Glowing Moss (+3 MN) & Low Ground. Foes pulse +2 MN on Turn 2 & hit harder!',
+    desc: 'High-risk ancient wing: Brother Gregory, Weeping Shrine, rare moss & Sun-Brass veins.'
   }
 };
 
@@ -61,9 +88,9 @@ const TERRAIN_TYPES = {
 };
 
 const DISTRICT_TERRAIN_POOLS = {
-  sluices: ['grease', 'grease', 'vent_hp', 'low_ground', 'high_ground', 'spikes'],
-  cellblocks: ['spikes', 'spikes', 'high_ground', 'low_ground', 'grease', 'vent_hp'],
-  crypts: ['moss_mn', 'moss_mn', 'low_ground', 'spikes', 'high_ground', 'vent_hp']
+  sluices: ['grease', 'vent_hp'],
+  cellblocks: ['spikes', 'high_ground'],
+  crypts: ['moss_mn', 'low_ground']
 };
 
 const MILESTONE_PERKS = {
@@ -455,8 +482,16 @@ const ITEMS = {
   },
 
   // === BODY (1 CARD EACH — SECONDARY STATS ONLY) ===
+  expedition_pack: {
+    id: 'expedition_pack', name: 'Smuggler\'s Expedition Pack', slot: 'body', icon: 'pack', rarity: 'rare', price: 38,
+    bonuses: { def: 1 }, packPassive: true,
+    cards: [
+      { id: 'buckle_down', name: 'Buckle Down', ap: 1, scope: 'SELF', bar: 'defense', icon: 'pack', block: 5, draw: 1, pills: ['🛡 +5 Blk', '🃏 +1'], desc: 'Gain 5 Block & draw 1 card. Passive: Unlimited Stow/turn & -1 Cross-District Satiety!' }
+    ],
+    desc: 'Sturdy smuggler harness: Stow ANY number of cards/turn (pairs with Swallowed Brass Ring!) & -1 cross-district Satiety cost.'
+  },
   bakers_apron: {
-    id: 'bakers_apron', name: 'Stolen Baker\'s Apron', slot: 'body', icon: 'armor', rarity: 'common', price: 20,
+    id: 'bakers_apron', 'expedition_pack', name: 'Stolen Baker\'s Apron', slot: 'body', icon: 'armor', rarity: 'common', price: 20,
     bonuses: { def: 1 },
     cards: [
       { id: 'flour_cloud', name: 'Flour Cloud', ap: 1, scope: 'ANY', range: [1, 3], bar: 'ranged', icon: 'sand', anim: 'projectile', dmg: 3, scale: 'dex', blind: 2, pills: ['🎯 D1-3', '⚔ 3+DEX', '💨 Blind'], desc: 'Dist 1–3: Deal 3+DEX dmg & Blind (2T).' }

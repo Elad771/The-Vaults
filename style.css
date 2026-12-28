@@ -1638,7 +1638,7 @@
     cursor: help; letter-spacing: 0.3px;
   }
   .lane-tile .lane-hero-wrap, .lane-tile .enemy-unit, .lane-tile .tile-empty { position: relative; z-index: 2; }
-  .combat-lane .enemy-sprite-mini { width: 62px; height: 62px; }
+  .combat-lane .enemy-sprite-mini { width: 48px; height: 48px; }
   @media (max-width: 760px) { .combat-lane .enemy-sprite-mini { width: 42px; height: 42px; } }
 
   .cross-section-box {
@@ -1648,3 +1648,39 @@
   .cs-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
   .perk-pick-card { cursor: pointer; transition: transform 0.14s, border-color 0.14s; }
   .perk-pick-card:hover { transform: translateY(-2px); border-color: var(--gold); }
+
+  /* ==================== MILESTONE 8.7.1: DUAL-AURA SATIETY BAR ==================== */
+  .sat-dual-bar {
+    position: relative; width: 76px; height: 10px; overflow: visible !important;
+    background: #0d141f; border: 1px solid var(--border-hi); border-radius: 5px;
+  }
+  .sat-fill-main {
+    position: relative; z-index: 2; height: 100%; border-radius: 4px;
+    background: linear-gradient(90deg, #c27829, #e8a948); transition: width 0.22s ease;
+  }
+  .sat-aura-hollow {
+    position: absolute; top: -3px; bottom: -3px; z-index: 1; border-radius: 5px 2px 2px 5px;
+    border: 1.5px solid rgba(167, 116, 232, 0.55); background: rgba(167, 116, 232, 0.14);
+    pointer-events: none; transition: all 0.2s;
+  }
+  .sat-aura-hollow.aura-active {
+    border-color: #c084fc; box-shadow: 0 0 8px rgba(167, 116, 232, 0.72);
+  }
+  .sat-aura-fed {
+    position: absolute; top: -3px; bottom: -3px; z-index: 1; border-radius: 2px 5px 5px 2px;
+    border: 1.5px solid rgba(253, 224, 71, 0.5); background: rgba(253, 224, 71, 0.12);
+    pointer-events: none; transition: all 0.2s;
+  }
+  .sat-aura-fed.aura-active {
+    border-color: #fde047; box-shadow: 0 0 8px rgba(253, 224, 71, 0.72);
+  }
+  .sat-aura-sweet {
+    position: absolute; top: -4px; bottom: -4px; z-index: 3; border-radius: 4px; display: none;
+    border: 1.5px solid #38bdf8; box-shadow: 0 0 9px rgba(56, 189, 248, 0.78);
+    pointer-events: none;
+  }
+  .sat-aura-sweet.aura-active {
+    border-color: #fef08a; box-shadow: 0 0 12px #38bdf8, 0 0 6px #fde047;
+  }
+  .sat-ticks { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+  .sat-ticks span { position: absolute; top: 0; bottom: 0; width: 1px; background: rgba(11, 16, 23, 0.55); }

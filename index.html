@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>Oh No! The Fat Monarch Threw You to The Vaults! — M8.6 Corridor Terrain, Warden Sound & PNG Art</title>
+<title>Oh No! The Fat Monarch Threw You to The Vaults! — M8.7.1 Dual-Aura Hunger, Difficulty, Expedition Pack & SVG</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="assets/art/icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=m8_6">
+<link rel="stylesheet" href="style.css?v=m8_7_1">
 </head>
 <body>
 
@@ -33,7 +33,7 @@
         <path d="M54 128 Q80 104 106 118 Q122 106 138 128 Z" fill="#38bdf8" opacity="0.85"/>
         <path d="M362 128 Q388 104 414 118 Q430 106 446 128 Z" fill="#38bdf8" opacity="0.85"/>
         <polygon points="230,66 237,46 245,57 250,41 255,57 263,46 270,66" fill="#e0a84b" stroke="#090e15" stroke-width="2"/>
-        <text x="250" y="106" text-anchor="middle" fill="#94a3b8" font-family="Cinzel,serif" font-size="11.5" font-weight="700">THE VAULTS • CHAPTER I • v8.6</text>
+        <text x="250" y="106" text-anchor="middle" fill="#94a3b8" font-family="Cinzel,serif" font-size="11.5" font-weight="700">THE VAULTS • CHAPTER I • v8.7.1</text>
       </svg>
     </div>
 
@@ -42,19 +42,19 @@
 
       <div class="diff-row" id="diff-selector">
         <div class="diff-pill selected" data-diff="standard"
-          data-tt-title="Standard (3 Strikes)"
-          data-tt-body="0 HP or 0 Satiety drags you back to The Exiles' Camp with Vault penalties. Strike 3 resets Chapter I (keeping level & stashed gear).">
-          ⚖ Standard (3 Strikes)
+          data-tt-title="Easy — 11 Max Satiety • 3 Strikes"
+          data-tt-body="11 Max Satiety (-1/Ch) • 3 Strikes • Δ×2 check strain • Level-Up heals 60% • Campfire cures all Afflictions.">
+          ⚖ Easy (11 Sat • 3 Strikes)
         </div>
         <div class="diff-pill" data-diff="hardcore"
-          data-tt-title="Hardcore (2 Strikes)"
-          data-tt-body="Ironman rules: One brutal warning. A second collapse permanently deletes your campaign save.">
-          🔥 Hardcore (2 Strikes)
+          data-tt-title="Normal — 9 Max Satiety • 2 Strikes"
+          data-tt-body="9 Max Satiety (-1/Ch, Ch.III Sweet Spot!) • 2 Strikes • +1 High DC & Δ×3 strain • Level-Up heals 40% • Campfire cures 1 Affliction • Enemies +1 dmg.">
+          🔥 Normal (9 Sat • 2 Strikes)
         </div>
         <div class="diff-pill" data-diff="ironman"
-          data-tt-title="No Appeals (1 Strike)"
-          data-tt-body="True Ironman: One fatal mistake or starvation ends the run permanently.">
-          ☠ No Appeals (1 Strike)
+          data-tt-title="Hard — 7 Max Satiety • 1 Strike (Ironman)"
+          data-tt-body="7 Max Satiety (-1/Ch, Ch.II Sweet Spot!) • 1 Strike • +1/+2 DC & Δ×4 strain • Level-Up heals 25% • Campfire cures 0 Afflictions • Enemies +2 dmg.">
+          ☠ Hard (7 Sat • 1 Strike)
         </div>
       </div>
 
@@ -94,10 +94,16 @@
         <div class="mini-bar"><div id="hud-mn-fill" style="background:var(--moss); width:100%;"></div></div>
         <span id="hud-mn-val">16/16</span>
       </div>
-      <div class="mini-bar-wrap" data-tt-title="Satiety (Hunger)" data-tt-body="Drops -1 per room explored. 0 Satiety = Immediate Starvation Strike!">
-        <span style="color:var(--amber);">🍖</span>
-        <div class="mini-bar"><div id="hud-sat-fill" style="background:var(--amber); width:100%;"></div></div>
-        <span id="hud-sat-val">10/10</span>
+      <div class="mini-bar-wrap" id="hud-sat-wrap" data-tt-title="Satiety (Dual-Aura Hunger)" data-tt-body="Top 3 = Well-Fed (+Block every turn). Bottom = Hollow (+Piercing dmg, +Brittle dmg taken). Overlap = Sweet Spot (cancels Brittle!).">
+        <span id="hud-sat-ico" style="color:var(--amber);">🍖</span>
+        <div class="mini-bar sat-dual-bar" id="hud-sat-bar">
+          <div id="hud-sat-hollow-aura" class="sat-aura-hollow"></div>
+          <div id="hud-sat-fed-aura" class="sat-aura-fed"></div>
+          <div id="hud-sat-sweet-aura" class="sat-aura-sweet"></div>
+          <div id="hud-sat-fill" class="sat-fill-main" style="width:100%;"></div>
+          <div id="hud-sat-ticks" class="sat-ticks"></div>
+        </div>
+        <span id="hud-sat-val">11/11</span>
       </div>
       <span class="hud-chip" id="hud-moss" style="color:var(--moss);" data-tt-title="Blue Moss" data-tt-body="Edible Vault moss. Eat in combat via Anchors or open Gear & Party to snack.">🌿 2</span>
       <span class="hud-chip" id="hud-scraps" style="color:var(--gold);" data-tt-title="Scraps" data-tt-body="Vault currency for The Exiles' Camp & Rat Market.">🪙 15</span>
@@ -231,16 +237,16 @@
 <div id="tooltip"></div>
 <div id="toast"></div>
 
-<script src="js/audio.js?v=m8_6"></script>
-<script src="js/art.js?v=m8_6"></script>
-<script src="js/data.js?v=m8_6"></script>
-<script src="js/state.js?v=m8_6"></script>
-<script src="js/combat.js?v=m8_6"></script>
-<script src="js/scenes.js?v=m8_6"></script>
-<script src="js/dialogue.js?v=m8_6"></script>
-<script src="js/reactions.js?v=m8_6"></script>
-<script src="js/events.js?v=m8_6"></script>
-<script src="js/ui.js?v=m8_6"></script>
-<script src="js/app.js?v=m8_6"></script>
+<script src="js/audio.js?v=m8_7_1"></script>
+<script src="js/art.js?v=m8_7_1"></script>
+<script src="js/data.js?v=m8_7_1"></script>
+<script src="js/state.js?v=m8_7_1"></script>
+<script src="js/combat.js?v=m8_7_1"></script>
+<script src="js/scenes.js?v=m8_7_1"></script>
+<script src="js/dialogue.js?v=m8_7_1"></script>
+<script src="js/reactions.js?v=m8_7_1"></script>
+<script src="js/events.js?v=m8_7_1"></script>
+<script src="js/ui.js?v=m8_7_1"></script>
+<script src="js/app.js?v=m8_7_1"></script>
 </body>
 </html>

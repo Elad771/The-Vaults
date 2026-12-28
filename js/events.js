@@ -246,9 +246,9 @@ const EVENTS = [
     req: () => true,
     run: () => {
       state.inSanctuary = true; state.roomsSinceCamp = 0; state.humanGrit = state.hero.raceId === 'human'; saveCampaign(true);
-      const disc = getMerchantDiscount(), mk = state.strikes >= 2 ? 1.25 : 1;
+      const disc = getMerchantDiscount(), mk = (state.strikes >= 2 ? 1.25 : 1) * getDiffCfg().vendorMult;
       const p = id => Math.max(4, Math.round(ITEMS[id].price * (1 - disc / 100) * mk));
-      const doRest = () => { healHero(8 + Math.floor(getStat('str')/2)*2, 8 + Math.floor(getStat('wis')/2)*2); const cured = clearAllAfflictions(true); state.satiety = Math.max(1, state.satiety - 1); saveCampaign(true); resetShopVisit(); SceneEngine.clear(); presentPathways(cured ? 'Rested by the fire and cured all afflictions!' : 'Rested and ready.'); };
+      const doRest = () => { const cfg = getDiffCfg(); const rHp = Math.round((8 + Math.floor(getStat('str')/2)*2) * cfg.campHealMult); const rMn = Math.round((8 + Math.floor(getStat('wis')/2)*2) * cfg.campHealMult); healHero(rHp, rMn); const cured = clearAllAfflictions(true, cfg.campCureCount); state.satiety = Math.max(1, state.satiety - 1); saveCampaign(true); resetShopVisit(); SceneEngine.clear(); const cMsg = cfg.campCureCount === 0 ? 'Rested by the fire (Hard: use Mags\' Antidote Tea or The Weeping Shrine to cure Afflictions).' : (cured ? `Rested by the fire and cured ${cured} affliction(s)!` : 'Rested and ready.'); presentPathways(cMsg); };
       const doLeave = () => { state.inSanctuary = false; resetShopVisit(); SceneEngine.clear(); presentPathways('You step back out into the dark halls of the King\'s Pit.'); };
       const refreshSanctuaryScene = () => renderSanctuaryScene(p, doRest, doOpenStash, buyItem, doLeave, renderDockActions);
       const doOpenStash = () => SceneEngine.openStashPanel(renderDockActions, refreshSanctuaryScene);
@@ -524,6 +524,19 @@ const EVENTS = [
           { text: '⚔ Challenge the Zealot! (Guaranteed Relic Censer)', fn: fightFn },
           { text: 'Retreat', fn: () => { SceneEngine.clear(); presentPathways('You back away from the incense.'); } }
         ], 'The Weeping Shrine');
+    }
+  },
+  {
+    id: 'grease_seep_moss', districts: ['sluices'], secrecy: 2, insightNote: 'Sluices Wall-Moss: Reliable source of Oily Wall-Moss (Slow-Hunger for cross-district travel)!', title: 'The Grease-Seep Alcove', cat: 'salvage', cue: 'moss_blue', weight: 15,
+    sensory: 'Warm oily sheen & slick green-blue moss on hot pipes.',
+    clue: 'Steaming copper kitchen pipes coated in slick Oily Wall-Moss and fresh Blue Moss.',
+    req: () => true,
+    run: () => {
+      startWallMossRoom('grease_seep_moss', 'The Grease-Seep Alcove', 'blue', [
+        { mossId: 'sludge', qty: 1, xp: 20, x: 285, y: 210, spot: 'Warm Grease Pipe', picked: false },
+        { mossId: 'blue', qty: 2, xp: 15, x: 485, y: 196, spot: 'Cool Mortar Crack', picked: false },
+        { mossId: 'sludge', qty: 1, xp: 24, x: 685, y: 136, spot: 'High Drip Flange', check: { stat: 'dex', dc: 3, failDmg: 3, failMsg: 'Slipped on warm bacon grease!' }, picked: false }
+      ]);
     }
   },
   {
@@ -985,8 +998,9 @@ function bondComp(id, amt) {
 }
 function discoverMoss(id) { if (!state.knownMosses.includes(id)) { state.knownMosses.push(id); showToast(`🌿 Logged ${MOSSES[id].name}!`); if (state.knownMosses.length >= 4) unlockAch('moss_guide'); } }
 function getEffectiveCheckDc(dc, opts = {}) {
+  const cfg = getDiffCfg();
   const highVal = !!opts.highValue || dc >= 4;
-  return dc + (highVal && state?.difficulty && state.difficulty !== 'standard' ? 1 : 0);
+  return dc + (highVal ? cfg.highDcBump : cfg.dcBump);
 }
 
 function statCheck(stat, dc, ok, fail, opts = {}) {
@@ -1015,7 +1029,7 @@ function statCheck(stat, dc, ok, fail, opts = {}) {
   }
 
   const isPhys = (stat === 'str' || stat === 'dex');
-  const strain = delta * 3;
+  const strain = delta * getDiffCfg().strainMult;
   const satLoss = delta >= 2 ? 1 : 0;
   if (isPhys) damageHero(strain);
   else state.hero.mn = Math.max(0, state.hero.mn - strain);
@@ -1060,7 +1074,7 @@ function setEventUI(title, tag, body, choices, linkedTo = null) {
           badgeHtml = `<span class="cat-tag cat-combat">🔒 ${m[1]} ${val}/${effDc}</span>`;
           if (!hintTxt) hintTxt = `🔒 Requires ${m[1]} ${effDc}+ (Have ${val}).`;
         } else {
-          const pen = delta * 3;
+          const pen = delta * getDiffCfg().strainMult;
           badgeHtml = `<span class="cat-tag cat-safe">⚠ Δ${delta} (${val}/${effDc})</span>`;
           if (!hintTxt) hintTxt = `⚠ Force through (succeeds!): costs -${pen} ${resLbl}${delta >= 2 ? ' & -1 Satiety' : ''} strain!`;
         }
@@ -1231,10 +1245,12 @@ function presentPathways(intro) {
   const choices = pathwayEntries.map((ev, i) => {
     if (ev._isCrossover) {
       const td = CH1_DISTRICTS[ev._targetDistrict];
+      const cCost = Math.max(1, (td.id === 'crypts' ? 3 : 2) - (hasExpeditionPack() ? 1 : 0));
+      const lowWarn = state.slowHunger <= 0 && state.satiety <= cCost ? ' ⚠ STARVATION RISK!' : '';
       return {
-        text: `[${arr[i]}] ⇄ Cross into ${td.name}`,
-        badge: `<span class="cat-tag" style="border-color:${td.accent}; color:${td.accent};">DISTRICT</span>`,
-        hint: td.desc,
+        text: `[${arr[i]}] ⇄ Cross into ${td.name} (🍖 -${state.slowHunger > 0 ? 0 : cCost} SAT)${lowWarn}`,
+        badge: `<span class="cat-tag" style="border-color:${td.accent}; color:${td.accent};">${td.combatRuleTitle}</span>`,
+        hint: `${td.combatRuleDesc}${hasExpeditionPack() ? ' (🎒 Pack -1 Sat!)' : ''}`,
         fn: () => pickPathway(i)
       };
     }
@@ -1268,7 +1284,13 @@ function presentPathways(intro) {
 window.pickPathway = (idx) => {
   const ev = state.currentPathways[idx]; if (!ev) return;
   AudioEngine.sfx.click(); hideTT();
-  if (state.slowHunger > 0) state.slowHunger--; else state.satiety = Math.max(0, state.satiety - 1);
+  const travelCost = ev._isCrossover ? Math.max(1, (ev._targetDistrict === 'crypts' ? 3 : 2) - (hasExpeditionPack() ? 1 : 0)) : 1;
+  if (state.slowHunger > 0) {
+    state.slowHunger--;
+    if (ev._isCrossover) showToast('🛢 Slow-Hunger absorbed the cross-district travel cost!');
+  } else {
+    state.satiety = Math.max(0, state.satiety - travelCost);
+  }
   if (state.trueSight > 0) state.trueSight--;
   if (state.satiety <= 0) { triggerStrike('STARVATION! 0 Satiety.'); return; }
   tickAfflictionsOnTravel();
