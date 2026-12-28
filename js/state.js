@@ -68,6 +68,7 @@ function migrateState(s) {
   if (!Array.isArray(s.telemetry.sparedUnits)) s.telemetry.sparedUnits = [];
   if (!s.forgeUpgrades || typeof s.forgeUpgrades !== 'object') s.forgeUpgrades = {};
   if (!Array.isArray(s.seenTerrainTutorials)) s.seenTerrainTutorials = [];
+  if (s.hero && typeof s.hero.pendingStatPts !== 'number') s.hero.pendingStatPts = 0;
   return s;
 }
 const _modalQueue = [];
@@ -82,20 +83,23 @@ function _ensureModalObserver() {
       const next = _modalQueue.shift();
       setTimeout(() => {
         if (!mb.classList.contains('active') && typeof openModal === 'function') {
-          openModal(next.title, next.tabs, next.html);
+          if (typeof next.onShow === 'function') next.onShow();
+          else openModal(next.title, next.tabs, next.html);
         }
       }, 60);
     }
   });
   obs.observe(mb, { attributes: true, attributeFilter: ['class'] });
 }
-function openModalQueued(title, tabs, html) {
+function openModalQueued(title, tabs, html, opts = {}) {
   _ensureModalObserver();
   const mb = document.getElementById('modal-backdrop');
-  if (mb && mb.classList.contains('active')) {
-    _modalQueue.push({ title, tabs, html });
+  if (!opts.replace && mb && mb.classList.contains('active')) {
+    if (opts.key && _modalQueue.some(q => q.key === opts.key)) return;
+    _modalQueue.push({ title, tabs, html, key: opts.key || null, onShow: opts.onShow || null });
     return;
   }
+  if (typeof opts.onShow === 'function') { opts.onShow(); return; }
   openModal(title, tabs, html);
 }
 
@@ -702,49 +706,63 @@ function consumeMoss(id) {
 function xpForNext(lv) { return lv === 1 ? 100 : (lv === 2 ? 220 : (lv === 3 ? 380 : 600)); }
 function gainXP(amt) {
   state.hero.xp += amt;
-  const req = xpForNext(state.hero.level);
-  if (state.hero.xp >= req) {
-    state.hero.xp -= req; state.hero.level++;
+  let gainedLevels = 0;
+  while (state.hero.xp >= xpForNext(state.hero.level)) {
+    state.hero.xp -= xpForNext(state.hero.level);
+    state.hero.level++;
+    gainedLevels++;
     const cls = CLASSES[state.hero.classId];
     state.hero.maxHp += cls.hpPerLvl; state.hero.maxMn += cls.mnPerLvl;
     const pct = getDiffCfg().lvlHealPct || 0.6;
     state.hero.hp = Math.min(state.hero.maxHp, state.hero.hp + Math.max(3, Math.round(state.hero.maxHp * pct)));
     state.hero.mn = Math.min(state.hero.maxMn, state.hero.mn + Math.max(3, Math.round(state.hero.maxMn * pct)));
-    AudioEngine.sfx.victory(); openLevelUp(2);
+  }
+  if (gainedLevels > 0) {
+    state.hero.pendingStatPts = (state.hero.pendingStatPts || 0) + gainedLevels * 2;
+    AudioEngine.sfx.victory();
+    openLevelUp(state.hero.pendingStatPts, false);
   }
   updateHUD();
 }
-function openLevelUp(pts) {
-  const s = { str: getStat('str'), dex: getStat('dex'), wis: getStat('wis'), cha: getStat('cha') };
-  const derived = [
-    `HP Moss/Rest Bonus: +${Math.floor(s.str/2)*2} HP • Guard: +${Math.floor(s.str/2)} Blk`,
-    `Starting 💨 Sidesteps: ${getStartingSidesteps()} (DEX 4+ grants +1)`,
-    `WIS Pathway Tier: ${wisTierLabel(s.wis)}`,
-    `CHA Intent Read: ${chaTierLabel(s.cha)}`,
-    `Earned Spatial Crit: ${getCritMult()}× (Vault-Swap / Challenged / Break)`
-  ];
-  openModalQueued(`LEVEL UP! (Lv ${state.hero.level})`, [], `
-    <p style="margin-bottom:10px; color:var(--moss);">Allocate <strong>${pts}</strong> Stat Point(s) (Deterministic — every point unlocks exact thresholds!):</p>
-    <div class="lvl-grid">
-      <div style="display:flex; flex-direction:column; gap:7px;">
-        ${['str','dex','wis','cha'].map(k => `
-          <div class="lvl-stat-card" data-tt-title="${STAT_META[k].name}" data-tt-body="${STAT_META[k].desc}">
-            <span style="display:inline-flex; align-items:center; gap:6px; font-weight:700;">${statIcon(k, 16)} ${k.toUpperCase()}: <strong style="color:var(--gold); font-size:14px;">${s[k]}</strong></span>
-            <button class="btn btn-sm btn-gold" onclick="allocStat('${k}',${pts})">+1 ${k.toUpperCase()}</button>
-          </div>
-        `).join('')}
+function openLevelUp(pts, replaceOpen = false) {
+  const rem = typeof state?.hero?.pendingStatPts === 'number' ? state.hero.pendingStatPts : pts;
+  if (rem <= 0) { if (replaceOpen) closeModal(); return; }
+  const renderNow = () => {
+    const livePts = state?.hero?.pendingStatPts || 0;
+    if (livePts <= 0) { closeModal(); return; }
+    const s = { str: getStat('str'), dex: getStat('dex'), wis: getStat('wis'), cha: getStat('cha') };
+    const derived = [
+      `HP Moss/Rest Bonus: +${Math.floor(s.str/2)*2} HP • Guard: +${Math.floor(s.str/2)} Blk`,
+      `Starting 💨 Sidesteps: ${getStartingSidesteps()} (DEX 4+ grants +1)`,
+      `WIS Pathway Tier: ${wisTierLabel(s.wis)}`,
+      `CHA Intent Read: ${chaTierLabel(s.cha)}`,
+      `Earned Spatial Crit: ${getCritMult()}× (Vault-Swap / Challenged / Break)`
+    ];
+    openModal(`LEVEL UP! (Lv ${state.hero.level})`, [], `
+      <p style="margin-bottom:10px; color:var(--moss);">Allocate <strong>${livePts}</strong> Stat Point(s) (Deterministic — every point unlocks exact thresholds!):</p>
+      <div class="lvl-grid">
+        <div style="display:flex; flex-direction:column; gap:7px;">
+          ${['str','dex','wis','cha'].map(k => `
+            <div class="lvl-stat-card" data-tt-title="${STAT_META[k].name}" data-tt-body="${STAT_META[k].desc}">
+              <span style="display:inline-flex; align-items:center; gap:6px; font-weight:700;">${statIcon(k, 16)} ${k.toUpperCase()}: <strong style="color:var(--gold); font-size:14px;">${s[k]}</strong></span>
+              <button class="btn btn-sm btn-gold" onclick="allocStat('${k}')">+1 ${k.toUpperCase()}</button>
+            </div>
+          `).join('')}
+        </div>
+        <div class="panel-2" style="padding:10px 12px; display:flex; flex-direction:column; gap:6px;">
+          <h4 class="display" style="color:var(--gold); font-size:12.5px; border-bottom:1px solid var(--border); padding-bottom:4px;">LIVE DERIVED BONUSES</h4>
+          ${derived.map(d => `<div style="font-size:12.5px; color:var(--text);">• ${d}</div>`).join('')}
+        </div>
       </div>
-      <div class="panel-2" style="padding:10px 12px; display:flex; flex-direction:column; gap:6px;">
-        <h4 class="display" style="color:var(--gold); font-size:12.5px; border-bottom:1px solid var(--border); padding-bottom:4px;">LIVE DERIVED BONUSES</h4>
-        ${derived.map(d => `<div style="font-size:12.5px; color:var(--text);">• ${d}</div>`).join('')}
-      </div>
-    </div>
-  `);
+    `);
+  };
+  if (replaceOpen) { renderNow(); return; }
+  openModalQueued(`LEVEL UP! (Lv ${state.hero.level})`, [], '', { key: 'level_up', onShow: renderNow });
 }
-function openPerkChoice(lv) {
+function openPerkChoice(lv, replaceOpen = false) {
   const opts = (typeof MILESTONE_PERKS !== 'undefined' && MILESTONE_PERKS[lv]) ? MILESTONE_PERKS[lv] : null;
   if (!opts) { closeModal(); return; }
-  openModalQueued(`MILESTONE PERK (LEVEL ${lv})`, [], `
+  const html = `
     <p style="margin-bottom:10px; color:var(--moss);">Choose <strong>1 permanent build-defining perk</strong>:</p>
     <div class="opt-grid-2">
       ${opts.map(p => `
@@ -754,11 +772,14 @@ function openPerkChoice(lv) {
         </div>
       `).join('')}
     </div>
-  `);
+  `;
+  if (replaceOpen) { openModal(`MILESTONE PERK (LEVEL ${lv})`, [], html); return; }
+  openModalQueued(`MILESTONE PERK (LEVEL ${lv})`, [], html, { key: `perk_${lv}` });
 }
 window.pickMilestonePerk = (perkId) => {
   state.hero.perks = state.hero.perks || [];
-  if (!state.hero.perks.includes(perkId)) state.hero.perks.push(perkId);
+  if (state.hero.perks.includes(perkId)) { closeModal(); return; }
+  state.hero.perks.push(perkId);
   if (perkId === 'deep_reserves') {
     state.hero.maxMn += 4;
     state.hero.mn = Math.min(state.hero.maxMn, state.hero.mn + 4);
@@ -770,17 +791,19 @@ window.pickMilestonePerk = (perkId) => {
   const pDef = allP.find(x => x.id === perkId);
   showToast(`★ Unlocked Perk: ${pDef ? pDef.name : perkId}!`);
 };
-window.allocStat = (s, pts) => {
+window.allocStat = (s) => {
+  if (!state?.hero || (state.hero.pendingStatPts || 0) <= 0) { closeModal(); return; }
   AudioEngine.sfx.click();
   state.hero.baseStats[s]++;
+  state.hero.pendingStatPts = Math.max(0, (state.hero.pendingStatPts || 1) - 1);
   updateHUD();
-  if (pts > 1) {
-    openLevelUp(pts - 1);
+  if (state.hero.pendingStatPts > 0) {
+    openLevelUp(state.hero.pendingStatPts, true);
   } else {
     const lv = state.hero.level;
     const neededPerkLv = (lv >= 3 && !(state.hero.perks || []).some(p => ['momentum_stride','deep_reserves'].includes(p))) ? 3
       : ((lv >= 5 && !(state.hero.perks || []).some(p => ['impact_master','quiet_resolve'].includes(p))) ? 5 : null);
-    if (neededPerkLv) openPerkChoice(neededPerkLv);
+    if (neededPerkLv) openPerkChoice(neededPerkLv, true);
     else { closeModal(); showToast('Stats updated!'); }
   }
 };

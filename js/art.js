@@ -431,7 +431,7 @@ function svgEnemy(sprite) {
   const raw = map[sprite] || map.ogre;
   if (!ENABLE_PNG_SPRITES) return raw;
   const inner = stripSvgWrap(raw);
-  const flipSet = new Set(['crawler', 'spitter', 'sniper']);
+  const flipSet = new Set(['ogre', 'crawler', 'brute', 'spitter', 'sniper', 'clerk', 'zealot']);
   const imgG = flipSet.has(sprite)
     ? `<g transform="scale(-1,1)"><image href="assets/art/enemies/${sprite}.webp" x="-44" y="-44" width="88" height="88" preserveAspectRatio="xMidYMid meet" onload="this.parentNode.parentNode.querySelector('.svg-fb')?.remove()" onerror="this.parentNode.remove()"/></g>`
     : `<image href="assets/art/enemies/${sprite}.webp" x="-44" y="-44" width="88" height="88" preserveAspectRatio="xMidYMid meet" onload="this.parentNode.querySelector('.svg-fb')?.remove()" onerror="this.remove()"/>`;
