@@ -491,7 +491,7 @@ const ITEMS = {
     desc: 'Sturdy smuggler harness: Stow ANY number of cards/turn (pairs with Swallowed Brass Ring!) & -1 cross-district Satiety cost.'
   },
   bakers_apron: {
-    id: 'bakers_apron', 'expedition_pack', name: 'Stolen Baker\'s Apron', slot: 'body', icon: 'armor', rarity: 'common', price: 20,
+    id: 'bakers_apron', name: 'Stolen Baker\'s Apron', slot: 'body', icon: 'armor', rarity: 'common', price: 20,
     bonuses: { def: 1 },
     cards: [
       { id: 'flour_cloud', name: 'Flour Cloud', ap: 1, scope: 'ANY', range: [1, 3], bar: 'ranged', icon: 'sand', anim: 'projectile', dmg: 3, scale: 'dex', blind: 2, pills: ['🎯 D1-3', '⚔ 3+DEX', '💨 Blind'], desc: 'Dist 1–3: Deal 3+DEX dmg & Blind (2T).' }
@@ -560,7 +560,7 @@ const ITEMS = {
   ted_barrel: { id: 'ted_barrel', name: 'Rocco\'s Sawed-Off Brass Barrel', slot: 'compGear', forComp: 'ted', icon: 'gun', rarity: 'rare', price: 55, desc: 'Upgrades Rocco\'s Gunshot into AOE Brass Scattershot!' }
 };
 
-const CH1_LOOT_POOL = ['soup_pot', 'fungal_hood', 'bakers_apron', 'damp_greaves', 'rat_leggings', 'squeaky_boots', 'iron_clogs', 'parrying_cleaver', 'echo_mandolin', 'meat_hook', 'battering_shield', 'ram_pole', 'gamblers_cane', 'long_sling', 'brawn_band', 'nimble_loop', 'larder_charm'];
+const CH1_LOOT_POOL = ['soup_pot', 'fungal_hood', 'bakers_apron', 'expedition_pack', 'damp_greaves', 'rat_leggings', 'squeaky_boots', 'iron_clogs', 'parrying_cleaver', 'echo_mandolin', 'meat_hook', 'battering_shield', 'ram_pole', 'gamblers_cane', 'long_sling', 'brawn_band', 'nimble_loop', 'larder_charm'];
 
 const COMPANIONS = {
   ted: {
