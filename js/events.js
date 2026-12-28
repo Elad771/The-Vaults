@@ -251,7 +251,7 @@ const EVENTS = [
     clue: 'Warm campfire smoke curling from a sheltered stone alcove, and quiet voices.',
     req: () => true,
     run: () => {
-      state.inSanctuary = true; state.roomsSinceCamp = 0; state.humanGrit = state.hero.raceId === 'human'; saveCampaign(true);
+      state.inSanctuary = true; state.roomsSinceCamp = 0; state.eventVisits.sanctuary = (state.eventVisits.sanctuary || 0) + 1; state.humanGrit = state.hero.raceId === 'human'; saveCampaign(true);
       const disc = getMerchantDiscount(), mk = (state.strikes >= 2 ? 1.25 : 1) * getDiffCfg().vendorMult;
       const p = id => Math.max(4, Math.round(ITEMS[id].price * (1 - disc / 100) * mk));
       const doRest = () => { const cfg = getDiffCfg(); const rHp = Math.round((8 + Math.floor(getStat('str')/2)*2) * cfg.campHealMult); const rMn = Math.round((8 + Math.floor(getStat('wis')/2)*2) * cfg.campHealMult); healHero(rHp, rMn); const cured = clearAllAfflictions(true, cfg.campCureCount); state.satiety = Math.max(1, state.satiety - 1); saveCampaign(true); resetShopVisit(); SceneEngine.clear(); const cMsg = cfg.campCureCount === 0 ? 'Rested by the fire (Hard: use Mags\' Antidote Tea or The Weeping Shrine to cure Afflictions).' : (cured ? `Rested by the fire and cured ${cured} affliction(s)!` : 'Rested and ready.'); presentPathways(cMsg); };
@@ -1015,6 +1015,171 @@ const EVENTS = [
         }]);
       talkBoss();
     }
+  },
+
+  {
+    id: 'ch2_square_hub', districts: ['square'], secrecy: 1, insightNote: 'Chapter II Main Hub: Gort\'s Forge (+1/+2 Gear), Marrow\'s Alchemy Kettle & Magister Pindle!', title: 'The Sunken Square', cat: 'safe', cue: 'campfire', weight: 18,
+    sensory: 'Warm anvil sparks, bubbling herbal steam & chalk runes.',
+    clue: 'A wide buried plaza lit by forge embers, violet kettles, and flickering brass streetlamps.',
+    req: () => (state.chapter || 1) >= 2,
+    run: () => {
+      state.inSanctuary = true; state.roomsSinceCamp = 0;
+      state.eventVisits.ch2_square_hub = (state.eventVisits.ch2_square_hub || 0) + 1;
+      state.humanGrit = state.hero.raceId === 'human';
+      saveCampaign(true);
+      const doRest = () => {
+        const cfg = getDiffCfg();
+        const rHp = Math.round((9 + Math.floor(getStat('str')/2)*2) * cfg.campHealMult);
+        const rMn = Math.round((9 + Math.floor(getStat('wis')/2)*2) * cfg.campHealMult);
+        healHero(rHp, rMn);
+        const cured = clearAllAfflictions(true, cfg.campCureCount);
+        state.satiety = Math.max(1, state.satiety - 1);
+        saveCampaign(true); SceneEngine.clear();
+        presentPathways(`Rested by Gort's warm forge (+${rHp} HP, +${rMn} MN${cured ? `, cured ${cured} affliction(s)` : ''}).`);
+      };
+      const doLeave = () => { state.inSanctuary = false; SceneEngine.clear(); presentPathways('You stride out into the echoing corridors of The Buried Streets.'); };
+      const openGort = () => openGortForgeModal(() => EVENTS.find(e => e.id === 'ch2_square_hub').run());
+      const openMarrow = () => openMarrowBrewModal(() => EVENTS.find(e => e.id === 'ch2_square_hub').run());
+      const openPindle = () => DialogueEngine.start('ch2_pindle', { speakerX: 705, speakerY: 148, onDone: () => EVENTS.find(e => e.id === 'ch2_square_hub').run() });
+      const openPindleShop = () => openPindleShopModal(() => EVENTS.find(e => e.id === 'ch2_square_hub').run());
+
+      renderActivityScene('ch2_square_hub', 'The Sunken Square — Ch. II Hub',
+        `<ellipse cx="380" cy="250" rx="110" ry="30" fill="#f97316" opacity="0.14"/>
+         <ellipse cx="550" cy="252" rx="90" ry="26" fill="#45b572" opacity="0.14"/>
+         <circle cx="705" cy="240" r="68" fill="#a774e8" opacity="0.10"/>`,
+        [
+          { id: 'c2_gort', x: 380, y: 210, label: '⚒ Gort\'s Forge', labelX: 380, labelY: 292, color: '#f97316', ttTitle: 'Gort the Stubborn Blacksmith', ttBody: 'Forge +1 (Raw Iron) & +2 Masterwork (Sun-Brass) gear upgrades!', onClick: openGort, svg: `<rect x="348" y="218" width="64" height="36" rx="4" fill="#475569" stroke="#f97316" stroke-width="2.4"/><circle cx="380" cy="186" r="16" fill="#c48a7b" stroke="#0b1017" stroke-width="2.2"/><path d="M366 196 Q380 214 394 196" fill="#6b4c33" stroke="#0b1017" stroke-width="2"/>` },
+          { id: 'c2_marrow', x: 545, y: 214, label: '🧪 Marrow\'s Kettle', labelX: 545, labelY: 292, color: '#45b572', ttTitle: 'Marrow the Moss-Witch', ttBody: 'Brew Monster Parts + Moss into Ch. II Belt Tonics!', onClick: openMarrow, svg: `<ellipse cx="545" cy="242" rx="28" ry="18" fill="#1e293b" stroke="#45b572" stroke-width="2.5"/><ellipse cx="545" cy="228" rx="22" ry="6" fill="#45b572"/><circle cx="545" cy="188" r="14" fill="#d9b296" stroke="#0b1017" stroke-width="2.2"/><polygon points="525,180 545,152 565,180" fill="#2e233b" stroke="#a774e8" stroke-width="2"/>` },
+          { id: 'c2_pindle', x: 705, y: 210, label: '✨ Magister Pindle', labelX: 705, labelY: 292, color: '#a774e8', ttTitle: 'Magister Pindle (Guild Wizard)', ttBody: 'Learn resonance or browse Guild Staff & Provision Sash!', onClick: openPindle, svg: `<path d="M685 262 L693 196 Q705 186 717 196 L725 262 Z" fill="#2b2142" stroke="#e0a84b" stroke-width="2.2"/><circle cx="705" cy="182" r="13" fill="#eed2bd" stroke="#0b1017" stroke-width="2"/><polygon points="688,172 705,144 722,172" fill="#3b2663" stroke="#e0a84b" stroke-width="2"/>` }
+        ]);
+      setEventUI('The Sunken Square', 'Chapter II Main Sanctuary',
+        'Ancient brass lanterns illuminate a sunken pre-Empire plaza. Click <strong>Gort</strong> to forge +1/+2 gear, <strong>Marrow</strong> to brew monster parts &amp; moss, or <strong>Magister Pindle</strong> for Guild gear &amp; trade-off relics.',
+        [
+          { text: `⚒ Gort's Forge — Upgrade Equipped Gear (Raw Iron: ${state.materials?.raw_iron || 0} • Sun-Brass: ${state.materials?.sun_brass || 0})`, fn: openGort },
+          { text: `🧪 Marrow the Moss-Witch — Brew Ch. II Belt Tonics`, fn: openMarrow },
+          { text: `✨ Magister Pindle — Guild Dialogue & Specialty Wares`, fn: openPindle },
+          { text: `🛒 Browse Pindle's Guild Stall (Staff, Provision Sash +2 Max Sat, Aegis)`, fn: openPindleShop },
+          { text: `🔥 Rest by the Forge (-1 Satiety) • 📦 Stash (${state.stashedScraps})`, fn: doRest },
+          { text: '🚪 Explore The Buried Streets →', fn: doLeave }
+        ]);
+    }
+  },
+  {
+    id: 'ch2_harvester_patrol', districts: ['square'], secrecy: 3, insightNote: 'Church Harvester Patrol — wearing Ashen Harvester\'s Hood lets you bluff past for free Sun-Brass!', title: 'Church Harvester Patrol', cat: 'combat', cue: 'reliquary', weight: 18,
+    sensory: 'Brass scraping tools & chanting Cathedral scouts.',
+    clue: 'A Cathedral Harvester and Fungal-Stalker hauling glowing moss sacks across the buried plaza.',
+    req: () => (state.chapter || 1) >= 2,
+    run: () => {
+      const hasDisguise = state.hero?.equip?.head === 'harvester_hood';
+      const fightFn = () => { SceneEngine.clear(); startCombat('ch2_harvester_patrol'); };
+      const bluffDisguise = () => {
+        state.materials = state.materials || {};
+        state.materials.sun_brass = (state.materials.sun_brass || 0) + 1;
+        state.scraps += 20; gainXP(45);
+        AudioEngine.sfx.chime(); SceneEngine.clear();
+        showToast('🎭 Harvester Disguise Worked! (+1 Sun-Brass, +20 Scraps, +45 XP!)');
+        presentPathways('The Cathedral Harvester salutes your Ashen Harvester\'s Hood, apologizes for blocking the plaza, and hands over +1 Sun-Brass & +20 Scraps!');
+      };
+      renderActivityScene('ch2_harv', 'Church Harvester Patrol',
+        `<g transform="translate(725, 224) scale(1.05)">${stripSvgWrap(svgEnemy('crawler'))}</g>`,
+        [{ id: 'c2_hp', x: 540, y: 218, label: hasDisguise ? '🎭 Pull Harvester Rank!' : '⚔ Confront Harvesters', labelX: 540, labelY: 296, color: hasDisguise ? '#c084fc' : '#dc4c4c', ttTitle: 'Cathedral Harvester Patrol', ttBody: hasDisguise ? 'Your Ashen Harvester\'s Hood fools them completely!' : 'Defeat or Spare them for Sun-Brass & loot!', onClick: hasDisguise ? bluffDisguise : fightFn, svg: `<g transform="translate(540, 218) scale(1.25)">${stripSvgWrap(svgEnemy('zealot'))}</g>` }]
+      );
+      setEventUI('Church Harvester Patrol', 'The Sunken Square • Chapter II',
+        'A hooded <strong>Cathedral Harvester</strong> and tamed <strong>Street Fungal-Stalker</strong> block the plaza archway!' + (hasDisguise ? '<br><br><strong style="color:var(--violet);">🎭 Disguise Active: They see your Ashen Harvester\'s Hood and assume you\'re a Senior Inquisitor!</strong>' : ''),
+        [
+          ...(hasDisguise ? [{ text: '🎭 [Ashen Harvester\'s Hood] Pull Senior Rank & Confiscate +1 Sun-Brass +20 Scraps!', fn: bluffDisguise }] : []),
+          { text: '⚔ Engage the Harvester Patrol!', fn: fightFn }
+        ]);
+    }
+  },
+  {
+    id: 'ch2_sweeper_ambush', districts: ['square'], secrecy: 3, insightNote: 'Clockwork Sweeper + Cathedral Harvester on Brass Vent & High Ground.', title: 'Clockwork Sweeper Watch', cat: 'combat', cue: 'heist', weight: 17,
+    sensory: 'Rhythmic 4/4 bronze gears clicking down the buried avenue.',
+    clue: 'A massive pre-Empire Clockwork Sweeper patrolling an ancient brass-plated avenue.',
+    req: () => (state.chapter || 1) >= 2,
+    run: () => {
+      const fightFn = () => { SceneEngine.clear(); startCombat('ch2_sweeper_ambush'); };
+      renderActivityScene('ch2_sw', 'Clockwork Sweeper Watch',
+        `<g transform="translate(730, 220) scale(1.0)">${stripSvgWrap(svgEnemy('zealot'))}</g>`,
+        [{ id: 'c2_sw', x: 540, y: 218, label: '⚔ Engage Clockwork Sweeper', labelX: 540, labelY: 296, color: '#e0a84b', ttTitle: 'Clockwork Sweeper', ttBody: 'Drops Sun-Brass & Ch. II gear!', onClick: fightFn, svg: `<g transform="translate(540, 218) scale(1.26)">${stripSvgWrap(svgEnemy('brute'))}</g>` }]
+      );
+      setEventUI('Clockwork Sweeper Watch', 'Sunken Square Combat • ⚙ Brass Echo',
+        'A four-hundred-year-old <strong>Clockwork Sweeper</strong> grinds down the sunken cobbles with a Harvester trailing behind it!',
+        [{ text: '⚔ Confront the Clockwork Sweeper!', fn: fightFn }]);
+    }
+  },
+  {
+    id: 'ch2_sunbrass_conduit', districts: ['square'], secrecy: 2, insightNote: 'Rich Ch. II Gathering Room: Sun-Brass, Singing Stone & Aqueduct Counterweight #1!', title: 'Collapsed Clocktower Conduit', cat: 'salvage', cue: 'glow_vein', weight: 18,
+    sensory: 'Golden alloy glinting beneath a fallen brass clock-face.',
+    clue: 'A cracked pre-Empire clocktower housing gleaming Sun-Brass gears and a heavy Aqueduct Counterweight.',
+    req: () => (state.chapter || 1) >= 2,
+    run: () => {
+      const needCw = !state.flags.ch2_cw_square;
+      const claimCw = () => statCheck('str', 4, () => {
+        state.flags.ch2_cw_square = true;
+        state.materials = state.materials || {};
+        state.materials.sun_brass = (state.materials.sun_brass || 0) + 1;
+        gainXP(45); AudioEngine.sfx.victory();
+        if (typeof syncMainQuestEntry === 'function') syncMainQuestEntry();
+        SceneEngine.clear();
+        showToast('⚙ Recovered Aqueduct Counterweight #1 (+1 Sun-Brass, +45 XP)!');
+        presentPathways('You heft the heavy <strong>Brass Counterweight (1/2)</strong> from the fallen clocktower! Now seek the second inside <strong>The Brass Foundry</strong>.');
+      }, () => {});
+      const harvestBrass = () => statCheck('wis', 3, () => {
+        state.materials = state.materials || {};
+        state.materials.sun_brass = (state.materials.sun_brass || 0) + 1;
+        state.materials.singing_stone = (state.materials.singing_stone || 0) + 1;
+        gainXP(30); AudioEngine.sfx.chime(); SceneEngine.clear();
+        presentPathways('Harmonically extracted +1 Sun-Brass & +1 Singing Stone for Gort\'s Forge!');
+      }, () => { SceneEngine.clear(); presentPathways('The brittle casing crumbled before you could pry it free.'); });
+      renderActivityScene('ch2_clock', 'Collapsed Clocktower Conduit', '', [
+        { id: 'c2_cw', x: 540, y: 204, label: needCw ? '⚙ Pry Counterweight (STR 4+)' : '✨ Mine Sun-Brass (WIS 3+)', labelX: 540, labelY: 288, color: '#e0a84b', ttTitle: 'Fallen Clocktower Gear', ttBody: needCw ? 'Ch. II Main Objective: Aqueduct Counterweight #1!' : 'Gather Sun-Brass & Singing Stone!', onClick: needCw ? claimCw : harvestBrass, svg: `<circle cx="540" cy="204" r="36" fill="#261f14" stroke="#e0a84b" stroke-width="3.5"/><circle cx="540" cy="204" r="14" fill="#38bdf8"/>` }
+      ]);
+      setEventUI('Collapsed Clocktower Conduit', needCw ? 'Ch. II Main Objective • Counterweight 1/2' : 'Ch. II Gathering Room',
+        needCw
+          ? 'Wedged beneath a fallen bronze clock-face gleams <strong>Aqueduct Counterweight #1</strong> — plus exposed veins of Sun-Brass!'
+          : 'Golden veins of Sun-Brass and resonant Singing Stone hum inside the open clocktower.',
+        [
+          ...(needCw ? [{ text: '⚙ [STR 4+] Heave Aqueduct Counterweight #1 (+1 Sun-Brass, +45 XP)', fn: claimCw }] : []),
+          { text: '👁 [WIS 3+] Extract Sun-Brass & Singing Stone (+30 XP)', fn: harvestBrass },
+          { text: '🚪 Move On', fn: () => { SceneEngine.clear(); presentPathways('You leave the silent clocktower behind.'); } }
+        ]);
+    }
+  },
+  {
+    id: 'ch2_foundry_nook', districts: ['foundry'], secrecy: 2, insightNote: 'Brass Foundry Sanctuary: Cool off from Scorched Grates & rest safely.', title: 'Forgemaster\'s Alcove', cat: 'safe', cue: 'guardroom', weight: 16,
+    sensory: 'Cool drafting air beside a quiet bronze quenching trough.',
+    clue: 'A sheltered foundry niche insulated from the molten pipes.',
+    req: () => (state.chapter || 1) >= 2,
+    run: () => {
+      state.inSanctuary = true; state.roomsSinceCamp = 0;
+      state.eventVisits.ch2_foundry_nook = (state.eventVisits.ch2_foundry_nook || 0) + 1;
+      const doRest = () => { const cfg = getDiffCfg(); healHero(Math.round(10 * cfg.campHealMult), Math.round(10 * cfg.campHealMult)); clearAllAfflictions(true, cfg.campCureCount); state.satiety = Math.max(1, state.satiety - 1); saveCampaign(true); SceneEngine.clear(); presentPathways('Cooled off in the Forgemaster\'s Alcove.'); };
+      renderActivityScene('ch2_fnook', 'Forgemaster\'s Alcove', '', [{ id: 'c2_qt', x: 540, y: 215, label: '🔥 Rest by Quench Trough', labelX: 540, labelY: 292, color: '#45b572', ttTitle: 'Quenching Trough', ttBody: 'Rest safely (-1 Satiety).', onClick: doRest, svg: `<rect x="488" y="196" width="104" height="44" rx="5" fill="#182636" stroke="#38bdf8" stroke-width="2.5"/>` }]);
+      setEventUI('Forgemaster\'s Alcove', 'Brass Foundry Sanctuary', 'A cool stone alcove shielded from the roaring foundry grates.',
+        [{ text: '🛏 Rest (-1 Satiety)', fn: doRest }, { text: '🚪 Step Back Into The Brass Foundry', fn: () => { state.inSanctuary = false; SceneEngine.clear(); presentPathways('Heat washes back over your cloak.'); } }]);
+    }
+  },
+  {
+    id: 'ch2_foundry_watch', districts: ['foundry'], secrecy: 3, insightNote: '3-Foe Foundry Watch guarding Aqueduct Counterweight #2!', title: 'Foundry Automaton Watch', cat: 'combat', cue: 'heist', weight: 20,
+    sensory: 'Hissing bronze vents & heavy piston footsteps.',
+    clue: 'A Clockwork Sweeper, Fungal-Stalker, and Cathedral Harvester guarding the second Counterweight.',
+    req: () => (state.chapter || 1) >= 2,
+    run: () => {
+      const fightFn = () => {
+        state.flags.ch2_cw_foundry = true;
+        if (typeof syncMainQuestEntry === 'function') syncMainQuestEntry();
+        SceneEngine.clear();
+        startCombat('ch2_foundry_watch', { openerNote: '🔥 Foundry Watch: Defeat them to claim Aqueduct Counterweight #2!' });
+      };
+      renderActivityScene('ch2_fw', 'Foundry Automaton Watch',
+        `<g transform="translate(730, 224) scale(1.0)">${stripSvgWrap(svgEnemy('zealot'))}</g>`,
+        [{ id: 'c2_fw', x: 540, y: 218, label: '⚔ Seize Counterweight #2', labelX: 540, labelY: 296, color: '#f97316', ttTitle: 'Foundry Automaton Watch', ttBody: '3-Foe Foundry Fight on Scorched Grates & Spikes!', onClick: fightFn, svg: `<g transform="translate(540, 218) scale(1.26)">${stripSvgWrap(svgEnemy('brute'))}</g>` }]
+      );
+      setEventUI('Foundry Automaton Watch', 'Brass Foundry • Counterweight 2/2',
+        'Overlooking a glowing bronze smelting grate stands a 3-foe <strong>Foundry Automaton Watch</strong> guarding <strong>Aqueduct Counterweight #2</strong>!',
+        [{ text: '⚔ Engage the Foundry Watch! (Claims Counterweight #2)', fn: fightFn }]);
+    }
   }
 ];
 
@@ -1410,7 +1575,7 @@ const CHAIN_DEFS = {
             advanceActiveChain();
             return;
           }
-          const talkScribe = () => DialogueEngine.start('paperwork_scribe', { speakerX: 585, speakerY: 132 });
+          const talkScribe = () => DialogueEngine.start('paperwork_scribe', { speakerX: 585, speakerY: 132, onDone: () => bailOutActiveChain() });
           renderActivityScene('paperwork', 'The Gatekeeper\'s Toll (1/5)',
             `<g transform="translate(730, 224) scale(1.1)">${stripSvgWrap(svgEnemy('brute'))}</g>`,
             [{ id: 'pw_scribe', x: 585, y: 185, label: '🔑 Speak to Jailer', labelX: 585, labelY: 118, color: '#38bdf8', ttTitle: 'Royal Jailer', ttBody: 'Confront him about Brother Gregory\'s Brass Seal.', onClick: talkScribe, svg: `<g transform="translate(585, 198) scale(1.15)">${stripSvgWrap(svgEnemy('clerk'))}</g>` }]
@@ -2104,8 +2269,204 @@ const CHAIN_DEFS = {
         }
       }
     ]
+  },
+
+  b3_molten_sluice: {
+    id: 'b3_molten_sluice', kind: 'border', targetDistrict: 'foundry',
+    title: 'The Molten Sluice', stepCount: 3, secrecy: 3,
+    sensory: 'SIGNPOST: "BRASS FOUNDRY — SCORCHED GRATES AHEAD" (Ch. II Border Journey → Brass Foundry)',
+    steps: [
+      {
+        title: 'Bronze Heat-Valve', cue: 'signpost',
+        theme: { name: 'SQUARE → BRASS FOUNDRY (1/3)', accent: '#f97316', bgFill: '#181210', wallLine: '#38241c', floorFill: '#221713' },
+        bailout: true,
+        run: () => {
+          const passValve = () => { SceneEngine.clear(); advanceActiveChain(); };
+          renderActivityScene('b3_s1', 'Bronze Heat-Valve (1/3)', '', [{ id: 'b3_v', x: 550, y: 196, label: '💪 Crank Heat-Valve (STR 4+)', labelX: 550, labelY: 280, color: '#f97316', ttTitle: 'Overheated Bronze Valve', ttBody: 'Vent the steam to pass into the Brass Foundry.', onClick: () => statCheck('str', 4, passValve, () => {}), svg: `<circle cx="550" cy="196" r="34" fill="none" stroke="#f97316" stroke-width="7"/>` }]);
+          setEventUI('Bronze Heat-Valve (Step 1/3)', 'Ch. II Border Journey → Brass Foundry',
+            'Cool ancient cobbles give way to glowing bronze pipes radiating furnace heat!',
+            [
+              { text: '💪 [STR 4+] Crank the superheated steam valve shut →', fn: () => statCheck('str', 4, passValve, () => {}) },
+              { text: '👁 [WIS 4+] Time the 4/4 exhaust pause and dash past →', fn: () => statCheck('wis', 4, passValve, () => {}) },
+              { text: '► Turn back to The Sunken Square', fn: () => bailOutActiveChain() }
+            ]);
+        }
+      },
+      {
+        title: 'Molten Sluice Automatons', cue: 'heist',
+        theme: { name: 'SCORCHED CONDUIT (2/3)', accent: '#f97316', bgFill: '#1c100b', wallLine: '#422014', floorFill: '#26140d' },
+        bailout: false,
+        run: () => {
+          const fightFn = () => {
+            SceneEngine.clear();
+            startCombat('b3_foundry_gate', {
+              forceDistrictRule: 'foundry',
+              openerNote: '🔥 FOUNDRY LESSON: Scorched Grates burn for 4 Piercing if you END your turn there!'
+            });
+          };
+          renderActivityScene('b3_s2', 'Molten Sluice Automatons (2/3)', '', [{ id: 'b3_f', x: 540, y: 218, label: '⚔ Fight Foundry Gatekeepers', labelX: 540, labelY: 296, color: '#f97316', ttTitle: 'Molten Sluice Automatons', ttBody: 'Clockwork Sweeper + Fungal-Stalker on Scorched Grates & Spikes!', onClick: fightFn, svg: `<g transform="translate(540, 218) scale(1.24)">${stripSvgWrap(svgEnemy('brute'))}</g>` }]);
+          setEventUI('Molten Sluice Automatons (Step 2/3)', 'Ch. II Border Gate Combat • 🔥 Forge Heat',
+            'A <strong>Clockwork Sweeper</strong> and <strong>Fungal-Stalker</strong> block the molten sluiceway over glowing red bronze grates!',
+            [{ text: '⚔ Break into The Brass Foundry!', fn: fightFn }]);
+        }
+      },
+      {
+        title: 'The Brass Foundry Arch', cue: 'crossover',
+        theme: { name: 'THE BRASS FOUNDRY (ARRIVED!)', accent: '#f97316', bgFill: '#1a110d', wallLine: '#382218', floorFill: '#241712' },
+        bailout: false,
+        run: () => {
+          getChainData('b3_molten_sluice').completed = true;
+          if (!state.unlockedDistricts.includes('foundry')) state.unlockedDistricts.push('foundry');
+          state.currentDistrict = 'foundry'; state.districtSteps = 0; state.activeChain = null;
+          gainXP(60); if (typeof syncMainQuestEntry === 'function') syncMainQuestEntry();
+          saveCampaign(true); AudioEngine.sfx.victory();
+          showToast('🔥 Unlocked The Brass Foundry! (+60 XP • Direct Shortcut Opened!)');
+          presentPathways('Heat roars across the colossal bronze arches of <strong>The Brass Foundry</strong>! <em>(Direct Foundry shortcut unlocked — hunt the second Aqueduct Counterweight!)</em>');
+        }
+      }
+    ]
   }
 };
+
+function showDistrictTerrainTutorial(distId) {
+  state.seenTerrainTutorials = state.seenTerrainTutorials || [];
+  if (state.seenTerrainTutorials.includes(distId)) return;
+  state.seenTerrainTutorials.push(distId);
+  const d = getDistrictById(distId);
+  const pool = DISTRICT_TERRAIN_POOLS[distId] || [];
+  const tileCards = pool.map(tKey => {
+    const t = TERRAIN_TYPES[tKey];
+    return t ? `<div class="panel-2" style="padding:8px 10px; border-color:${t.color};"><strong style="color:${t.color};">${t.icon} ${t.name}</strong><div style="font-size:12px; color:var(--text); margin-top:2px;">${t.desc}</div></div>` : '';
+  }).join('');
+  openModal(`🗺 DISTRICT TERRAIN BRIEFING • ${(d?.name || distId).toUpperCase()}`, [], `
+    <p style="margin-bottom:8px; color:var(--moss);">Every district has <strong>2 exclusive floor tiles</strong> and its own combat rule:</p>
+    <div class="panel-2" style="padding:8px 10px; margin-bottom:8px; border-color:${d?.accent || 'var(--gold)'};">
+      <strong style="color:${d?.accent || 'var(--gold)'};">${d?.combatRuleTitle || ''}</strong>
+      <div style="font-size:12px; margin-top:2px;">${d?.combatRuleDesc || ''}</div>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:7px; margin-bottom:10px;">${tileCards}</div>
+    <div style="text-align:right;"><button class="btn btn-gold" onclick="closeModal()">Got It — Begin Turn 1! →</button></div>
+  `);
+}
+
+function enterChapterTwo() {
+  state.chapter = 2;
+  state.currentDistrict = 'square';
+  state.activeChain = null;
+  if (!state.unlockedDistricts.includes('square')) state.unlockedDistricts.push('square');
+  state.satiety = Math.min(getMaxSatiety(), state.satiety);
+  if (typeof syncMainQuestEntry === 'function') syncMainQuestEntry();
+  saveCampaign(true);
+  updateHUD();
+  AudioEngine.sfx.victory();
+  EVENTS.find(e => e.id === 'ch2_square_hub').run();
+  showChapterHungerShift(2, 'The air below smells faintly of warm yeast and wet brass. Your stomach tightens a notch — as if the Vaults themselves are borrowing your appetite.');
+}
+
+function openGortForgeModal(onCloseRefresh) {
+  state.forgeUpgrades = state.forgeUpgrades || {};
+  state.materials = state.materials || {};
+  const slots = ['mainHand', 'offHand', 'head', 'body', 'pants', 'boots'];
+  const rows = slots.map(sl => {
+    const id = state.hero.equip[sl];
+    if (!id || !ITEMS[id]) return '';
+    const it = ITEMS[id];
+    const lv = getForgeLevel(id);
+    const nextLv = lv + 1;
+    const matKey = nextLv === 1 ? 'raw_iron' : 'sun_brass';
+    const matQty = nextLv === 1 ? 2 : 1;
+    const scrapCost = nextLv === 1 ? 12 : 24;
+    const canAff = lv < 2 && (state.materials[matKey] || 0) >= matQty && state.scraps >= scrapCost;
+    const btn = lv >= 2
+      ? '<span class="pill" style="border-color:var(--gold); color:var(--gold);">★ MAX +2</span>'
+      : `<button class="btn btn-sm ${canAff ? 'btn-gold' : ''}" ${canAff ? '' : 'disabled'} onclick="forgeEquippedItem('${id}')">⚒ Forge +${nextLv} (${matQty} ${MATERIALS[matKey].name} + ${scrapCost}🪙)</button>`;
+    return `<div class="panel-2" style="padding:7px 10px; display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+      <div><strong style="color:var(--gold);">${it.name}${lv > 0 ? ' +' + lv : ''}</strong> <span style="font-size:11px; color:var(--muted);">(${SLOT_LABELS[sl]} • +${lv * 2} Dmg/Blk${sl !== 'mainHand' ? ', +' + lv + ' DEF' : ''})</span></div>
+      ${btn}
+    </div>`;
+  }).filter(Boolean).join('') || '<p style="color:var(--muted);">Equip gear first to forge upgrades!</p>';
+
+  window._gortRefresh = onCloseRefresh;
+  openModal('⚒ GORT\'S FORGE — UPGRADE EQUIPPED GEAR', [], `
+    <p style="font-size:12px; color:var(--moss); margin-bottom:8px;">Raw Iron: <strong>${state.materials.raw_iron || 0}</strong> • Sun-Brass: <strong>${state.materials.sun_brass || 0}</strong> • Scraps: <strong>${state.scraps}</strong></p>
+    <div style="display:flex; flex-direction:column; gap:6px;">${rows}</div>
+  `);
+}
+
+window.forgeEquippedItem = (itemId) => {
+  const lv = getForgeLevel(itemId);
+  if (lv >= 2) return;
+  const nextLv = lv + 1;
+  const matKey = nextLv === 1 ? 'raw_iron' : 'sun_brass';
+  const matQty = nextLv === 1 ? 2 : 1;
+  const scrapCost = nextLv === 1 ? 12 : 24;
+  if ((state.materials[matKey] || 0) < matQty || state.scraps < scrapCost) { showToast('Not enough materials or Scraps!'); return; }
+  state.materials[matKey] -= matQty;
+  state.scraps -= scrapCost;
+  state.forgeUpgrades[itemId] = nextLv;
+  AudioEngine.sfx.equip(); updateHUD();
+  showToast(`⚒ Forged ${ITEMS[itemId].name} +${nextLv}!`);
+  openGortForgeModal(window._gortRefresh);
+};
+
+function openMarrowBrewModal(onCloseRefresh) {
+  state.materials = state.materials || {};
+  const recipes = [
+    { out: 'chitin_brew', mat: 'crawler_chitin', moss: 'blue', desc: '1 Crawler Chitin + 1 Blue Moss → +12 Block & BRACED tonic!' },
+    { out: 'bile_vial', mat: 'spitter_bile', moss: 'rot', altMoss: 'neon', desc: '1 Spitter Bile + 1 Blister-Cap (or Neon) Moss → 6 Pierce & -8 Enemy MN!' },
+    { out: 'tallow_draught', mat: 'ogre_tallow', moss: 'blue', desc: '1 Ogre Tallow + 1 Blue Moss → +10 HP, +3 Satiety & +1 Slow-Hunger!' }
+  ];
+  window._marrowRefresh = onCloseRefresh;
+  const html = recipes.map((r, i) => {
+    const it = ITEMS[r.out];
+    const hasMat = (state.materials[r.mat] || 0) >= 1;
+    const mKey = (state.mossBag[r.moss] || 0) >= 1 ? r.moss : (r.altMoss && (state.mossBag[r.altMoss] || 0) >= 1 ? r.altMoss : null);
+    const can = hasMat && !!mKey;
+    return `<div class="panel-2" style="padding:8px 10px; display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+      <div><strong style="color:var(--emerald);">🧪 ${it.name}</strong><div style="font-size:11.5px; color:var(--muted);">${r.desc}</div></div>
+      <button class="btn btn-sm ${can ? 'btn-moss' : ''}" ${can ? '' : 'disabled'} onclick="brewMarrowRecipe(${i})">🧪 Brew</button>
+    </div>`;
+  }).join('');
+  openModal('🧪 MARROW THE MOSS-WITCH — ALCHEMY KETTLE', [], `
+    <p style="font-size:12px; color:var(--moss); margin-bottom:8px;">Chitin: <strong>${state.materials.crawler_chitin || 0}</strong> • Bile: <strong>${state.materials.spitter_bile || 0}</strong> • Tallow: <strong>${state.materials.ogre_tallow || 0}</strong> • Blue/Blister/Neon Moss: <strong>${state.mossBag.blue || 0}/${state.mossBag.rot || 0}/${state.mossBag.neon || 0}</strong></p>
+    <div style="display:flex; flex-direction:column; gap:7px;">${html}</div>
+  `);
+}
+
+window.brewMarrowRecipe = (idx) => {
+  const recipes = [
+    { out: 'chitin_brew', mat: 'crawler_chitin', moss: 'blue' },
+    { out: 'bile_vial', mat: 'spitter_bile', moss: 'rot', altMoss: 'neon' },
+    { out: 'tallow_draught', mat: 'ogre_tallow', moss: 'blue' }
+  ];
+  const r = recipes[idx]; if (!r) return;
+  const mKey = (state.mossBag[r.moss] || 0) >= 1 ? r.moss : (r.altMoss && (state.mossBag[r.altMoss] || 0) >= 1 ? r.altMoss : null);
+  if ((state.materials[r.mat] || 0) < 1 || !mKey) { showToast('Missing ingredients!'); return; }
+  state.materials[r.mat]--; state.mossBag[mKey]--;
+  state.inventory.push(r.out);
+  AudioEngine.sfx.chime(); updateHUD();
+  showToast(`🧪 Brewed ${ITEMS[r.out].name} into your Combat Belt!`);
+  openMarrowBrewModal(window._marrowRefresh);
+};
+
+function openPindleShopModal(onCloseRefresh) {
+  const wares = ['provision_belt', 'guild_staff', 'sunbrass_buckler', 'expedition_pack'];
+  const disc = getMerchantDiscount();
+  window._pindleRefresh = onCloseRefresh;
+  const rows = wares.map(id => {
+    const it = ITEMS[id];
+    const cost = Math.max(12, Math.round(it.price * (1 - disc / 100) * getDiffCfg().vendorMult));
+    const can = state.scraps >= cost;
+    return `<div class="panel-2" style="padding:8px 10px; display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+      <div style="flex:1; min-width:200px;"><strong style="color:var(--gold);">${it.name}</strong> <span style="font-size:11px; color:var(--moss);">(${SLOT_LABELS[it.slot]})</span><div style="font-size:11.5px; color:var(--muted);">${it.desc}</div></div>
+      <button class="btn btn-sm ${can ? 'btn-gold' : ''}" ${can ? '' : 'disabled'} onclick="buyItem('${id}', ${cost}); openPindleShopModal(window._pindleRefresh);">🪙 Buy (${cost})</button>
+    </div>`;
+  }).join('');
+  openModal('✨ MAGISTER PINDLE\'S GUILD STALL', [], `
+    <p style="font-size:12px; color:var(--gold); margin-bottom:8px;">Carried Scraps: <strong>${state.scraps}</strong> • Discount: ${disc}%</p>
+    <div style="display:flex; flex-direction:column; gap:7px;">${rows}</div>
+  `);
+}
 
 function startChain(chainId) {
   const def = CHAIN_DEFS[chainId];
@@ -2213,10 +2574,12 @@ function presentPathways(intro) {
   if (typeof SceneEngine !== 'undefined') SceneEngine.clear();
   if (state.activeChain) { renderChainCorridor(); return; }
 
-  const curDistId = (state.currentDistrict && CH1_DISTRICTS[state.currentDistrict]) ? state.currentDistrict : 'sluices';
+  const dMap = getDistrictMap();
+  const defDist = (state.chapter || 1) >= 2 ? 'square' : 'sluices';
+  const curDistId = (state.currentDistrict && dMap[state.currentDistrict]) ? state.currentDistrict : defDist;
   state.currentDistrict = curDistId;
-  const curDist = CH1_DISTRICTS[curDistId];
-  const allDistIds = Object.keys(CH1_DISTRICTS);
+  const curDist = dMap[curDistId];
+  const allDistIds = Object.keys(dMap);
   const otherDistIds = allDistIds.filter(id => id !== curDistId);
   const mq = getMainQuestStatus();
   const bossGateReady = mq.gateOpen && !state.flags.ch1_cleared;
@@ -2280,6 +2643,14 @@ function presentPathways(intro) {
       });
     } else if (bossGateReady) {
       picked.push(EVENTS.find(e => e.id === 'auditor_boss'));
+    } else if ((state.chapter || 1) === 1 && state.flags.ch1_cleared) {
+      picked.push({
+        id: 'descend_ch2_stairs', _isChainOpener: true, _chainKind: 'main', _stepCount: 1,
+        title: '⬇ Descend to Chapter II: The Buried Streets', cat: 'safe', cue: 'crossover', secrecy: 1,
+        sensory: 'Wide ancient stairs descending past The Blind Warden\'s Gate into The Buried Streets!',
+        clue: 'Start Chapter II (Gort\'s Forge, Marrow the Moss-Witch, Magister Pindle & Hunger Compression).',
+        run: () => enterChapterTwo()
+      });
     }
 
     const needSanc = (state.roomsSinceCamp >= 4) || (state.hero.hp / state.hero.maxHp < 0.42) || ((state.afflictions?.length || 0) >= 2);
@@ -2302,11 +2673,11 @@ function presentPathways(intro) {
     state._crossFlip = (state._crossFlip || 0) + 1;
     const preferQuestDist = mq.targetDistrict && mq.targetDistrict !== curDistId && (state._crossFlip % 2 === 1);
     const targetDistId = preferQuestDist ? mq.targetDistrict : otherDistIds[state._crossFlip % otherDistIds.length];
-    const td = CH1_DISTRICTS[targetDistId];
+    const td = getDistrictById(targetDistId);
 
     let distEntry = null;
     if (!isDistrictUnlocked(targetDistId)) {
-      const borderId = targetDistId === 'cellblocks' ? 'b1_iron_gate' : 'b2_singing_culvert';
+      const borderId = targetDistId === 'cellblocks' ? 'b1_iron_gate' : (targetDistId === 'crypts' ? 'b2_singing_culvert' : 'b3_molten_sluice');
       const bd = CHAIN_DEFS[borderId];
       distEntry = {
         id: `border_${borderId}`,
@@ -2376,7 +2747,7 @@ function presentPathways(intro) {
 
   const choices = pathwayEntries.map((ev, i) => {
     if (ev._isBorderSign) {
-      const td = CH1_DISTRICTS[ev._targetDistrict];
+      const td = getDistrictById(ev._targetDistrict);
       const intel = getRoomIntel(ev);
       const knowsDist = intel.tier >= 2;
       const blindHungerWarn = !knowsDist && state.slowHunger <= 0 && state.satiety <= 4;
@@ -2411,7 +2782,7 @@ function presentPathways(intro) {
     }
 
     if (ev._isCrossover) {
-      const td = CH1_DISTRICTS[ev._targetDistrict];
+      const td = getDistrictById(ev._targetDistrict);
       const cCost = Math.max(1, (td.id === 'crypts' ? 3 : 2) - (hasExpeditionPack() ? 1 : 0));
       const isMqTarget = mq.targetDistrict === td.id;
       const lowWarn = state.slowHunger <= 0 && state.satiety <= cCost ? ' ⚠ STARVATION RISK!' : '';

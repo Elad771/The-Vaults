@@ -655,7 +655,7 @@ function renderVisualIntersection(picked, opts = {}) {
         <circle cx="${cx-18}" cy="${cy+46}" r="4.5" fill="#e0a84b"/><circle cx="${cx+22}" cy="${cy+30}" r="3.5" fill="#fde047"/>`;
     }
     if (cue === 'crossover') {
-      const dc = (typeof CH1_DISTRICTS !== 'undefined' && CH1_DISTRICTS[ev_target_dist]) ? CH1_DISTRICTS[ev_target_dist] : { accent: '#94a3b8' };
+      const dc = (typeof getDistrictById === 'function' && getDistrictById(ev_target_dist)) ? getDistrictById(ev_target_dist) : { accent: '#94a3b8' };
       return `
         <path d="M${cx-42} ${cy+66} L${cx-42} ${cy+6} Q${cx} ${cy-26} ${cx+42} ${cy+6} L${cx+42} ${cy+66}" fill="none" stroke="${dc.accent}" stroke-width="4" stroke-dasharray="6 4"/>
         <path d="M${cx-22} ${cy+32} L${cx+22} ${cy+32} M${cx+10} ${cy+20} L${cx+24} ${cy+32} L${cx+10} ${cy+44}" stroke="${dc.accent}" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
@@ -694,7 +694,7 @@ function renderVisualIntersection(picked, opts = {}) {
         <polygon points="${cx},${cy-4} ${cx+9},${cy+18} ${cx+32},${cy+20} ${cx+14},${cy+34} ${cx+20},${cy+56} ${cx},${cy+44} ${cx-20},${cy+56} ${cx-14},${cy+34} ${cx-32},${cy+20} ${cx-9},${cy+18}" fill="#e0a84b" stroke="#0b1017" stroke-width="2"/>`;
     }
     if (cue === 'signpost') {
-      const dc = (typeof CH1_DISTRICTS !== 'undefined' && CH1_DISTRICTS[ev_target_dist]) ? CH1_DISTRICTS[ev_target_dist] : { accent: '#e0a84b' };
+      const dc = (typeof getDistrictById === 'function' && getDistrictById(ev_target_dist)) ? getDistrictById(ev_target_dist) : { accent: '#e0a84b' };
       return `
         <rect x="${cx-4}" y="${cy+12}" width="8" height="54" fill="#5e3a24" stroke="#0b1017" stroke-width="2"/>
         <polygon points="${cx-40},${cy+6} ${cx+30},${cy+6} ${cx+44},${cy+18} ${cx+30},${cy+30} ${cx-40},${cy+30}" fill="#233041" stroke="${dc.accent}" stroke-width="2.4"/>
@@ -726,8 +726,8 @@ function renderVisualIntersection(picked, opts = {}) {
       <circle cx="${cx+22}" cy="${cy+56}" r="4.5" fill="#a774e8" opacity="0.8"/>`;
   };
 
-  const baseDist = (typeof CH1_DISTRICTS !== 'undefined' && state?.currentDistrict && CH1_DISTRICTS[state.currentDistrict])
-    ? CH1_DISTRICTS[state.currentDistrict]
+  const baseDist = (typeof getDistrictById === 'function' && state?.currentDistrict && getDistrictById(state.currentDistrict))
+    ? getDistrictById(state.currentDistrict)
     : { id: 'sluices', name: 'THE VAULTS', accent: '#e0a84b', bgFill: '#0d131c', wallLine: '#182230', floorFill: '#151f2d' };
   const curDist = opts.theme ? { ...baseDist, ...opts.theme } : baseDist;
   let layoutTitle = opts.title
@@ -749,7 +749,7 @@ function renderVisualIntersection(picked, opts = {}) {
     const isBorder = !!ev._isBorderSign;
     const isChain = !!ev._isChainStep;
     const isBail = !!ev._isBailout;
-    const crossDist = (isCross || isBorder) && typeof CH1_DISTRICTS !== 'undefined' && CH1_DISTRICTS[ev._targetDistrict] ? CH1_DISTRICTS[ev._targetDistrict] : null;
+    const crossDist = (isCross || isBorder) && typeof getDistrictById === 'function' ? getDistrictById(ev._targetDistrict) : null;
     const strokeCol = isBail ? '#94a3b8'
       : (isChain ? (ev._accent || '#e0a84b')
       : ((isCross || isBorder) && crossDist ? crossDist.accent : (showCat ? catColors[ev.cat] : '#3a4f69')));
@@ -874,6 +874,17 @@ function svgTerrainPlate(tId) {
       <line x1="80" y1="18" x2="80" y2="50" stroke="#2c1f44" stroke-width="3"/>
       <line x1="124" y1="18" x2="124" y2="50" stroke="#2c1f44" stroke-width="3"/>
     </svg>`;
+  } else if (tId === 'brass_vent') {
+    svg = `<svg viewBox="0 0 160 56" class="terrain-plate-svg" preserveAspectRatio="none">
+      <rect x="14" y="26" width="132" height="24" rx="4" fill="#291f12" stroke="#e0a84b" stroke-width="2.2"/>
+      <circle cx="80" cy="38" r="11" fill="#132638" stroke="#fde047" stroke-width="2"/>
+      <path d="M54 36 Q48 20 58 10 M80 34 Q74 18 82 6 M106 36 Q100 20 110 10" stroke="#fde047" stroke-width="2.6" fill="none" opacity="0.72" stroke-linecap="round"/>
+    </svg>`;
+  } else if (tId === 'scorched') {
+    svg = `<svg viewBox="0 0 160 56" class="terrain-plate-svg" preserveAspectRatio="none">
+      <rect x="12" y="28" width="136" height="22" rx="4" fill="#2b1209" stroke="#f97316" stroke-width="2.2"/>
+      <path d="M28 42 Q42 18 56 42 M66 42 Q80 12 94 42 M104 42 Q118 18 132 42" fill="#f97316" opacity="0.82" stroke="#fde047" stroke-width="1.4"/>
+    </svg>`;
   }
   return `<div class="terrain-plate">${svg}${ENABLE_PNG_ART ? `<img src="${def.png}" class="terrain-plate-png" alt="" onload="this.previousElementSibling?.remove()" onerror="this.remove()"/>` : ''}</div>`;
 }
@@ -881,80 +892,92 @@ function svgTerrainPlate(tId) {
 /* ==================== M8.6 MACRO VERTICAL CROSS-SECTION (MONARCH -> STARVED GARDENER) ==================== */
 function renderVaultCrossSection() {
   if (!state || typeof CH1_DISTRICTS === 'undefined') return '';
-  const prog = typeof getDistrictProgress === 'function' ? getDistrictProgress() : {};
-  const sPct = prog.sluices?.pct || 0;
-  const cPct = prog.cellblocks?.pct || 0;
-  const rPct = prog.crypts?.pct || 0;
+  const prog1 = typeof getDistrictProgress === 'function' ? getDistrictProgress(1) : {};
+  const prog2 = typeof getDistrictProgress === 'function' ? getDistrictProgress(2) : {};
+  const sPct = prog1.sluices?.pct || 0;
+  const cPct = prog1.cellblocks?.pct || 0;
+  const rPct = prog1.crypts?.pct || 0;
+  const sqPct = prog2.square?.pct || 0;
+  const fnPct = prog2.foundry?.pct || 0;
   const leads = Math.min(9, state.discoveredLeads?.length || 0);
   const keyItems = (state.flags?.has_brass_seal ? 1 : 0) + (state.flags?.has_singing_chime ? 1 : 0);
-  const gardenerReveal = Math.min(1, (leads + keyItems * 2) / 6);
+  const gardenerReveal = Math.min(1, (leads + keyItems * 2 + ((state.chapter || 1) - 1) * 2) / 7);
   const unl = state.unlockedDistricts || ['sluices'];
   const hasSecret = !!state.flags?.dumbwaiter_found;
-  const ch1Done = !!state.flags?.ch1_cleared;
+  const ch1Done = !!state.flags?.ch1_cleared || (state.chapter || 1) >= 2;
+  const inCh2 = (state.chapter || 1) >= 2;
   const curD = state.currentDistrict || 'sluices';
-  const curX = curD === 'sluices' ? 120 : (curD === 'cellblocks' ? 270 : 420);
+  const curPos = { sluices: [120, 64], cellblocks: [270, 64], crypts: [420, 64], square: [185, 132], foundry: [365, 132] }[curD] || [120, 64];
+
+  const distBox = (x, y, w, h, title, pct, col, locked, isCur) => {
+    const fillW = Math.round(((w - 14) * Math.max(0, Math.min(100, pct))) / 100);
+    return `
+      <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="5" fill="#101824" stroke="${isCur ? '#fde047' : col}" stroke-width="${isCur ? 2.4 : 1.4}" opacity="${locked ? 0.52 : 1}"/>
+      <text x="${x + w/2}" y="${y + 14}" text-anchor="middle" fill="${col}" font-family="Inter,sans-serif" font-size="8.8" font-weight="800">${title}</text>
+      <rect x="${x + 7}" y="${y + 20}" width="${w - 14}" height="6" rx="3" fill="#070b12" stroke="#243345" stroke-width="0.9"/>
+      ${!locked && fillW > 0 ? `<rect x="${x + 7}" y="${y + 20}" width="${fillW}" height="6" rx="3" fill="${col}"/>` : ''}
+      <text x="${x + w/2}" y="${y + 36}" text-anchor="middle" fill="#cbd5e1" font-family="Inter,sans-serif" font-size="8">${locked ? '🔒 Border Locked' : `${pct}% Explored`}</text>
+    `;
+  };
 
   return `
     <div class="cross-section-box">
       <div class="cs-head">
-        <span class="display" style="color:var(--gold); font-size:11px;">🏔 VERTICAL VAULTS CROSS-SECTION</span>
+        <span class="display" style="color:var(--gold); font-size:11px;">🏔 VERTICAL VAULTS CROSS-SECTION • CH. ${state.chapter || 1}</span>
         <span style="font-size:10.5px; color:var(--muted);">🔑 Seal: ${state.flags?.has_brass_seal ? '✓' : '—'} • 🔔 Chime: ${state.flags?.has_singing_chime ? '✓' : '—'} • Evidence: ${leads}</span>
       </div>
-      <svg viewBox="0 0 540 215" width="100%" style="display:block; border-radius:6px; border:1px solid var(--border); background:#080c12;">
-        <rect x="0" y="0" width="540" height="44" fill="#231814"/>
-        <line x1="0" y1="44" x2="540" y2="44" stroke="#e0a84b" stroke-width="2"/>
-        <text x="12" y="16" fill="#e0a84b" font-family="Cinzel,serif" font-size="9" font-weight="700">0 FT • PALACE DINING HALL</text>
-        <rect x="210" y="28" width="60" height="14" rx="2" fill="#5e3a1e" stroke="#0b1017" stroke-width="1.5"/>
-        <ellipse cx="238" cy="24" rx="14" ry="7" fill="#d97706"/>
-        <circle cx="294" cy="26" r="14" fill="#7c2d12" stroke="#e0a84b" stroke-width="1.4"/>
-        <polygon points="286,13 290,5 294,10 298,5 302,13" fill="#fde047"/>
-        <rect x="108" y="42" width="24" height="32" fill="#0c1118" stroke="#64748b" stroke-width="1.5"/>
-        <line x1="120" y1="44" x2="120" y2="72" stroke="#e0a84b" stroke-width="1.5" stroke-dasharray="3 3"/>
+      <svg viewBox="0 0 540 236" width="100%" style="display:block; border-radius:6px; border:1px solid var(--border); background:#080c12;">
+        <rect x="0" y="0" width="540" height="42" fill="#231814"/>
+        <line x1="0" y1="42" x2="540" y2="42" stroke="#e0a84b" stroke-width="2"/>
+        <text x="12" y="15" fill="#e0a84b" font-family="Cinzel,serif" font-size="9" font-weight="700">0 FT • PALACE DINING HALL</text>
+        <rect x="210" y="26" width="60" height="14" rx="2" fill="#5e3a1e" stroke="#0b1017" stroke-width="1.5"/>
+        <ellipse cx="238" cy="22" rx="14" ry="7" fill="#d97706"/>
+        <circle cx="294" cy="24" r="14" fill="#7c2d12" stroke="#e0a84b" stroke-width="1.4"/>
+        <polygon points="286,11 290,3 294,8 298,3 302,11" fill="#fde047"/>
+        <rect x="108" y="40" width="24" height="28" fill="#0c1118" stroke="#64748b" stroke-width="1.5"/>
+        <line x1="120" y1="42" x2="120" y2="66" stroke="#e0a84b" stroke-width="1.5" stroke-dasharray="3 3"/>
 
-        <rect x="0" y="45" width="540" height="72" fill="#101722"/>
-        <text x="12" y="59" fill="#94a3b8" font-family="Cinzel,serif" font-size="8.5" font-weight="700">CH. I • THE KING'S PIT</text>
-        <line x1="175" y1="88" x2="215" y2="88" stroke="#33455c" stroke-width="6"/>
-        <line x1="325" y1="88" x2="365" y2="88" stroke="#33455c" stroke-width="6"/>
+        <rect x="0" y="43" width="540" height="75" fill="#101722"/>
+        <text x="12" y="56" fill="#94a3b8" font-family="Cinzel,serif" font-size="8.5" font-weight="700">CH. I • THE KING'S PIT</text>
+        <line x1="175" y1="88" x2="215" y2="88" stroke="#33455c" stroke-width="5"/>
+        <line x1="325" y1="88" x2="365" y2="88" stroke="#33455c" stroke-width="5"/>
 
-        <rect x="65" y="68" width="110" height="40" rx="5" fill="#1c1813" stroke="${curD === 'sluices' ? '#fde047' : '#e0a84b'}" stroke-width="${curD === 'sluices' ? 2.4 : 1.4}" opacity="${0.45 + (sPct / 180)}"/>
-        <text x="120" y="85" text-anchor="middle" fill="#e0a84b" font-family="Inter,sans-serif" font-size="9" font-weight="800">Kitchen Sluices</text>
-        <text x="120" y="99" text-anchor="middle" fill="#cbd5e1" font-family="Inter,sans-serif" font-size="8.5">${sPct}% Explored</text>
-
-        <rect x="215" y="68" width="110" height="40" rx="5" fill="#151e2b" stroke="${curD === 'cellblocks' ? '#fde047' : '#94a3b8'}" stroke-width="${curD === 'cellblocks' ? 2.4 : 1.4}" opacity="${0.45 + (cPct / 180)}"/>
-        <text x="270" y="85" text-anchor="middle" fill="#cbd5e1" font-family="Inter,sans-serif" font-size="9" font-weight="800">Old Cellblocks</text>
-        <text x="270" y="99" text-anchor="middle" fill="#94a3b8" font-family="Inter,sans-serif" font-size="8.5">${unl.includes('cellblocks') ? cPct + '% Explored' : '🔒 Border Locked'}</text>
-
-        <rect x="365" y="68" width="110" height="40" rx="5" fill="#111d2e" stroke="${curD === 'crypts' ? '#fde047' : '#38bdf8'}" stroke-width="${curD === 'crypts' ? 2.4 : 1.4}" opacity="${0.45 + (rPct / 180)}"/>
-        <text x="420" y="85" text-anchor="middle" fill="#38bdf8" font-family="Inter,sans-serif" font-size="9" font-weight="800">Sunken Crypts</text>
-        <text x="420" y="99" text-anchor="middle" fill="#bae6fd" font-family="Inter,sans-serif" font-size="8.5">${unl.includes('crypts') ? rPct + '% Explored' : '🔒 Border Locked'}</text>
+        ${distBox(65, 67, 110, 42, 'Kitchen Sluices', sPct, '#e0a84b', false, curD === 'sluices')}
+        ${distBox(215, 67, 110, 42, 'Old Cellblocks', cPct, '#94a3b8', !unl.includes('cellblocks'), curD === 'cellblocks')}
+        ${distBox(365, 67, 110, 42, 'Sunken Crypts', rPct, '#38bdf8', !unl.includes('crypts'), curD === 'crypts')}
 
         ${hasSecret ? `
-          <path d="M72 44 L72 78 L92 78" fill="none" stroke="#dc4c4c" stroke-width="2" stroke-dasharray="3 2"/>
-          <circle cx="72" cy="78" r="4" fill="#dc4c4c"/>
-          <text x="68" y="64" text-anchor="end" fill="#fca5a5" font-family="Inter,sans-serif" font-size="7.5" font-weight="700">Secret Lift</text>
+          <path d="M58 42 L58 84 L65 84" fill="none" stroke="#dc4c4c" stroke-width="2" stroke-dasharray="3 2"/>
+          <circle cx="58" cy="84" r="3.5" fill="#dc4c4c"/>
+          <text x="54" y="64" text-anchor="end" fill="#fca5a5" font-family="Inter,sans-serif" font-size="7.5" font-weight="700">Lift</text>
         ` : ''}
 
-        <circle cx="${curX}" cy="64" r="4.5" fill="#fde047" stroke="#0b1017" stroke-width="1.2"/>
+        <rect x="0" y="119" width="540" height="62" fill="#0d131d"/>
+        <line x1="0" y1="119" x2="540" y2="119" stroke="${ch1Done ? '#38bdf8' : '#243345'}" stroke-width="1.5" stroke-dasharray="6 4"/>
+        <text x="12" y="131" fill="${ch1Done ? '#e0a84b' : '#475569'}" font-family="Cinzel,serif" font-size="8.5" font-weight="700">CH. II • THE BURIED STREETS ${inCh2 ? '(ACTIVE)' : (ch1Done ? '(UNSEALED)' : '(SEALED)')}</text>
+        ${ch1Done ? `
+          <line x1="255" y1="156" x2="295" y2="156" stroke="#33455c" stroke-width="5"/>
+          ${distBox(115, 136, 140, 41, 'Sunken Square', sqPct, '#e0a84b', !unl.includes('square'), curD === 'square')}
+          ${distBox(295, 136, 140, 41, 'Brass Foundry', fnPct, '#f97316', !unl.includes('foundry'), curD === 'foundry')}
+        ` : `
+          <g opacity="${0.18 + gardenerReveal * 0.5}" stroke="#e0a84b" stroke-width="1.4" fill="none">
+            <path d="M130 176 V154 Q155 142 180 154 V176"/>
+            <path d="M245 176 V150 Q270 136 295 150 V176"/>
+            <path d="M360 176 V154 Q385 142 410 154 V176"/>
+          </g>
+        `}
 
-        <rect x="0" y="118" width="540" height="42" fill="#0d131d"/>
-        <line x1="0" y1="118" x2="540" y2="118" stroke="${ch1Done ? '#38bdf8' : '#243345'}" stroke-width="1.5" stroke-dasharray="6 4"/>
-        <text x="12" y="133" fill="${ch1Done ? '#e0a84b' : '#475569'}" font-family="Cinzel,serif" font-size="8.5" font-weight="700">CH. II–III • THE BURIED STREETS &amp; STARVATION RING ${ch1Done ? '(UNSEALED)' : '(SEALED)'}</text>
-        <g opacity="${0.15 + gardenerReveal * 0.55}" stroke="#e0a84b" stroke-width="1.4" fill="none">
-          <path d="M130 158 V142 Q155 130 180 142 V158"/>
-          <path d="M245 158 V138 Q270 124 295 138 V158"/>
-          <path d="M360 158 V142 Q385 130 410 142 V158"/>
-        </g>
+        <circle cx="${curPos[0]}" cy="${curPos[1]}" r="4.5" fill="#fde047" stroke="#0b1017" stroke-width="1.3"/>
 
-        <rect x="0" y="160" width="540" height="55" fill="#070a10"/>
-        <g opacity="${0.08 + gardenerReveal * 0.85}">
-          <path d="M270 184 Q210 166 120 118" fill="none" stroke="#38bdf8" stroke-width="2" stroke-dasharray="4 3" opacity="0.65"/>
-          <path d="M270 184 Q340 166 420 118" fill="none" stroke="#38bdf8" stroke-width="1.8" stroke-dasharray="4 3" opacity="0.55"/>
-          <path d="M270 184 L270 118" fill="none" stroke="#a774e8" stroke-width="1.6" stroke-dasharray="3 3" opacity="0.5"/>
-          <ellipse cx="270" cy="204" rx="165" ry="26" fill="#0c2438" stroke="#38bdf8" stroke-width="1.8"/>
-          <circle cx="242" cy="195" r="3.5" fill="#38bdf8"/>
-          <circle cx="270" cy="191" r="4.5" fill="#a774e8"/>
-          <circle cx="298" cy="195" r="3.5" fill="#38bdf8"/>
-          <text x="270" y="210" text-anchor="middle" fill="#7dd3fc" font-family="Cinzel,serif" font-size="8.5" font-weight="700">${leads >= 4 ? 'SOMETHING VAST &amp; STARVED BREATHES BELOW' : '??? UNMAPPED DEEP STRATA ???'}</text>
+        <rect x="0" y="182" width="540" height="54" fill="#070a10"/>
+        <g opacity="${0.10 + gardenerReveal * 0.85}">
+          <path d="M270 205 Q210 186 120 119" fill="none" stroke="#38bdf8" stroke-width="2" stroke-dasharray="4 3" opacity="0.55"/>
+          <path d="M270 205 Q340 186 420 119" fill="none" stroke="#38bdf8" stroke-width="1.8" stroke-dasharray="4 3" opacity="0.5"/>
+          <ellipse cx="270" cy="224" rx="165" ry="25" fill="#0c2438" stroke="#38bdf8" stroke-width="1.8"/>
+          <circle cx="242" cy="215" r="3.5" fill="#38bdf8"/>
+          <circle cx="270" cy="211" r="4.5" fill="#a774e8"/>
+          <circle cx="298" cy="215" r="3.5" fill="#38bdf8"/>
+          <text x="270" y="230" text-anchor="middle" fill="#7dd3fc" font-family="Cinzel,serif" font-size="8.5" font-weight="700">${(leads >= 4 || inCh2) ? 'THE STARVED GARDENER BREATHES BELOW' : '??? UNMAPPED DEEP STRATA ???'}</text>
         </g>
       </svg>
     </div>

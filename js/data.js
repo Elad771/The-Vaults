@@ -54,6 +54,34 @@ const CH1_DISTRICTS = {
   }
 };
 
+const CH2_DISTRICTS = {
+  square: {
+    id: 'square', chapter: 2, name: 'The Sunken Square', shortName: 'Sunken Square',
+    sanctuaryId: 'ch2_square_hub', accent: '#e0a84b', bgFill: '#12151f', wallLine: '#2c2938', floorFill: '#1a1c26',
+    dmgMult: 1.25,
+    combatRuleTitle: '⚙ Ancient Brass Echo',
+    combatRuleDesc: 'Signature tiles: Brass Vent (+2 MN & +3 Blk) & High Ground. Foes hit 1.25× harder!',
+    desc: 'Buried pre-Empire plaza: Gort\'s Forge, Marrow the Moss-Witch, Magister Pindle & Church Harvesters.'
+  },
+  foundry: {
+    id: 'foundry', chapter: 2, name: 'The Brass Foundry', shortName: 'Brass Foundry',
+    sanctuaryId: 'ch2_foundry_nook', accent: '#f97316', bgFill: '#1a110d', wallLine: '#382218', floorFill: '#241712',
+    dmgMult: 1.32,
+    combatRuleTitle: '🔥 Forge Heat',
+    combatRuleDesc: 'Signature tiles: Scorched Grate (4 Burn if ending turn there) & Spiked Grates. Foes start +5 Opening Block!',
+    desc: 'Smoldering bronze halls: Clockwork Sweepers, Singing Stone veins & the Grand Aqueduct Lift.'
+  }
+};
+
+function getDistrictMap(ch = null) {
+  const c = ch || (typeof state !== 'undefined' && state?.chapter) || 1;
+  return c >= 2 ? CH2_DISTRICTS : CH1_DISTRICTS;
+}
+
+function getDistrictById(id) {
+  return CH1_DISTRICTS[id] || CH2_DISTRICTS[id] || null;
+}
+
 const TERRAIN_TYPES = {
   grease: {
     id: 'grease', name: 'Grease Slick', icon: '🛢', short: 'GREASE', elev: 0, color: '#e0a84b',
@@ -84,13 +112,25 @@ const TERRAIN_TYPES = {
     id: 'low_ground', name: 'Low Ground', icon: '⬇', short: 'LOW', elev: -1, color: '#a774e8',
     png: 'assets/art/tiles/low_ground.png',
     desc: 'Sunken Grate (-1 Elev): Takes +2 bonus dmg from higher tiles & shooting uphill loses -1 max range (min 1).'
+  },
+  brass_vent: {
+    id: 'brass_vent', name: 'Brass Vent', icon: '⚙', short: '+2MN/+3B', elev: 0, color: '#e0a84b',
+    png: 'assets/art/tiles/brass_vent.png',
+    desc: 'Resonant Brass Grate: Starting your turn here restores +2 Manergy & grants +3 Block!'
+  },
+  scorched: {
+    id: 'scorched', name: 'Scorched Grate', icon: '🔥', short: 'BURN 4', elev: 0, color: '#f97316',
+    png: 'assets/art/tiles/scorched.png',
+    desc: 'Superheated Bronze: Any unit ENDING its turn on this tile takes 4 Piercing burn damage (ignores Block)!'
   }
 };
 
 const DISTRICT_TERRAIN_POOLS = {
   sluices: ['grease', 'vent_hp'],
   cellblocks: ['spikes', 'high_ground'],
-  crypts: ['moss_mn', 'low_ground']
+  crypts: ['moss_mn', 'low_ground'],
+  square: ['brass_vent', 'high_ground'],
+  foundry: ['scorched', 'spikes']
 };
 
 const MILESTONE_PERKS = {
@@ -433,6 +473,16 @@ const ITEMS = {
     ],
     desc: 'Iron-tipped battering pole built to smash shields and scatter lines.'
   },
+  guild_staff: {
+    id: 'guild_staff', name: 'Revoked Guild Staff', slot: 'mainHand', twoHanded: true, icon: 'wave', rarity: 'rare', price: 62,
+    req: { level: 2, wis: 4 }, scaleStat: 'wis', bonuses: { def: 2 },
+    cards: [
+      { id: 'guild_arc', name: 'Guild Arc-Bolt', ap: 1, scope: 'ANY', range: [1, 4], bar: 'aoe', icon: 'wave', anim: 'shockwave', dmg: 7, scale: 'wis', drain: 4, pills: ['🎯 D1-4', '⚔ 7+WIS', '💧 -4'], desc: 'Dist 1–4: Deal 7+WIS dmg & drain 4 Manergy.' },
+      { id: 'phase_step', name: 'Phase Step', ap: 1, scope: 'SELF', bar: 'defense', icon: 'boots', moveChoice: true, block: 7, sidestep: 1, pills: ['◄► Move 1', '🛡 +7', '💨 Sidestep'], desc: 'Move/Swap 1 tile, gain 7 Block & +1 💨 Sidestep!' },
+      { id: 'resonance_ward', name: 'Resonance Ward', ap: 1, scope: 'SELF', bar: 'defense', icon: 'mana', block: 8, gainMn: 6, pills: ['🛡 +8 Blk', '💧 +6 MN'], desc: 'Gain 8 Block & restore +6 Manergy.' }
+    ],
+    desc: 'Magister Pindle\'s confiscated Guild focus — channels clean 4/4 resonance.'
+  },
 
   // === DEDICATED OFF-HAND (SHIELDS & TOMES: 2 CARDS EACH) ===
   tin_lid: {
@@ -461,6 +511,15 @@ const ITEMS = {
       { id: 'vault_shove', name: 'Vault Shove', ap: 1, scope: 'FRONT', bar: 'melee', icon: 'shield', anim: 'slam', dmg: 3, scale: 'str', block: 5, push: true, pills: ['⚔ 3+STR', '🛡 +5', '► Push'], desc: 'Gain 5 Block, deal 3+STR dmg & Push foe to Backline!' }
     ],
     desc: 'Riveted iron buckler that turns heavy Guard turns into crushing blows.'
+  },
+  sunbrass_buckler: {
+    id: 'sunbrass_buckler', name: 'Sun-Brass Aegis', slot: 'offHand', icon: 'shield', rarity: 'rare', price: 54,
+    req: { level: 2, str: 3 }, bonuses: { def: 3, guardBonus: 3 },
+    cards: [
+      { id: 'solar_parry', name: 'Solar Parry', ap: 1, scope: 'SELF', bar: 'defense', icon: 'shield', block: 9, gainMn: 4, pills: ['🛡 +9 Blk', '💧 +4 MN'], desc: 'Gain 9 Block & restore +4 Manergy.' },
+      { id: 'reflective_slam', name: 'Reflective Slam', ap: 1, scope: 'FRONT', bar: 'melee', icon: 'shield', anim: 'slam', dmg: 4, blockDmg: 1, push: true, pills: ['⚔ 4+BLK', '► Push'], desc: 'Deal 4 + current Block dmg & Push enemy 1 tile!' }
+    ],
+    desc: 'Four-hundred-year-old forged Sun-Brass shield humming with counter-force.'
   },
 
   // === HEAD (1 CARD EACH — SECONDARY STATS ONLY) ===
@@ -569,6 +628,11 @@ const ITEMS = {
     bonuses: { str: 1 }, synergy: 'margaret_signet',
     desc: 'Chain Exclusive (The Cellblock Code): Using Challenge grants +4 Block, and Challenged foes take +2 extra Piercing dmg!'
   },
+  provision_belt: {
+    id: 'provision_belt', name: 'Royal Provision Sash', slot: 'amulet', icon: 'pack', rarity: 'rare', price: 52,
+    bonuses: { str: 1, maxSat: 2 },
+    desc: 'Trade-Off Relic: +2 Max Satiety for safer cross-district expeditions (stretches Well-Fed away from Hollow!).'
+  },
   singing_bell: {
     id: 'singing_bell', name: 'Singing Brass Bell', slot: 'amulet', icon: 'bell', rarity: 'rare', price: 65,
     bonuses: { wis: 1, cha: 1 }, synergy: 'singing_bell', heirloomTag: 'weast_ch3',
@@ -581,6 +645,18 @@ const ITEMS = {
   stale_hardtack: { id: 'stale_hardtack', name: 'Stale Hardtack', slot: 'consumable', icon: 'food', rarity: 'common', price: 10, ap: 1, desc: 'One-shot (1 AP): +8 HP & +2 Satiety.' },
   pocket_sand: { id: 'pocket_sand', name: 'Vault Pocket Sand', slot: 'consumable', icon: 'sand', rarity: 'common', price: 12, ap: 1, desc: 'One-shot (1 AP, ANY): 4 dmg, -5 Enemy Manergy & BLIND (2T).' },
   rusted_shiv: { id: 'rusted_shiv', name: 'Thrown Rusted Shiv', slot: 'consumable', icon: 'knife', rarity: 'common', price: 12, ap: 1, desc: 'One-shot PIERCING (1 AP, ANY): 8 dmg ignoring Block & BLEED (2T).' },
+  chitin_brew: {
+    id: 'chitin_brew', name: 'Chitin Bark-Brew', slot: 'consumable', icon: 'vial', rarity: 'uncommon', price: 24, ap: 1,
+    desc: 'Marrow Brew (1 AP): Gain +12 Block & BRACED (immune to Push/Pull this turn)!'
+  },
+  bile_vial: {
+    id: 'bile_vial', name: 'Spitter-Bile Sap', slot: 'consumable', icon: 'vial', rarity: 'uncommon', price: 26, ap: 1,
+    desc: 'Marrow Brew (1 AP, ANY): Deal 6 PIERCING dmg & drain 8 Enemy Manergy!'
+  },
+  tallow_draught: {
+    id: 'tallow_draught', name: 'Tallow Ration-Draught', slot: 'consumable', icon: 'food', rarity: 'uncommon', price: 26, ap: 1,
+    desc: 'Marrow Brew (1 AP): Restore +10 HP, +3 Satiety & +1 Slow-Hunger!'
+  },
   guard_whistle: {
     id: 'guard_whistle', name: 'Off-Duty Guard\'s Whistle', slot: 'consumable', icon: 'whistle', rarity: 'rare', price: 32, ap: 0,
     desc: 'Chain Exclusive (0 AP Belt): Blow a turnkey code — drops Blind Warden Sound Lock to 0/3 & Rattles ALL foes (2T)!'
@@ -666,6 +742,21 @@ const ENEMY_TEMPLATES = {
     maxHp: 32, maxMn: 14, dmg: 5, specDmg: 10, drainAtk: 3, role: 'front', basicMove: 'Censer Strike', specMove: 'Ashen Rebuke',
     spareLine: 'The Zealot\'s censer goes cold; trembling, they kneel in silence and step aside.'
   },
+  sweeper: {
+    name: 'Clockwork Sweeper', scavengeMat: 'sun_brass', sprite: 'brute', baseAp: 2, minR: 1, maxR: 2, pushSpec: true, cunning: 4,
+    maxHp: 38, maxMn: 14, dmg: 6, specDmg: 11, role: 'front', basicMove: 'Brass Sweep', specMove: 'Piston Shove',
+    spareLine: 'The Clockwork Sweeper chimes twice in 4/4 time, folds its bronze arms, and powers down.'
+  },
+  harvester: {
+    name: 'Cathedral Harvester', scavengeMat: 'spitter_bile', sprite: 'zealot', baseAp: 2, minR: 1, maxR: 3, cunning: 4,
+    maxHp: 32, maxMn: 16, dmg: 6, specDmg: 10, drainAtk: 4, role: 'back', basicMove: 'Scraper Rod', specMove: 'Incense Plume',
+    spareLine: 'The Harvester drops their moss-bag with a trembling sigh. "Keep the Sun-Brass—I\'m done scraping for the bishops."'
+  },
+  stalker: {
+    name: 'Street Fungal-Stalker', scavengeMat: 'crawler_chitin', sprite: 'crawler', baseAp: 2, minR: 1, maxR: 1, cunning: 3,
+    maxHp: 28, maxMn: 12, dmg: 6, specDmg: 10, role: 'front', basicMove: 'Tendril Rake', specMove: 'Spore Pounce',
+    spareLine: 'The Fungal-Stalker dims its cyan crest and pads silently down a buried alley.'
+  },
   auditor: {
     name: 'The Blind Warden', scavengeMat: 'sun_brass', sprite: 'auditor', baseAp: 2, minR: 1, maxR: 4, pushSpec: true, cunning: 6, isBoss: true,
     maxHp: 58, maxMn: 22, dmg: 6, specDmg: 11, drainAtk: 5, role: 'back', basicMove: 'Warden\'s Seal', specMove: 'Soul Toll',
@@ -692,6 +783,10 @@ const ENCOUNTERS = {
   r4_veteran_duel: { title: 'The Veteran\'s Honor Bout (1v1)', heroTile: 2, enemyTiles: [4], terrainPreset: { 1: 'high_ground', 3: 'spikes' }, xp: 75, scraps: 24, drop: 'margaret_signet', altDrops: ['battering_shield'], units: ['brute'] },
   heist_guards: { title: 'The Smugglers\' Heist', heroTile: 2, enemyTiles: [3, 5], xp: 75, scraps: 25, drop: 'ted_barrel', altDrops: ['parrying_cleaver', 'long_sling'], units: ['brute', 'sniper'] },
   reliquary_boss: { title: 'The Soot-Stained Reliquary', heroTile: 2, enemyTiles: [3, 5], xp: 85, scraps: 28, drop: 'relic_censer', altDrops: ['drain_halberd'], units: ['zealot', 'spitter'] },
+  ch2_harvester_patrol: { title: 'Cathedral Harvester Patrol', heroTile: 2, enemyTiles: [3, 5], terrainPreset: { 2: 'brass_vent', 4: 'high_ground' }, xp: 92, scraps: 32, drop: 'sunbrass_buckler', altDrops: ['harvester_hood', 'provision_belt'], units: ['stalker', 'harvester'] },
+  ch2_sweeper_ambush: { title: 'Clockwork Sweeper Watch', heroTile: 1, enemyTiles: [3, 5], terrainPreset: { 2: 'high_ground', 4: 'brass_vent' }, xp: 96, scraps: 34, drop: 'sunbrass_buckler', altDrops: ['guild_staff', 'drain_halberd'], units: ['sweeper', 'harvester'] },
+  b3_foundry_gate: { title: 'Molten Sluice Automatons', heroTile: 1, enemyTiles: [3, 5], terrainPreset: { 2: 'scorched', 4: 'spikes' }, xp: 108, scraps: 38, drop: 'guild_staff', altDrops: ['sunbrass_buckler', 'provision_belt'], units: ['sweeper', 'stalker'] },
+  ch2_foundry_watch: { title: 'Foundry Automaton Watch', heroTile: 2, enemyTiles: [3, 4, 5], terrainPreset: { 1: 'spikes', 3: 'scorched' }, xp: 118, scraps: 42, drop: 'guild_staff', altDrops: ['sunbrass_buckler'], units: ['sweeper', 'stalker', 'harvester'] },
   auditor_boss: { title: 'The Blind Warden', isBoss: true, heroTile: 2, enemyTiles: [3, 5], terrainPreset: { 1: 'high_ground', 3: 'moss_mn', 5: 'spikes' }, xp: 150, scraps: 60, drop: 'drain_halberd', altDrops: ['relic_censer'], units: ['brute', 'auditor'] }
 };
 

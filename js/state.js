@@ -51,7 +51,7 @@ function migrateState(s) {
   if (s.mossBag && typeof s.mossBag.rot !== 'number') s.mossBag.rot = 0;
   if (typeof s.sparedCount !== 'number') s.sparedCount = 0;
   if (typeof s.shatterKills !== 'number') s.shatterKills = 0;
-  if (!s.currentDistrict || (typeof CH1_DISTRICTS !== 'undefined' && !CH1_DISTRICTS[s.currentDistrict])) s.currentDistrict = 'sluices';
+  if (!s.currentDistrict || (typeof getDistrictById === 'function' && !getDistrictById(s.currentDistrict))) s.currentDistrict = (s.chapter >= 2 ? 'square' : 'sluices');
   if (typeof s.districtSteps !== 'number') s.districtSteps = 0;
   if (typeof s.roomsSinceCamp !== 'number') s.roomsSinceCamp = 0;
   if (typeof s.lastRoomHadTrap !== 'boolean') s.lastRoomHadTrap = false;
@@ -66,6 +66,8 @@ function migrateState(s) {
   if (!('activeChain' in s)) s.activeChain = null;
   if (!s.telemetry || typeof s.telemetry !== 'object') s.telemetry = { sparedUnits: [], challengedCount: 0, stolenCount: 0, cellPatrolWon: false };
   if (!Array.isArray(s.telemetry.sparedUnits)) s.telemetry.sparedUnits = [];
+  if (!s.forgeUpgrades || typeof s.forgeUpgrades !== 'object') s.forgeUpgrades = {};
+  if (!Array.isArray(s.seenTerrainTutorials)) s.seenTerrainTutorials = [];
   return s;
 }
 function showToast(msg) {
@@ -137,7 +139,19 @@ function getEquipBonus(key) {
   });
   return total;
 }
-function getDef() { return getEquipBonus('def'); }
+function getForgeLevel(itemId) {
+  return (itemId && state?.forgeUpgrades?.[itemId]) ? state.forgeUpgrades[itemId] : 0;
+}
+function getDef() {
+  let d = getEquipBonus('def');
+  if (state?.hero?.equip) {
+    ['head', 'body', 'pants', 'boots', 'offHand'].forEach(sl => {
+      const id = state.hero.equip[sl];
+      if (id && getForgeLevel(id) > 0) d += getForgeLevel(id);
+    });
+  }
+  return d;
+}
 function getGuardBonus() { return getEquipBonus('guardBonus'); }
 
 function getAfflictionSum(prop) {
@@ -254,14 +268,36 @@ function showChapterHungerShift(newCh, atmosLine) {
     <div style="text-align:right; margin-top:10px;"><button class="btn btn-gold" onclick="closeModal()">Descend →</button></div>
   `);
 }
-function getDistrictProgress() {
-  if (typeof CH1_DISTRICTS === 'undefined' || typeof EVENTS === 'undefined' || !state) return {};
+function getDistrictProgress(chOverride = null) {
+  if (typeof getDistrictMap !== 'function' || typeof EVENTS === 'undefined' || !state) return {};
+  const dMap = getDistrictMap(chOverride);
   const visits = state.eventVisits || {};
+  const deadLegacyIds = new Set(['pipe_heist', 'paperwork', 'filing_sluice', 'reliquary']);
   const out = {};
-  Object.keys(CH1_DISTRICTS).forEach(dId => {
-    const evs = EVENTS.filter(e => e.id !== 'auditor_boss' && e.id !== 'class_discovery' && e.districts?.includes(dId));
-    const seen = evs.filter(e => (visits[e.id] || 0) > 0).length;
-    const total = Math.max(1, evs.length);
+  Object.keys(dMap).forEach(dId => {
+    const evs = EVENTS.filter(e =>
+      e.id !== 'auditor_boss' && e.id !== 'class_discovery' &&
+      !deadLegacyIds.has(e.id) &&
+      e.districts?.includes(dId)
+    );
+    let seen = evs.filter(e => (visits[e.id] || 0) > 0).length;
+    let total = evs.length;
+
+    if (typeof CHAIN_DEFS !== 'undefined') {
+      Object.values(CHAIN_DEFS).forEach(cdDef => {
+        if (cdDef.district !== dId) return;
+        const cState = state.chainData?.[cdDef.id];
+        if (cdDef.kind === 'main' || cdDef.kind === 'side') {
+          total += 1;
+          if (cState?.started || cState?.completed) seen += 1;
+        } else if (cdDef.kind === 'reactive' && (cState?.started || cState?.completed)) {
+          total += 1;
+          seen += 1;
+        }
+      });
+    }
+
+    total = Math.max(1, total);
     out[dId] = { seen, total, pct: Math.min(100, Math.round((seen / total) * 100)) };
   });
   return out;
@@ -301,10 +337,27 @@ function isDistrictUnlocked(distId) {
 function getMainQuestStatus() {
   if (!state) return { stage: 0, pill: '📜 The Way Down', title: 'The Way Down', body: '', targetDistrict: 'cellblocks', gateOpen: false };
   const f = state.flags || {};
+  if ((state.chapter || 1) >= 2) {
+    const cw = (f.ch2_cw_square ? 1 : 0) + (f.ch2_cw_foundry ? 1 : 0);
+    if (cw >= 2) {
+      return {
+        stage: 6, pill: '⚙ Aqueduct Lift Ready!', title: 'The Grand Aqueduct Lift',
+        body: 'Both Brass Counterweights are recovered! Visit the Grand Aqueduct Lift in The Brass Foundry to prepare for Chapter III: The Starvation Ring.',
+        targetDistrict: 'foundry', gateOpen: true
+      };
+    }
+    return {
+      stage: 5,
+      pill: isDistrictUnlocked('foundry') ? `⚙ Ch. II Counterweights (${cw}/2)` : '🪧 Cross → Brass Foundry',
+      title: `The Buried Streets (${cw}/2 Counterweights)`,
+      body: 'Gort & Magister Pindle say the Grand Aqueduct Lift down to The Starvation Ring needs 2 Brass Counterweights — one from The Sunken Square, one from The Brass Foundry.',
+      targetDistrict: f.ch2_cw_square ? 'foundry' : 'square', gateOpen: false
+    };
+  }
   if (f.ch1_cleared) {
     return {
-      stage: 4, pill: '🏆 Ch. I Cleared', title: 'The Way Down (Complete)',
-      body: 'The Blind Warden\'s Gate stands unsealed, opening the stairs to Chapter II: The Buried Streets.',
+      stage: 4, pill: '⬇ Descend to Ch. II!', title: 'Descend to The Buried Streets',
+      body: 'The Blind Warden\'s Gate stands unsealed! Take the humming stairs at any crossroads to descend into Chapter II: The Buried Streets.',
       targetDistrict: null, gateOpen: true
     };
   }
@@ -440,14 +493,25 @@ function getSlotCards(slot) {
   if (slot === 'offHand' && mh?.twoHanded) return [];
   const itemId = eq[slot];
   if (itemId && ITEMS[itemId]?.cards?.length) {
-    return ITEMS[itemId].cards.map((c, i) => ({
-      ...c,
-      uid: `${slot}_${i}`,
-      sourceSlot: slot,
-      sourceName: ITEMS[itemId].name,
-      sourceItemId: itemId,
-      isBare: false
-    }));
+    const flv = getForgeLevel(itemId);
+    const fTag = flv > 0 ? ` +${flv}` : '';
+    return ITEMS[itemId].cards.map((c, i) => {
+      const upgraded = { ...c };
+      if (flv > 0) {
+        if (upgraded.dmg) upgraded.dmg += flv * 2;
+        if (upgraded.block) upgraded.block += flv * 2;
+        if (upgraded.pills) upgraded.pills = [...upgraded.pills, `⚒+${flv}`];
+      }
+      return {
+        ...upgraded,
+        name: c.name + fTag,
+        uid: `${slot}_${i}`,
+        sourceSlot: slot,
+        sourceName: ITEMS[itemId].name + fTag,
+        sourceItemId: itemId,
+        isBare: false
+      };
+    });
   }
   return (BARE_SLOT_CARDS[slot] || []).map((c, i) => ({
     ...c,
@@ -739,6 +803,8 @@ function updateHUD() {
   if (!state) return;
   const h = state.hero, totMoss = Object.values(state.mossBag).reduce((s, v) => s + v, 0);
   const mq = getMainQuestStatus();
+  const chLbl = document.getElementById('hud-chapter-lbl');
+  if (chLbl) chLbl.textContent = (state.chapter || 1) >= 2 ? 'Ch. II: The Buried Streets' : "Ch. I: The King's Pit";
   const hl = document.getElementById('hud-leads');
   if (hl) {
     hl.textContent = mq.pill;
@@ -824,8 +890,8 @@ function updateHUD() {
     </div>
     <div style="display:flex; gap:5px; align-items:center; flex-wrap:wrap;">
       ${(() => {
-        if (typeof CH1_DISTRICTS === 'undefined' || !CH1_DISTRICTS[state.currentDistrict]) return '';
-        const d = CH1_DISTRICTS[state.currentDistrict];
+        const d = typeof getDistrictById === 'function' ? getDistrictById(state.currentDistrict) : null;
+        if (!d) return '';
         const prog = getDistrictProgress()[d.id];
         const pTxt = prog ? ` ${prog.pct}%` : '';
         return `<span class="buff-pill" style="border-color:${d.accent}; color:${d.accent};" data-tt-title="${d.name} (${pTxt.trim()} Explored)" data-tt-body="${d.desc}">📍 ${d.shortName}${pTxt}</span>`;

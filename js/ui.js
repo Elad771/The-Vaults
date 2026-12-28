@@ -309,7 +309,7 @@ function startNewRun() {
     sparedCount: 0, shatterKills: 0,
     currentDistrict: 'sluices', districtSteps: 0, roomsSinceCamp: 0, lastRoomHadTrap: false,
     secretsFound: [], campSharpFights: 0,
-    unlockedDistricts: ['sluices'], activeChain: null, chainData: {}, telemetry: { sparedUnits: [], challengedCount: 0, stolenCount: 0, cellPatrolWon: false },
+    unlockedDistricts: ['sluices'], activeChain: null, chainData: {}, telemetry: { sparedUnits: [], challengedCount: 0, stolenCount: 0, cellPatrolWon: false }, forgeUpgrades: {}, seenTerrainTutorials: [],
     quests: [{ id: 'main', kind: 'main', title: 'Main: Cross The Iron Sluice-Gate to Cellblocks', desc: 'Old Mags says Brother Gregory marched into The Old Cellblocks with a brass seal and a pickle barrel. Look for the Iron Sluice-Gate signpost in Kitchen Sluices to cross the border!', done: false }],
     understanding: 'I was dropped down the Fat Monarch\'s chute into a damp, glowing pit. I have no idea how deep this goes.',
     inSanctuary: false, currentPathways: [], combat: null
@@ -949,8 +949,8 @@ function openJournal(tab = 'story') {
       <div class="panel-2" style="padding:8px 10px; margin-bottom:10px; border-color:var(--border-hi);">
         <div class="display" style="font-size:11px; color:var(--gold); margin-bottom:6px;">🗺 CHAPTER I DISTRICTS &amp; SECRETS (${(state.secretsFound?.length || 0) + (state.flags?.dumbwaiter_found ? 1 : 0)}/4 Secrets Found)</div>
         <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:7px;">
-          ${Object.values(CH1_DISTRICTS).map(d => {
-            const p = getDistrictProgress()[d.id] || { seen: 0, total: 1, pct: 0 };
+          ${Object.values(getDistrictMap()).map(d => {
+            const p = getDistrictProgress(state.chapter || 1)[d.id] || { seen: 0, total: 1, pct: 0 };
             const isHere = state.currentDistrict === d.id;
             const unl = isDistrictUnlocked(d.id);
             return `<div style="background:#0f1722; border:1px solid ${isHere ? d.accent : 'var(--border)'}; border-radius:6px; padding:6px 8px; opacity:${unl ? 1 : 0.72};">

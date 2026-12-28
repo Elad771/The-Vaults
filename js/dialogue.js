@@ -18,12 +18,30 @@ const DialogueEngine = (() => {
     renderNode();
   }
 
+  function safeRecover(ctx) {
+    if (typeof SceneEngine !== 'undefined') SceneEngine.clear();
+    if (ctx?.inCamp) {
+      const hubId = (state?.chapter || 1) >= 2 ? 'ch2_square_hub' : 'sanctuary';
+      const hubEv = typeof EVENTS !== 'undefined' ? EVENTS.find(e => e.id === hubId) : null;
+      if (hubEv) { hubEv.run(); return; }
+    }
+    if (state?.activeChain && typeof bailOutActiveChain === 'function') {
+      bailOutActiveChain();
+      return;
+    }
+    if (typeof presentPathways === 'function') {
+      presentPathways('You finish speaking and look back toward the corridors.');
+    }
+  }
+
   function go(nextNodeId) {
-    if (!active) return;
+    if (!active) { safeRecover(null); return; }
     if (!nextNodeId || nextNodeId === 'END') {
-      const done = active.ctx?.onDone;
+      const ctx = active.ctx;
+      const done = ctx?.onDone;
       clear();
       if (typeof done === 'function') done();
+      else safeRecover(ctx);
       return;
     }
     active.nodeId = nextNodeId;
@@ -1147,5 +1165,46 @@ const DIALOGUE_TREES = {
         lore_advice: { text: `"Never let your Manergy hit zero if you can help it—and remember The Weeping Shrine refills your Holy Grease vial and cures afflictions for free!"`, choices: [{ text: '← Back', next: 'camp_hub' }] }
       }
     };
-  }
+  },
+
+  ch2_pindle: () => ({
+    speaker: 'Magister Pindle',
+    tag: 'The Sunken Square • Revoked Guild License',
+    start: 'greet',
+    nodes: {
+      greet: {
+        beats: [
+          {
+            text: `"Aha! Fresh boots from upstairs! Mind the chalk circle—the Surface Guild revoked my license for 'unsanctioned tea-kettle levitation,' and the brass down here hums loud enough to boil soup without a wand!"`,
+            replies: ['💬 "What happened to this buried city?"', '💬 "How do we get deeper toward Chapter III?"']
+          }
+        ],
+        text: `"Two <strong>Brass Counterweights</strong> lock the <strong>Grand Aqueduct Lift</strong> in <strong>The Brass Foundry</strong>. Grab one here in the Square, cross <strong>The Molten Sluice</strong> into the Foundry for the second—and mind your shrinking stomach!"`,
+        choices: [
+          {
+            showIf: () => !state.flags.pindle_lesson,
+            statGate: { stat: 'wis', rating: 4, label: 'attune Guild resonance' },
+            text: '👁 "Teach me how the buried brass amplifies Manergy." (+2 Max Manergy & +30 XP)',
+            onSuccess: () => { state.flags.pindle_lesson = true; state.hero.maxMn += 2; state.hero.mn = Math.min(state.hero.maxMn, state.hero.mn + 2); gainXP(30); },
+            nextSuccess: 'lesson_ok',
+            nextFail: 'lesson_fail'
+          },
+          { text: '🏺 "Tell me about that Royal Provision Sash you\'re selling."', next: 'sash_tip' },
+          { text: '🚪 "Back to the Sunken Square."', next: 'END' }
+        ]
+      },
+      lesson_ok: {
+        text: `"Splendid ear! Four beats in, exhale on the fifth—your veins just tuned to the Buried Streets! <em>(+2 permanent Max Manergy!)</em>"`,
+        choices: [{ text: '✨ "Thanks, Magister."', next: 'END' }]
+      },
+      lesson_fail: {
+        text: `"Close! Almost singed my eyebrows, though. Come back when your mind's steadier!"`,
+        choices: [{ text: '← Back', next: 'greet' }]
+      },
+      sash_tip: {
+        text: `"Clever trade-off! Wearing the <strong>Royal Provision Sash</strong> gives you <strong>+2 Max Satiety</strong> for painless cross-district travel—but stretches your Well-Fed aura 2 notches away from Hollow. Comfort or the Sweet Spot? Your call!"`,
+        choices: [{ text: '← Back', next: 'greet' }]
+      }
+    }
+  })
 };

@@ -101,16 +101,17 @@ function rollEncounterTerrain(enc, heroTile, distIdOverride = null) {
   const distId = distIdOverride || state?.currentDistrict || 'sluices';
   const pool = (typeof DISTRICT_TERRAIN_POOLS !== 'undefined' && DISTRICT_TERRAIN_POOLS[distId])
     ? [...DISTRICT_TERRAIN_POOLS[distId]]
-    : ['grease', 'spikes', 'moss_mn', 'vent_hp', 'high_ground', 'low_ground'];
+    : ['grease', 'vent_hp'];
   const tiles = [1, 2, 3, 4, 5].sort(() => Math.random() - 0.5);
   const out = {};
-  let placed = 0;
+  const picks = pool.length >= 2 ? [pool[0], pool[1]] : [pool[0], pool[0]];
+  let pIdx = 0;
   for (const tNum of tiles) {
-    if (placed >= 2) break;
-    const pick = pool[Math.floor(Math.random() * pool.length)];
-    if (tNum === heroTile && (pick === 'spikes' || pick === 'grease')) continue;
+    if (pIdx >= picks.length) break;
+    const pick = picks[pIdx];
+    if (tNum === heroTile && (pick === 'spikes' || pick === 'grease' || pick === 'scorched')) continue;
     out[tNum] = pick;
-    placed++;
+    pIdx++;
   }
   return out;
 }
@@ -589,7 +590,7 @@ function startCombat(encId, opts = {}) {
   const enemyTiles = enc.enemyTiles || defaultEnemyTiles;
 
   const distId = opts.forceDistrictRule || state?.currentDistrict || 'sluices';
-  const distObj = typeof CH1_DISTRICTS !== 'undefined' ? CH1_DISTRICTS[distId] : null;
+  const distObj = typeof getDistrictById === 'function' ? getDistrictById(distId) : null;
   const distDmgMult = (!enc.isTutorial && !enc.isBoss && distObj?.dmgMult) ? distObj.dmgMult : 1.0;
   const diffDmgB = (!enc.isTutorial) ? (getDiffCfg().enemyDmgBonus || 0) : 0;
   const unitList = (opts.soloBoss && enc.isBoss) ? enc.units.filter(u => ENEMY_TEMPLATES[u]?.isBoss) : enc.units;
@@ -598,7 +599,7 @@ function startCombat(encId, opts = {}) {
     state.enemyEncounters[uKey] = (state.enemyEncounters[uKey] || 0) + 1;
     const mnDrop = opts.enemyMnPenalty || 0;
     const startMn = Math.max(0, t.maxMn - mnDrop);
-    const openBlk = (!enc.isTutorial && !enc.isBoss && distId === 'cellblocks') ? 4 : 0;
+    const openBlk = (!enc.isTutorial && !enc.isBoss) ? (distId === 'foundry' ? 5 : (distId === 'cellblocks' ? 4 : 0)) : 0;
     const buffs = [];
     if (opts.startRattled) buffs.push({ id: 'rattled', name: 'Rattled', icon: '🐸', kind: 'violet', turns: 2, val: 0 });
     if (startMn <= 0) buffs.push({ id: 'demoralized', name: 'Demoralized', icon: '💧', kind: 'moss', turns: 99, val: 0 });
@@ -652,6 +653,9 @@ function startCombat(encId, opts = {}) {
   }
   setCombatBanner(opts.openerNote ? `★ ${opts.openerNote}` : `⚔ ${enc.title}`, opts.openerNote ? 'gold' : 'sys');
   startPlayerTurn();
+  if (!enc.isBoss && distId && typeof showDistrictTerrainTutorial === 'function') {
+    showDistrictTerrainTutorial(distId);
+  }
   if (!enc.isTutorial && typeof Reactions !== 'undefined') {
     if (enemies.some(e => tileDist(heroTile, e.tile) >= 2)) Reactions.trigger('dirty_ambush_first');
     else Reactions.trigger('race_ambush');
@@ -841,6 +845,9 @@ function startPlayerTurn() {
   } else if (hTerr === 'vent_hp') {
     healHero(3, 0);
     logC(`♨ Warm Seep (Tile ${c.heroTile}): Restored +3 HP!`, 'player');
+  } else if (hTerr === 'brass_vent') {
+    healHero(0, 2); c.block += 3;
+    logC(`⚙ Brass Vent (Tile ${c.heroTile}): +2 Manergy & +3 Block!`, 'gold');
   }
   const wisRegen = Math.floor(getStat('wis') / 3);
   const gregRegen = (state.activeCompanion === 'gregory' && state.companions?.gregory?.bonded) ? 1 : 0;
@@ -1396,7 +1403,7 @@ window.useBeltItem = (kind, id) => {
     logC('Drank Holy Grease: +8 HP & +6 Manergy!', 'player');
   } else {
     const idx = state.inventory.indexOf(id); if (idx === -1) return;
-    if ((id === 'pocket_sand' || id === 'rusted_shiv') && !target) return;
+    if ((id === 'pocket_sand' || id === 'rusted_shiv' || id === 'bile_vial') && !target) return;
     c.ap -= apCost; state.inventory.splice(idx, 1);
     if (id === 'guard_whistle') {
       AudioEngine.sfx.chime();
@@ -1416,6 +1423,18 @@ window.useBeltItem = (kind, id) => {
     } else if (id === 'rusted_shiv') {
       addEnemyBuff(target, 'bleed', 'Bleeding', '🩸', 'bad', 2, 2);
       hitEnemy(target, 8, 0, 'Rusted Shiv', 'projectile', true);
+    } else if (id === 'chitin_brew') {
+      c.block += 12; c.braced = true; AudioEngine.sfx.block();
+      spawnWeaponAnim('guard', hPos.x, hPos.y); spawnFloat(hPos.x, hPos.y - 24, '+12 BLK • BRACED', '#45b572');
+      setCombatBanner('🧪 Chitin Bark-Brew: +12 Block & BRACED!', 'gold');
+      logC('🧪 Chitin Bark-Brew: +12 Block & BRACED!', 'player');
+    } else if (id === 'bile_vial') {
+      hitEnemy(target, 6, 8, 'Spitter-Bile Sap', 'projectile', true);
+    } else if (id === 'tallow_draught') {
+      healHero(10, 0); state.satiety = Math.min(getMaxSatiety(), state.satiety + 3); state.slowHunger = (state.slowHunger || 0) + 1; AudioEngine.sfx.moss();
+      spawnWeaponAnim('heal', hPos.x, hPos.y); spawnFloat(hPos.x, hPos.y - 24, '+10 HP / +3 SAT', '#e0a84b');
+      setCombatBanner('🧪 Tallow Ration-Draught: +10 HP, +3 Satiety & +1 Slow-Hunger!', 'gold');
+      logC('🧪 Tallow Ration-Draught: +10 HP, +3 Satiety & +1 Slow-Hunger!', 'player');
     }
   }
   hideTT(); hideCardPreview(); checkFrontlineAdvance(); checkCombatEnd(); if (state.combat) renderCombatUI();
@@ -1768,6 +1787,13 @@ function endPlayerTurn() {
   hideCardPreview();
   stowSelectMode = false;
   c.turnLocked = true;
+  if (getTileTerrain(c.heroTile) === 'scorched') {
+    damageHero(4);
+    const hp2 = getHeroFXPos();
+    AudioEngine.sfx.thud();
+    spawnFloat(hp2.x, hp2.y - 28, '🔥 SCORCHED -4!', '#f97316');
+    logC(`🔥 Scorched Grate (Tile ${c.heroTile}): Ended turn on hot bronze (-4 Piercing HP)!`, 'enemy');
+  }
   const sid = c.sessionId;
   const actingList = c.enemies.filter(x => x.hp > 0).sort((a, b) => tileDist(c.heroTile, a.tile) - tileDist(c.heroTile, b.tile));
   renderCombatUI();
@@ -1825,6 +1851,10 @@ function endPlayerTurn() {
       e.hp = Math.min(e.maxHp, e.hp + 3);
       spawnFloat(ePos.x, ePos.y - 26, '♨ +3 HP', '#45b572');
       logC(`♨ Warm Seep (Tile ${e.tile}): ${e.name} restores +3 HP!`, 'enemy');
+    } else if (enTerr === 'brass_vent') {
+      e.mn = Math.min(e.maxMn, e.mn + 2); e.block = (e.block || 0) + 3;
+      spawnFloat(ePos.x, ePos.y - 26, '⚙ +2MN/+3B', '#e0a84b');
+      logC(`⚙ Brass Vent (Tile ${e.tile}): ${e.name} gains +2 MN & +3 Block!`, 'enemy');
     }
 
     const bleed = e.buffs.find(b => b.id === 'bleed');
@@ -1853,6 +1883,12 @@ function endPlayerTurn() {
         if (e.isBoss && live.wardenSound > 0) {
           live.wardenSound = Math.max(0, live.wardenSound - 1);
           logC(`🔇 Blind Warden listens in the dark (Sound Lock decayed to ${live.wardenSound}/3).`, 'player');
+        }
+        if (e.hp > 0 && getTileTerrain(e.tile) === 'scorched') {
+          e.hp = Math.max(0, e.hp - 4);
+          const ep2 = getEnemyFXPos(e.uid, e.tile);
+          spawnFloat(ep2.x, ep2.y - 28, '🔥 SCORCHED -4!', '#f97316');
+          logC(`🔥 Scorched Grate (Tile ${e.tile}): ${e.name} burns for 4 Piercing dmg!`, 'gold');
         }
         e.buffs = e.buffs.filter(b => { if (b.turns < 90) b.turns--; return b.turns > 0; });
         renderCombatUI();
@@ -2083,7 +2119,8 @@ function checkCombatEnd() {
           <div style="display:flex; gap:5px; flex-wrap:wrap; align-items:center; font-size:11.5px;"><span class="ch1-lbl">Stockpiled for Ch. II Forge &amp; Witch:</span> ${matSummary}</div>
         </div>`,
         [
-          { text: "🧭 Continue Exploring The King's Pit (Prepare & Gather for Ch. II)", fn: () => { hideLootShowcase(); presentPathways('The upper Vaults are quieter now, while the humming stairs to The Buried Streets await.'); } },
+          { text: "⬇ Descend to Chapter II: The Buried Streets! (Gort's Forge, Marrow & Hunger Shift)", fn: () => { hideLootShowcase(); enterChapterTwo(); } },
+                    { text: "🧭 Continue Exploring The King's Pit (Prepare & Gather for Ch. II)", fn: () => { hideLootShowcase(); presentPathways('The upper Vaults are quieter now, while the humming stairs to The Buried Streets await.'); } },
           { text: '💾 Save & Open Journal (Copy Save JSON)', fn: () => { hideLootShowcase(); saveCampaign(true); openJournal('save'); } },
           { text: '🏠 Save & Return to Title', fn: () => { hideLootShowcase(); saveCampaign(true); switchScreen('title'); } }
         ]);
@@ -2258,11 +2295,11 @@ function renderCombatUI() {
 
   const legEl = document.getElementById('combat-corridor-legend');
   if (legEl) {
-    const activeD = (typeof CH1_DISTRICTS !== 'undefined' && CH1_DISTRICTS[c.districtRule || state.currentDistrict]) || null;
+    const activeD = (typeof getDistrictById === 'function' && getDistrictById(c.districtRule || state.currentDistrict)) || null;
     const tBadges = Object.entries(c.terrain || {}).map(([tN, tK]) => {
       const td = typeof TERRAIN_TYPES !== 'undefined' ? TERRAIN_TYPES[tK] : null;
       if (!td) return '';
-      const miniRule = tK === 'grease' ? 'Slide +1' : (tK === 'vent_hp' ? '+3 HP/T' : (tK === 'spikes' ? '4 Pierce' : (tK === 'high_ground' ? '+2 Dmg/+1R' : (tK === 'moss_mn' ? '+3 MN/T' : '-1R Uphill'))));
+      const miniRule = tK === 'grease' ? 'Slide +1' : (tK === 'vent_hp' ? '+3 HP/T' : (tK === 'spikes' ? '4 Pierce' : (tK === 'high_ground' ? '+2 Dmg/+1R' : (tK === 'moss_mn' ? '+3 MN/T' : (tK === 'brass_vent' ? '+2MN/+3B' : (tK === 'scorched' ? '4 Burn End' : '-1R Uphill'))))));
       return `<span class="cl-tile-badge" style="border-color:${td.color}; color:${td.color};" data-tt-title="Tile ${tN}: ${td.icon} ${td.name}" data-tt-body="${td.desc}">T${tN} ${td.icon} ${td.short} (${miniRule})</span>`;
     }).join('');
     legEl.innerHTML = `${activeD ? `<strong style="color:${activeD.accent};">${activeD.shortName}:</strong>` : ''}${tBadges || '<span>Clear Stone Floor</span>'}`;
