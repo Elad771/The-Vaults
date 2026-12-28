@@ -435,7 +435,7 @@ function svgEnemy(sprite) {
   const imgG = flipSet.has(sprite)
     ? `<g transform="scale(-1,1)"><image href="assets/art/enemies/${sprite}.webp" x="-44" y="-44" width="88" height="88" preserveAspectRatio="xMidYMid meet" onload="this.parentNode.parentNode.querySelector('.svg-fb')?.remove()" onerror="this.parentNode.remove()"/></g>`
     : `<image href="assets/art/enemies/${sprite}.webp" x="-44" y="-44" width="88" height="88" preserveAspectRatio="xMidYMid meet" onload="this.parentNode.querySelector('.svg-fb')?.remove()" onerror="this.remove()"/>`;
-  return `<svg viewBox="-45 -45 90 90"><g class="svg-fb">${inner}</g>${imgG}</svg>`;
+  return `<svg viewBox="-45 -45 90 90"><ellipse cx="0" cy="40" rx="28" ry="6.5" fill="rgba(4,7,12,0.62)"/><g class="svg-fb">${inner}</g><g class="webp-actor">${imgG}</g></svg>`;
 }
 
 function svgIcon(k) {
@@ -1025,9 +1025,9 @@ function renderVisualIntersection(picked, opts = {}) {
     </g>`;
   }).join('');
 
-  layer.innerHTML = `<svg viewBox="0 0 960 360" preserveAspectRatio="xMidYMid meet" width="100%" height="100%" style="overflow:visible;">
-    <g class="svg-fb">${renderDistrictBackdropSvg(curDist.id, opts.theme || null)}</g>
-    ${getDistrictBgUrl(curDist.id) ? `<image href="${getDistrictBgUrl(curDist.id)}" x="0" y="0" width="960" height="360" preserveAspectRatio="xMidYMid slice" opacity="0.92" onload="this.parentNode.querySelector('.svg-fb')?.remove()" onerror="this.remove()"/><rect width="960" height="360" fill="rgba(6,10,16,0.16)"/>` : ''}
+  const distBgUrl = getDistrictBgUrl(curDist.id);
+  layer.innerHTML = `${distBgUrl ? `<img class="stage-bg-cover" src="${distBgUrl}" alt="" onerror="this.remove()">` : ''}<svg viewBox="0 0 960 360" preserveAspectRatio="xMidYMid meet" width="100%" height="100%" style="position:relative; z-index:2; overflow:visible;">
+    ${distBgUrl ? '' : `<g class="svg-fb">${renderDistrictBackdropSvg(curDist.id, opts.theme || null)}</g>`}
     <rect x="345" y="8" width="270" height="24" rx="4" fill="rgba(14,19,27,0.92)" stroke="${curDist.accent}" stroke-width="1.6"/>
     <text x="480" y="24" text-anchor="middle" fill="${curDist.accent}" font-family="Cinzel,serif" font-size="11.5" font-weight="700">${layoutTitle}</text>
     ${arches}

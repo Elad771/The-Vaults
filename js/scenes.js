@@ -208,14 +208,10 @@ const SceneEngine = (() => {
 
     const sceneBgUrl = typeof getSceneBgUrl === 'function' ? getSceneBgUrl(sceneId) : null;
     layer.innerHTML = `
-      <svg viewBox="0 0 960 360" preserveAspectRatio="xMidYMid meet" width="100%" height="100%" class="scene-svg" style="overflow:visible;">
-        <g class="svg-fb">${bgSvg}</g>
-        ${sceneBgUrl ? `<image href="${sceneBgUrl}" x="0" y="0" width="960" height="360" preserveAspectRatio="xMidYMid slice" opacity="0.94" onload="this.parentNode.querySelector('.svg-fb')?.remove()" onerror="this.remove()"/><rect width="960" height="360" fill="rgba(6,10,16,0.16)"/>` : ''}
+      ${sceneBgUrl ? `<img class="stage-bg-cover" src="${sceneBgUrl}" alt="" onerror="this.remove()">` : ''}
+      <svg viewBox="0 0 960 360" preserveAspectRatio="xMidYMid meet" width="100%" height="100%" class="scene-svg" style="position:relative; z-index:2; overflow:visible;">
+        ${sceneBgUrl ? '' : `<g class="svg-fb">${bgSvg}</g>`}
         ${fgSvg}
-        ${title ? `
-          <rect x="355" y="6" width="250" height="23" rx="4" fill="rgba(14,19,27,0.9)" stroke="#33455c" stroke-width="1.5"/>
-          <text x="480" y="21.5" text-anchor="middle" fill="#e0a84b" font-family="Cinzel,serif" font-size="11.5" font-weight="700">${title}</text>
-        ` : ''}
         ${hsMarkup}
       </svg>
       <div id="scene-speech-bubble" class="scene-speech-bubble" onclick="SceneEngine.hideBubble()"></div>
@@ -788,10 +784,10 @@ function renderTrapScene(trap, mode, actions) {
 // 5. GENERIC INTERACTIVE ACTIVITY SCENE BUILDER
 function renderActivityScene(sceneId, title, bgExtra, hotspots, showHero = true) {
   const heroMarkup = showHero
-    ? `<g transform="translate(155, 224) scale(0.96)">${stripSvgWrap(svgHero(state.hero.classId, state.hero.raceId, state.hero.equip))}</g>`
+    ? `<g transform="translate(165, 250) scale(1.04)">${stripSvgWrap(svgHero(state.hero.classId, state.hero.raceId, state.hero.equip))}</g>`
     : '';
   const compMarkup = (showHero && state.activeCompanion && state.companions[state.activeCompanion]?.bonded)
-    ? `<g transform="translate(245, 240) scale(0.75)">${stripSvgWrap(svgCompanion(state.activeCompanion))}</g>`
+    ? `<g transform="translate(252, 262) scale(0.80)">${stripSvgWrap(svgCompanion(state.activeCompanion))}</g>`
     : '';
   const bgSvg = `${basePipeRoomBg()}`;
   const fgSvg = `${bgExtra || ''}${heroMarkup}${compMarkup}`;

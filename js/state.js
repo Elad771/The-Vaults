@@ -924,7 +924,7 @@ function updateHUD() {
   document.getElementById('hud-moss').textContent = `🌿 ${totMoss}`;
   document.getElementById('hud-scraps').textContent = `🪙 ${state.scraps}`;
   document.getElementById('hud-strikes').textContent = `☠ ${state.strikes}/${state.maxStrikes}`;
-  document.getElementById('hud-level').textContent = `Lv ${h.level}`;
+  const hudLvlEl = document.getElementById('hud-level'); if (hudLvlEl) hudLvlEl.textContent = `Lv ${h.level}`;
 
   const affHtml = (state.afflictions?.length)
     ? `<div class="buff-tray" style="margin-top:2px;">${state.afflictions.map(a => {
@@ -932,10 +932,17 @@ function updateHUD() {
         return `<span class="buff-pill bad" data-tt-title="${d.icon} ${d.name} (${a.rooms} rooms)" data-tt-body="${d.desc} Rest at Exiles' Camp or visit The Weeping Shrine to cure.">${d.icon} ${d.name} (${a.rooms})</span>`;
       }).join('')}</div>`
     : '';
+  const reqXp = xpForNext(h.level);
+  const xpPct = Math.min(100, Math.round((h.xp / Math.max(1, reqXp)) * 100));
   document.getElementById('explore-hero-badge').innerHTML = `
     <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;">
       <strong class="display" style="color:var(--gold); font-size:12px; cursor:help;" data-tt-title="${CLASSES[h.classId].name} (${RACES[h.raceId].name}) — Passives" data-tt-sub="Click ★ Passives to inspect" data-tt-body="${CLASSES[h.classId].abilityList.map(a => a.name + ': ' + a.desc).join(' | ')} | Race: ${RACES[h.raceId].perks.join(' • ')}">Lv ${h.level} ${CLASSES[h.classId].name} (${RACES[h.raceId].name})</strong>
       <button type="button" class="mini-passive-btn" onclick="openJournal('hero')" title="View Class &amp; Race Passive Abilities">★ Passives</button>
+    </div>
+    <div class="hero-xp-row" data-tt-title="Experience (Lv ${h.level})" data-tt-body="${h.xp} / ${reqXp} XP to Level ${h.level + 1} (+2 Stat Points).">
+      <span class="hero-xp-lbl">XP</span>
+      <div class="hero-xp-bar"><div style="width:${xpPct}%;"></div></div>
+      <span class="hero-xp-val">${h.xp}/${reqXp}</span>
     </div>
     <div style="display:flex; gap:7px; font-size:11.5px; color:var(--text);">
       ${['str','dex','wis','cha'].map(k => `<span style="display:inline-flex; align-items:center; gap:3px; cursor:help;" data-tt-title="${STAT_META[k].name}" data-tt-body="${STAT_META[k].desc}">${statIcon(k, 13)}${getStat(k)}</span>`).join('')}

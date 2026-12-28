@@ -2344,13 +2344,20 @@ function renderCombatUI() {
     }).join('');
     legEl.innerHTML = `${activeD ? `<strong style="color:${activeD.accent};">${activeD.shortName}:</strong>` : ''}${tBadges || '<span>Clear Stone Floor</span>'}`;
   }
-    document.getElementById('combat-hero-hud').innerHTML = `
+  const cReqXp = xpForNext(h.level);
+  const cXpPct = Math.min(100, Math.round((h.xp / Math.max(1, cReqXp)) * 100));
+  document.getElementById('combat-hero-hud').innerHTML = `
     <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; font-size:12px; flex-wrap:wrap;">
       <strong class="display" style="color:var(--gold); cursor:help;" data-tt-title="${CLASSES[h.classId].name} (${RACES[h.raceId].name}) Passives" data-tt-body="${CLASSES[h.classId].abilityList.map(ab => ab.name + ': ' + ab.desc).join(' | ')} | Race: ${RACES[h.raceId].perks.join(' • ')}">Lv ${h.level} ${CLASSES[h.classId].name}</strong>
       <span style="display:inline-flex; align-items:center; gap:4px;">
         <button type="button" class="mini-passive-btn" onclick="openJournal('hero')" title="View Class &amp; Race Passive Abilities">★ Passives</button>
         <span class="pill" style="border-color:var(--moss); color:var(--moss);">T${c.heroTile}/5</span>
       </span>
+    </div>
+    <div class="hero-xp-row" data-tt-title="Experience (Lv ${h.level})" data-tt-body="${h.xp} / ${cReqXp} XP to Level ${h.level + 1}.">
+      <span class="hero-xp-lbl">XP</span>
+      <div class="hero-xp-bar"><div style="width:${cXpPct}%;"></div></div>
+      <span class="hero-xp-val">${h.xp}/${cReqXp}</span>
     </div>
     <div class="buff-tray">${hBuffs.map(b => `<span class="buff-pill ${b.cls}" data-tt-title="${b.t}" data-tt-body="${b.desc}">${b.t}</span>`).join('') || '<span style="font-size:10px; color:var(--muted);">No active statuses</span>'}</div>
   `;
@@ -2418,26 +2425,29 @@ function renderCombatUI() {
         : '';
 
       unitHtml = `
-        <div class="enemy-unit ${isT ? 'targeted' : ''} ${isAct ? 'acting-enemy' : ''} ${en.mn <= 0 ? 'demoralized-unit' : ''}" data-uid="${en.uid}" onclick="event.stopPropagation(); selectEnemy('${en.uid}')">
-          ${isT ? '<span class="target-reticle">🎯</span>' : ''}
-          <div class="enemy-top-row">
-            <span class="enemy-name">${en.name}</span>
-            <span class="dist-chip" data-tt-title="Distance &amp; Enemy Range" data-tt-body="Currently Dist ${dFromHero} away. ${en.name} can only attack at ${rSpan}.">D${dFromHero}•${rSpan}</span>
-          </div>
-          <div class="enemy-ap-row" data-tt-title="Enemy AP (${plan.ap} AP)" data-tt-body="${apStateTip}">
-            <span class="e-ap-lbl ${plan.mnState}">⚡${plan.ap}</span>
-            <span class="e-ap-pips">${apPipsHtml}</span>
-            <span class="intent-badge ${intCls}" data-tt-title="Upcoming Turn (Range ${rSpan})" data-tt-body="${intBody}">${intTxt}</span>
-          </div>
-          <div class="enemy-mid-row">
-            <div class="enemy-sprite-mini ${enemyFaceCls}">${svgEnemy(en.sprite)}</div>
-            <div class="enemy-bars">
-              <div class="mini-bar-wrap"><span style="color:var(--crimson); font-size:9.5px; width:15px;">HP</span><div class="mini-bar" style="flex:1;"><div style="background:var(--crimson); width:${(en.hp/en.maxHp)*100}%;"></div></div><span style="font-size:10px;">${en.hp}</span></div>
-              <div class="mini-bar-wrap"><span style="color:var(--moss); font-size:9.5px; width:15px;">MN</span><div class="mini-bar" style="flex:1;"><div style="background:var(--moss); width:${en.maxMn ? (en.mn/en.maxMn)*100 : 0}%;"></div></div><span style="font-size:10px;">${en.mn}</span></div>
+        <div class="enemy-unit enemy-stage-actor ${isT ? 'targeted' : ''} ${isAct ? 'acting-enemy' : ''} ${en.mn <= 0 ? 'demoralized-unit' : ''} ${en.isBoss ? 'is-boss-actor' : ''}" data-uid="${en.uid}" onclick="event.stopPropagation(); selectEnemy('${en.uid}')">
+          <div class="enemy-head-plate">
+            <div class="enemy-ap-row" data-tt-title="Enemy AP (${plan.ap} AP)" data-tt-body="${apStateTip}">
+              <span class="e-ap-lbl ${plan.mnState}">⚡${plan.ap}</span>
+              <span class="intent-badge ${intCls}" data-tt-title="Upcoming Turn (Range ${rSpan})" data-tt-body="${intBody}">${intTxt}</span>
             </div>
+            ${spareBtnHtml}
           </div>
-          <div class="buff-tray">${en.block > 0 ? `<span class="buff-pill good">🛡${en.block}</span>` : ''}${en.buffs.map(b => `<span class="buff-pill ${b.kind}" data-tt-title="${b.name}" data-tt-body="${b.turns < 90 ? b.turns + 'T left' : 'Active'}">${b.icon}</span>`).join('')}</div>
-          ${spareBtnHtml}
+          <div class="enemy-sprite-stage ${enemyFaceCls}">
+            ${isT ? '<span class="target-ring-floor"></span>' : ''}
+            ${svgEnemy(en.sprite)}
+          </div>
+          <div class="enemy-foot-plate">
+            <div class="efp-top">
+              <span class="enemy-name">${isT ? '🎯 ' : ''}${en.name}</span>
+              <span class="dist-chip" data-tt-title="Distance &amp; Enemy Range" data-tt-body="Dist ${dFromHero} away. Attacks at ${rSpan}.">D${dFromHero}•${rSpan}</span>
+            </div>
+            <div class="efp-bars">
+              <div class="efp-bar-row"><div class="efp-bar"><div style="background:var(--crimson); width:${(en.hp/en.maxHp)*100}%;"></div></div><span class="efp-num">${en.hp}</span></div>
+              <div class="efp-bar-row"><div class="efp-bar"><div style="background:var(--moss); width:${en.maxMn ? (en.mn/en.maxMn)*100 : 0}%;"></div></div><span class="efp-num mn">${en.mn}</span></div>
+            </div>
+            ${(en.block > 0 || en.buffs.length) ? `<div class="buff-tray efp-buffs">${en.block > 0 ? `<span class="buff-pill good">🛡${en.block}</span>` : ''}${en.buffs.map(b => `<span class="buff-pill ${b.kind}" data-tt-title="${b.name}" data-tt-body="${b.turns < 90 ? b.turns + 'T left' : 'Active'}">${b.icon}</span>`).join('')}</div>` : ''}
+          </div>
         </div>
       `;
     } else {
@@ -2477,17 +2487,18 @@ function renderCombatUI() {
       </button>
     </div>
     <button class="btn anchor-btn btn-gold" onclick="playAnchor('class')" ${cDis ? 'disabled' : ''} data-tt-title="${a.name}" data-tt-sub="${a.ap} AP • ${a.mn} MN • ${a.cd}T CD" data-tt-body="${a.desc}"><span>★ ${a.name}</span>${cTag}</button>
-    <button class="btn anchor-btn" onclick="playAnchor('guard')" ${locked || c.usedAnchors.guard || c.ap < 1 ? 'disabled' : ''} data-tt-title="Guard + Braced" data-tt-sub="1 AP • 1x/Turn" data-tt-body="Gain ${Math.max(1, 5 + Math.floor(getStat('str')/2) + getGuardBonus() - safeAffSum('blockPen'))} Block & BRACED (immune to Pushes)."><span>🛡 Guard</span>${c.usedAnchors.guard ? '<span class="status-tag used">USED</span>' : '<span class="status-tag">1 AP</span>'}</button>
-    <button class="btn anchor-btn btn-moss" onclick="playAnchor('moss')" ${locked || c.usedAnchors.moss || c.ap < 1 || totMoss <= 0 ? 'disabled' : ''} data-tt-title="Eat Moss" data-tt-sub="1 AP • 1x/Turn" data-tt-body="Eat carried moss (breaks Exhaustion!)."><span>🌿 Moss (${totMoss})</span>${c.usedAnchors.moss ? '<span class="status-tag used">USED</span>' : '<span class="status-tag">1 AP</span>'}</button>
-    <button class="btn anchor-btn ${stowSelectMode || stowedCount ? 'btn-moss' : ''}" onclick="toggleStowMode()" ${locked || !c.hand.length ? 'disabled' : ''} data-tt-title="${hasExpeditionPack() ? 'Expedition Pack: Unlimited Stow (0 AP)' : 'Stow 1 Card (0 AP)'}" data-tt-sub="0 AP • Optional" data-tt-body="${hasExpeditionPack() ? 'Stow as many cards as you want into next turn!' : 'Choose 1 card from your hand to carry into next turn (draws 2 fresh cards).'}"><span>🎒 ${stowSelectMode ? 'Pick Card...' : (stowedCount ? 'Stowed' : 'Stow')}</span><span class="status-tag">${stowedCount ? '✓ ' + stowedCount : '0 AP'}</span></button>
-    ${(() => {
-      const fi = getFleeInfo();
-      if (!fi.allowed) return '';
-      const fDis = locked || !fi.canBolt || c.ap < fi.apCost;
-      const fLabel = !fi.atWall ? '🏃 Flee (T1/T5)' : (fi.canBolt ? '🏃 Flee ✓' : '🏃 Pinned!');
-      const fTag = `<span class="status-tag">${fi.apCost} AP</span>`;
-      return `<button class="btn anchor-btn ${fi.canBolt && !fDis ? 'btn-crimson' : ''}" onclick="attemptFlee()" ${fDis ? 'disabled' : ''} data-tt-title="Wall Flee (${fi.apCost} AP)" data-tt-sub="Deterministic • Tile 1 or Tile 5 • -1 Satiety" data-tt-body="${fi.reason}"><span>${fLabel}</span>${fTag}</button>`;
-    })()}
+    <div class="anchor-mini-grid">
+      <button class="btn anchor-mini-btn" onclick="playAnchor('guard')" ${locked || c.usedAnchors.guard || c.ap < 1 ? 'disabled' : ''} data-tt-title="Guard + Braced (1 AP)" data-tt-body="Gain ${Math.max(1, 5 + Math.floor(getStat('str')/2) + getGuardBonus() - safeAffSum('blockPen'))} Block & BRACED (immune to Pushes).">🛡 Guard</button>
+      <button class="btn anchor-mini-btn btn-moss" onclick="playAnchor('moss')" ${locked || c.usedAnchors.moss || c.ap < 1 || totMoss <= 0 ? 'disabled' : ''} data-tt-title="Eat Moss (1 AP)" data-tt-body="Eat carried moss (breaks Exhaustion!).">🌿 Moss (${totMoss})</button>
+      <button class="btn anchor-mini-btn ${stowSelectMode || stowedCount ? 'btn-moss' : ''}" onclick="toggleStowMode()" ${locked || !c.hand.length ? 'disabled' : ''} data-tt-title="${hasExpeditionPack() ? 'Expedition Pack: Unlimited Stow (0 AP)' : 'Stow 1 Card (0 AP)'}" data-tt-body="Carry card(s) into next turn.">🎒 ${stowSelectMode ? 'Pick...' : (stowedCount ? 'Stow ✓' : 'Stow')}</button>
+      ${(() => {
+        const fi = getFleeInfo();
+        if (!fi.allowed) return '<button class="btn anchor-mini-btn" disabled>🔒 No Flee</button>';
+        const fDis = locked || !fi.canBolt || c.ap < fi.apCost;
+        const fLabel = !fi.atWall ? '🏃 T1/T5' : (fi.canBolt ? `🏃 Flee (${fi.apCost})` : '🏃 Pinned');
+        return `<button class="btn anchor-mini-btn ${fi.canBolt && !fDis ? 'btn-crimson' : ''}" onclick="attemptFlee()" ${fDis ? 'disabled' : ''} data-tt-title="Wall Flee (${fi.apCost} AP)" data-tt-body="${fi.reason}">${fLabel}</button>`;
+      })()}
+    </div>
   `;
 
   const beltItems = [];

@@ -1737,3 +1737,233 @@
     background: rgba(52, 34, 16, 0.94); border: 1.5px solid #e0a84b; color: #fde68a;
     cursor: help;
   }
+
+  /* ==================== MILESTONE 9.3.2: COMBAT STAGE & EXPLORATION UI OVERHAUL ==================== */
+  /* 1. Full-Bleed Stage Art + Subtle Dark Edge Vignette */
+  .stage-bg-cover {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    object-fit: cover; object-position: center center;
+    pointer-events: none; z-index: 1; opacity: 0.94;
+  }
+  #stage-wrap::after {
+    content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 9;
+    box-shadow: inset 0 0 46px rgba(5, 8, 14, 0.72);
+  }
+  .webp-actor {
+    filter: brightness(0.93) contrast(1.04) drop-shadow(0 5px 7px rgba(0, 0, 0, 0.55));
+  }
+
+  /* 2. Zero-Overlap Top-Left Stack (Hero Badge + Thought Bubble) & Slim XP Bar */
+  .stage-topleft-stack {
+    position: absolute; top: 10px; left: 10px; z-index: 38;
+    display: flex; flex-direction: column; align-items: flex-start; gap: 7px;
+    pointer-events: none; max-width: 315px;
+  }
+  .stage-topleft-stack > * { pointer-events: auto; }
+  .stage-topleft-stack .explore-hero-badge {
+    position: static; top: auto; left: auto;
+    background: rgba(14, 21, 32, 0.88);
+    backdrop-filter: blur(5px);
+    border-top: 2px solid var(--gold);
+  }
+  .stage-topleft-stack .hero-thought-bubble {
+    position: static; top: auto; left: auto; width: 100%;
+  }
+  .hero-xp-row {
+    display: flex; align-items: center; gap: 6px; font-size: 10px;
+    color: var(--muted); cursor: help; margin: 1px 0;
+  }
+  .hero-xp-lbl { font-weight: 800; color: var(--moss); letter-spacing: 0.4px; }
+  .hero-xp-bar {
+    flex: 1; height: 5px; background: #090e16; border: 1px solid var(--border);
+    border-radius: 999px; overflow: hidden;
+  }
+  .hero-xp-bar > div {
+    height: 100%; background: linear-gradient(90deg, #38bdf8 0%, #e0a84b 100%);
+    transition: width 0.25s ease;
+  }
+  .hero-xp-val { font-size: 9.5px; color: #cbd5e1; white-space: nowrap; }
+
+  /* 3. Sleek Inset Hunger Bar (Matches HP / MN Cleanly — Zero Protruding Brackets!) */
+  .sat-dual-bar {
+    width: 96px !important; height: 10px !important;
+    overflow: hidden !important; margin: 0 !important;
+    border: 1px solid var(--border-hi) !important; border-radius: 4px !important;
+    background: #0a0f17 !important;
+  }
+  .sat-aura-hollow {
+    top: 0 !important; bottom: 0 !important; border: none !important; border-radius: 0 !important;
+    border-right: 1.5px solid rgba(192, 132, 252, 0.7) !important;
+    background: rgba(167, 116, 232, 0.24) !important; box-shadow: none !important;
+  }
+  .sat-aura-hollow.aura-active {
+    background: rgba(167, 116, 232, 0.45) !important;
+    box-shadow: inset 0 0 8px rgba(192, 132, 252, 0.65) !important;
+  }
+  .sat-aura-fed {
+    top: 0 !important; bottom: 0 !important; border: none !important; border-radius: 0 !important;
+    border-left: 1.5px solid rgba(253, 224, 71, 0.65) !important;
+    background: rgba(224, 168, 75, 0.22) !important; box-shadow: none !important;
+  }
+  .sat-aura-fed.aura-active {
+    background: rgba(253, 224, 71, 0.40) !important;
+    box-shadow: inset 0 0 8px rgba(253, 224, 71, 0.6) !important;
+  }
+  .sat-aura-sweet {
+    top: 0 !important; bottom: 0 !important; border: none !important; border-radius: 0 !important;
+    background: rgba(56, 189, 248, 0.42) !important; box-shadow: none !important;
+  }
+  .sat-edge-pin { display: none !important; }
+  .sat-fill-main { border-radius: 3px !important; }
+
+  /* 4. Combat Floor-Plane Pads (Dissolve Tall Glass Boxes!) */
+  .combat-arena { padding: 8px 14px 6px !important; }
+  .combat-lane { align-items: flex-end !important; gap: 6px !important; padding-bottom: 2px !important; }
+  .lane-tile {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    min-height: 205px !important; max-height: none !important;
+    padding: 0 4px 2px !important;
+    justify-content: flex-end !important;
+  }
+  .lane-tile::before {
+    content: ''; position: absolute; left: 6%; right: 6%; bottom: 18px; height: 22px;
+    border-radius: 50%; z-index: 0; pointer-events: none;
+    background: radial-gradient(ellipse at center, rgba(12, 18, 28, 0.55) 0%, rgba(12, 18, 28, 0.08) 72%, transparent 100%);
+    border: 1px solid rgba(148, 163, 184, 0.16);
+    transition: all 0.16s ease;
+  }
+  .lane-tile.is-hero-tile::before {
+    border-color: rgba(56, 189, 248, 0.55);
+    background: radial-gradient(ellipse at center, rgba(56, 189, 248, 0.24) 0%, transparent 78%);
+  }
+  .lane-tile.can-click-step:hover::before,
+  .lane-tile.tile-step-opt::before {
+    border-color: var(--emerald);
+    background: radial-gradient(ellipse at center, rgba(69, 181, 114, 0.34) 0%, transparent 80%);
+    box-shadow: 0 0 12px rgba(69, 181, 114, 0.45);
+  }
+  .lane-tile.tile-swap-opt::before {
+    border-color: var(--moss);
+    background: radial-gradient(ellipse at center, rgba(56, 189, 248, 0.38) 0%, transparent 80%);
+    box-shadow: 0 0 14px rgba(56, 189, 248, 0.55);
+  }
+  .lane-tile.tile-in-range::before {
+    border-color: var(--gold);
+    background: radial-gradient(ellipse at center, rgba(224, 168, 75, 0.32) 0%, transparent 80%);
+    box-shadow: 0 0 14px rgba(224, 168, 75, 0.45);
+  }
+  .lane-tile.tile-elev-high { transform: translateY(-7px); background: transparent !important; box-shadow: none !important; border: none !important; }
+  .lane-tile.tile-elev-low { transform: translateY(5px); background: transparent !important; box-shadow: none !important; border: none !important; }
+  .lane-tile.is-exit-tile[data-tile="1"],
+  .lane-tile.is-exit-tile[data-tile="5"] { border: none !important; }
+
+  .tile-floor-foot {
+    border-top: none !important;
+    background: rgba(10, 15, 23, 0.62);
+    border-radius: 999px;
+    padding: 1px 8px !important;
+    font-size: 9px !important;
+    width: auto !important;
+    gap: 8px;
+    z-index: 4;
+  }
+
+  /* Larger, Grounded Floor Terrain Plates + Bottom-Aligned Chip */
+  .terrain-plate {
+    left: 2% !important; right: 2% !important; bottom: 14px !important; height: 78px !important;
+    z-index: 1 !important;
+  }
+  .terrain-chip {
+    top: auto !important; bottom: 22px !important; left: 6px !important;
+    font-size: 8.5px !important; padding: 1px 5px !important;
+    background: rgba(10, 15, 23, 0.88) !important;
+  }
+
+  /* 5. Full-Size Stage Actors (Enemies Out of Cards + Matching Hero Scale!) */
+  .combat-lane .hero-sprite-box { width: 118px !important; height: 118px !important; }
+  .lane-hero-tag { margin-bottom: -4px; z-index: 3; }
+
+  .combat-lane .enemy-unit.enemy-stage-actor {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    gap: 2px !important;
+    align-items: center;
+    width: 100%;
+    max-width: 175px;
+    z-index: 3;
+  }
+  .combat-lane .enemy-unit.enemy-stage-actor:hover { transform: translateY(-2px); }
+  .enemy-head-plate {
+    display: flex; flex-direction: column; align-items: center; gap: 3px;
+    max-width: 100%; z-index: 5;
+  }
+  .enemy-head-plate .enemy-ap-row {
+    background: rgba(12, 18, 28, 0.90);
+    border: 1px solid var(--border-hi);
+    border-radius: 999px; padding: 2px 7px;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.65);
+  }
+  .enemy-sprite-stage {
+    position: relative; width: 116px; height: 116px;
+    display: flex; align-items: flex-end; justify-content: center;
+    margin: -4px 0 -8px;
+    transition: transform 0.15s ease, filter 0.15s ease;
+  }
+  .enemy-stage-actor.is-boss-actor .enemy-sprite-stage { width: 136px; height: 136px; }
+  .enemy-sprite-stage svg { width: 100%; height: 100%; overflow: visible; }
+  .enemy-sprite-stage.face-right svg { transform: scaleX(-1); }
+  .enemy-stage-actor.demoralized-unit .enemy-sprite-stage {
+    filter: saturate(0.65) brightness(0.92) drop-shadow(0 0 10px rgba(56, 189, 248, 0.45));
+  }
+  .enemy-stage-actor.acting-enemy .enemy-sprite-stage {
+    filter: drop-shadow(0 0 14px rgba(220, 76, 76, 0.75));
+  }
+  .target-ring-floor {
+    position: absolute; left: 10%; right: 10%; bottom: 4px; height: 18px;
+    border-radius: 50%; border: 2px solid var(--gold);
+    background: radial-gradient(ellipse at center, rgba(224, 168, 75, 0.30) 0%, transparent 78%);
+    box-shadow: 0 0 12px rgba(224, 168, 75, 0.65);
+    pointer-events: none; z-index: -1;
+  }
+  .enemy-foot-plate {
+    width: 100%; max-width: 158px;
+    background: rgba(12, 18, 28, 0.90);
+    border: 1px solid var(--border);
+    border-radius: 6px; padding: 3px 6px 4px;
+    display: flex; flex-direction: column; gap: 2px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.72);
+    z-index: 4;
+  }
+  .enemy-stage-actor.targeted .enemy-foot-plate {
+    border-color: var(--gold);
+    box-shadow: 0 0 0 1.5px rgba(224, 168, 75, 0.45), 0 4px 14px rgba(0, 0, 0, 0.8);
+  }
+  .efp-top { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+  .efp-bars { display: flex; flex-direction: column; gap: 2px; }
+  .efp-bar-row { display: flex; align-items: center; gap: 4px; }
+  .efp-bar { flex: 1; height: 5px; background: #090d14; border-radius: 3px; overflow: hidden; }
+  .efp-bar > div { height: 100%; transition: width 0.2s ease; }
+  .efp-num { font-size: 9.5px; font-weight: 700; color: #fecaca; min-width: 16px; text-align: right; }
+  .efp-num.mn { color: #bae6fd; }
+  .efp-buffs { min-height: 0 !important; margin-top: 1px; }
+
+  /* 6. Zero-Clip 2x2 Anchor Grid & Slightly Bigger Card Icons */
+  .anchor-mini-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 4px; width: 100%;
+  }
+  .anchor-mini-btn {
+    width: 100%; padding: 5px 4px !important; font-size: 11px !important;
+    justify-content: center !important; white-space: nowrap;
+  }
+  .card-icon svg { width: 52px; height: 52px; }
+
+  @media (max-width: 760px) {
+    .combat-lane .hero-sprite-box { width: 76px !important; height: 76px !important; }
+    .enemy-sprite-stage { width: 76px; height: 76px; }
+    .enemy-stage-actor.is-boss-actor .enemy-sprite-stage { width: 92px; height: 92px; }
+    .terrain-plate { height: 56px !important; }
+  }
