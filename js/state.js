@@ -70,6 +70,35 @@ function migrateState(s) {
   if (!Array.isArray(s.seenTerrainTutorials)) s.seenTerrainTutorials = [];
   return s;
 }
+const _modalQueue = [];
+let _modalObsInit = false;
+function _ensureModalObserver() {
+  if (_modalObsInit) return;
+  const mb = document.getElementById('modal-backdrop');
+  if (!mb || typeof MutationObserver === 'undefined') return;
+  _modalObsInit = true;
+  const obs = new MutationObserver(() => {
+    if (!mb.classList.contains('active') && _modalQueue.length > 0) {
+      const next = _modalQueue.shift();
+      setTimeout(() => {
+        if (!mb.classList.contains('active') && typeof openModal === 'function') {
+          openModal(next.title, next.tabs, next.html);
+        }
+      }, 60);
+    }
+  });
+  obs.observe(mb, { attributes: true, attributeFilter: ['class'] });
+}
+function openModalQueued(title, tabs, html) {
+  _ensureModalObserver();
+  const mb = document.getElementById('modal-backdrop');
+  if (mb && mb.classList.contains('active')) {
+    _modalQueue.push({ title, tabs, html });
+    return;
+  }
+  openModal(title, tabs, html);
+}
+
 function showToast(msg) {
   const el = document.getElementById('toast');
   if (!el) return;
@@ -257,7 +286,7 @@ function showChapterHungerShift(newCh, atmosLine) {
   const sweetTxt = hs.hasOverlap
     ? `✨ Sweet Spot Unlocked at Satiety <strong>${hs.wellFedMin}${hs.wellFedMin === hs.hollowMax ? '' : '–' + hs.hollowMax}</strong> (Both bonuses active &amp; Brittle canceled!)`
     : `Hollow (1–${hs.hollowMax}) and Well-Fed (${hs.wellFedMin}–${hs.maxSat}) are drawing closer...`;
-  openModal(`CHAPTER ${newCh} • THE VAULTS TIGHTEN`, [], `
+  openModalQueued(`CHAPTER ${newCh} • THE VAULTS TIGHTEN`, [], `
     <p style="font-style:italic; color:var(--moss); border-left:3px solid var(--moss); padding-left:9px; margin-bottom:10px;">"${atmosLine}"</p>
     <div class="panel-2" style="padding:10px 12px; display:flex; flex-direction:column; gap:6px;">
       <div><strong>Max Satiety:</strong> <span style="color:var(--gold);">${hs.maxSat}</span> (-1 from deeper descent)</div>
@@ -694,7 +723,7 @@ function openLevelUp(pts) {
     `CHA Intent Read: ${chaTierLabel(s.cha)}`,
     `Earned Spatial Crit: ${getCritMult()}× (Vault-Swap / Challenged / Break)`
   ];
-  openModal(`LEVEL UP! (Lv ${state.hero.level})`, [], `
+  openModalQueued(`LEVEL UP! (Lv ${state.hero.level})`, [], `
     <p style="margin-bottom:10px; color:var(--moss);">Allocate <strong>${pts}</strong> Stat Point(s) (Deterministic — every point unlocks exact thresholds!):</p>
     <div class="lvl-grid">
       <div style="display:flex; flex-direction:column; gap:7px;">
@@ -715,7 +744,7 @@ function openLevelUp(pts) {
 function openPerkChoice(lv) {
   const opts = (typeof MILESTONE_PERKS !== 'undefined' && MILESTONE_PERKS[lv]) ? MILESTONE_PERKS[lv] : null;
   if (!opts) { closeModal(); return; }
-  openModal(`MILESTONE PERK (LEVEL ${lv})`, [], `
+  openModalQueued(`MILESTONE PERK (LEVEL ${lv})`, [], `
     <p style="margin-bottom:10px; color:var(--moss);">Choose <strong>1 permanent build-defining perk</strong>:</p>
     <div class="opt-grid-2">
       ${opts.map(p => `

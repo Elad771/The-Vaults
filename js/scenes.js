@@ -404,14 +404,13 @@ function markShopSlotSold(shopId, slotKey) {
 /* ============================================================================
    SCENE BUILDERS FOR CHAPTER I ACTIVITIES, WALL-MOSS & PHYSICAL TRAPS
    ============================================================================ */
-function basePipeRoomBg(tint = '#0d131c', floor = '#16202e') {
-  return `
-    <rect x="-1200" y="-400" width="3360" height="1160" fill="${tint}"/>
-    <path d="M55 288 L55 110 Q180 28 305 110 L305 288 Z" fill="#090e15" stroke="#223144" stroke-width="4"/>
-    <path d="M350 288 L350 96 Q480 12 610 96 L610 288 Z" fill="#080c12" stroke="#2d4057" stroke-width="5"/>
-    <path d="M655 288 L655 110 Q780 28 905 110 L905 288 Z" fill="#090e15" stroke="#223144" stroke-width="4"/>
-    <rect x="-1200" y="284" width="3360" height="480" fill="${floor}" stroke="#0b1017" stroke-width="3"/>
-  `;
+function basePipeRoomBg(tint = null, floor = null) {
+  const distId = (typeof state !== 'undefined' && state?.currentDistrict) ? state.currentDistrict : 'sluices';
+  if (typeof renderDistrictBackdropSvg === 'function') {
+    const theme = (tint || floor) ? { ...(tint ? { bgFill: tint } : {}), ...(floor ? { floorFill: floor } : {}) } : null;
+    return renderDistrictBackdropSvg(distId, theme);
+  }
+  return `<rect x="-1200" y="-400" width="3360" height="1160" fill="${tint || '#0d131c'}"/><rect x="-1200" y="284" width="3360" height="480" fill="${floor || '#16202e'}" stroke="#0b1017" stroke-width="3"/>`;
 }
 
 // 1. SANCTUARY CAMP SCENE (Campfire, Stash Chest, Merchandise Blanket, Bonded Companions)

@@ -22,7 +22,7 @@ function awardNextLead(preferredId = null) {
     crypts: { lbl: '🌿 CRYPT PROOF', perk: 'Unlocks Church Moss Proof vs. The Blind Warden (Warden starts -12 Manergy!)!' }
   };
   const tm = threadMeta[next.thread] || threadMeta.crypts;
-  openModal(`EVIDENCE DISCOVERED • ${tm.lbl}`, [], `
+  openModalQueued(`EVIDENCE DISCOVERED • ${tm.lbl}`, [], `
     <div class="lead-card-box">
       <div class="lead-art">${next.svg}</div>
       <div style="display:flex; flex-direction:column; gap:7px;">
@@ -1463,7 +1463,7 @@ const CHAIN_DEFS = {
           saveCampaign(true);
           AudioEngine.sfx.victory();
           showToast('🏛 Unlocked The Old Cellblocks! (+35 XP • Direct Shortcut Opened!)');
-          presentPathways('You step beneath the massive iron archway into <strong>The Old Cellblocks</strong>! <em>(Direct Sluices ↔ Cellblocks shortcut permanently unlocked on intersections — now look for The Confiscated Seal chain!)</em>');
+          presentPathways('You step beneath the iron arch into <strong>The Old Cellblocks</strong>. <em>Far below, a single heavy brass scale clangs once—answering your boots.</em>');
         }
       }
     ]
@@ -1534,7 +1534,7 @@ const CHAIN_DEFS = {
             saveCampaign(true);
             AudioEngine.sfx.victory();
             showToast('🏛 Unlocked The Sunken Crypts! (+50 XP • Direct Shortcut Opened!)');
-            presentPathways('You pass beneath the bioluminescent arch into <strong>The Sunken Crypts</strong>! <em>(Direct Crypts shortcut permanently unlocked — listen for earnest whispering from a pickle barrel...)</em>');
+            presentPathways('You pass beneath the cyan arch into <strong>The Sunken Crypts</strong>. <em>The stonework hums in 4/4 time—and a blindfolded chime rings softly from the dark below.</em>');
           };
           const quickBreath = () => {
             const cfg = getDiffCfg();
@@ -1601,11 +1601,19 @@ const CHAIN_DEFS = {
             `<g transform="translate(740, 224) scale(1.0)">${stripSvgWrap(svgEnemy('sniper'))}</g>`,
             [{ id: 'm1_g2', x: 550, y: 222, label: hasPass ? '⚔ Push Past Diverted Shift (2 Foes)' : '⚔ Fight Full Shift Patrol (3 Foes)', labelX: 550, labelY: 296, color: '#dc4c4c', ttTitle: hasPass ? 'Diverted Patrol' : 'Full Alert Patrol', ttBody: 'Clear the corridor toward The Sealed Vault.', onClick: fightFn, svg: `<g transform="translate(550, 222) scale(1.22)">${stripSvgWrap(svgEnemy('brute'))}</g>` }]
           );
+          const cutRopeFn = () => statCheck('dex', 3, () => {
+            SceneEngine.clear();
+            startCombat(encId, { startRattled: true, enemyMnPenalty: 4, startSidestep: hasPass ? 1 : 0, openerNote: '🗡 Lantern Dropped! Foes Rattled & -4 MN!' });
+          }, () => fightFn());
           setEventUI('The Iron Gauntlet (Step 2/5)', 'Main Chain • 🛡 Old Cellblocks',
             hasPass
-              ? 'Your stamped Hall-Pass confuses the shift sergeant — one Pit Guard shrugs and goes on lunch break, leaving only two suspicious guards blocking the vault hall! <em>(+1 Opening Sidestep!)</em>'
-              : 'The Jailer\'s bell rings down the iron gallery! A full three-guard <strong>Cellblock Shift Patrol</strong> locks shields across the corridor!',
-            [{ text: hasPass ? '⚔ Break through the 2-foe watch!' : '⚔ Fight the full 3-foe Cellblock Patrol!', fn: fightFn }]);
+              ? 'Your Hall-Pass sends one Pit Guard off to lunch—only two remain under an oil lantern!'
+              : 'The Jailer\'s alarm rings! Three armored guards brace beneath a hanging iron lantern!',
+            [
+              { text: hasPass ? '⚔ Charge the diverted 2-foe watch (+1 Sidestep)' : '⚔ Charge the full 3-foe patrol', fn: fightFn },
+              { text: '🗡 [DEX 3+] Drop the oil lantern onto their shields first (-4 MN & Rattled!)', fn: cutRopeFn },
+              { text: '► Slip out the side grate (Leaves trail — committed choice saved)', fn: () => bailOutActiveChain() }
+            ]);
         }
       },
       {
@@ -1638,8 +1646,13 @@ const CHAIN_DEFS = {
             [{ id: 'm1_vw', x: 540, y: 222, label: '⚔ Confront Vault Wardens', labelX: 540, labelY: 296, color: '#dc4c4c', ttTitle: 'The Vault Wardens', ttBody: 'Defeat or Spare them to reach The Sealed Vault!', onClick: fightFn, svg: `<g transform="translate(540, 222) scale(1.22)">${stripSvgWrap(svgEnemy('brute'))}</g>` }]
           );
           const canBypass = !!state.flags.m1_step4_bypass;
+          const baitPillarFn = () => statCheck('str', 3, () => {
+            SceneEngine.clear();
+            startCombat('m1_vault_wardens', { startBlock: 4, startRattled: true, openerNote: '🏛 Cracked Pillar Primed on T4! Shove/Pull a foe onto T4 for +8 crush dmg!' });
+          }, () => fightFn());
           const m1s4Choices = [
             ...(canBypass ? [{ text: '🗝 Use Turnkey Backdoor Pass! (Bypass Vault Wardens straight to Sealed Vault!)', fn: () => { SceneEngine.clear(); showToast('🗝 Slipped past the Vault Wardens cleanly!'); advanceActiveChain(); } }] : []),
+            { text: '🏛 [STR 3+] Loosen the Cracked Pillar on Tile 4 first (+4 Block & Foes Rattled!)', fn: baitPillarFn },
             { text: '⚔ Take the Sealed Vault door!', fn: fightFn }
           ];
           setEventUI('The Vault Wardens (Step 4/5)', canBypass ? 'Main Chain • ★ Bypass Unlocked!' : 'Main Chain Climax Fight',
@@ -1670,7 +1683,7 @@ const CHAIN_DEFS = {
               : 'Now brave <strong>The Singing Culvert</strong> into <strong>The Sunken Crypts</strong> to find Brother Gregory and his Singing Chime!';
             setEventUI('The Sealed Vault — Brass Seal Recovered!', 'Main Chain Complete!',
               `You cracked open the four-hundred-year-old vault and claimed Gregory's <strong>🔑 Warden's Brass Seal</strong> plus the <strong>Ring of the Blind Martyr</strong>!<br><br>${nextLine}`,
-              [{ text: '🚪 Return to The Old Cellblocks →', fn: () => { hideLootShowcase(); presentPathways('The heavy Brass Seal hums warmly in your pocket.'); } }]);
+              [{ text: '🚪 Return to The Old Cellblocks →', fn: () => { hideLootShowcase(); presentPathways('The Brass Seal vibrates in your pocket—far below, massive blind scales shift against stone.'); } }]);
             if (typeof showLootShowcase === 'function') {
               showLootShowcase({
                 kind: 'chest', title: "🔑 MAIN QUEST: WARDEN'S BRASS SEAL!",
@@ -1728,9 +1741,17 @@ const CHAIN_DEFS = {
             `<g transform="translate(730, 224) scale(1.0)">${stripSvgWrap(svgEnemy('spitter'))}</g>`,
             [{ id: 'm2_c', x: 540, y: 222, label: '⚔ Defend Gregory (2 Foes)', labelX: 540, labelY: 296, color: '#a774e8', ttTitle: 'Humming Catacomb Ambush', ttBody: 'Armored Crawler + Spore-Spitter (+4 Opening Block from Gregory!).', onClick: fightFn, svg: `<g transform="translate(540, 224) scale(1.2)">${stripSvgWrap(svgEnemy('crawler'))}</g>` }]
           );
-          setEventUI('The Humming Catacomb (Step 2/5)', 'Main Chain • 💧 The 4/4 Hum',
-            'As Gregory rolls his mobile cloister down the moss-draped gallery, an <strong>Armored Crawler</strong> and <strong>Spore-Spitter</strong> lunge from the shadows! Gregory flings a blessed barrel-lid your way (<strong>+4 Opening Block</strong>)!',
-            [{ text: '⚔ Clear the Catacomb Ambush!', fn: fightFn }]);
+          const barrelTossFn = () => statCheck('str', 3, () => {
+            SceneEngine.clear();
+            startCombat('m2_catacomb_pack', { startBlock: 4, enemyMnPenalty: 4, openerNote: '🛢 Blessed Barrel-Lid! Foes -4 MN & +4 Block (4/4 Pulse on Even Turns!)' });
+          }, () => fightFn());
+          setEventUI('The Humming Catacomb (Step 2/5)', 'Main Chain • 🔊 4/4 Pulsing Floor',
+            'Crawlers drop from the ceiling as the stone pulses on every <strong>even turn</strong> (Glowing Moss <strong>+4 MN</strong>; Low Ground <strong>-2 HP</strong>)! Gregory offers his oak barrel-lid.',
+            [
+              { text: '🛢 [STR 3+] Hurl Gregory\'s Barrel-Lid into the pack (-4 MN & +4 Block!)', fn: barrelTossFn },
+              { text: '⚔ Defend Gregory head-on (+4 Opening Block)', fn: fightFn },
+              { text: '► Duck back to The Sunken Crypts for now', fn: () => bailOutActiveChain() }
+            ]);
         }
       },
       {
@@ -1764,9 +1785,31 @@ const CHAIN_DEFS = {
             `<g transform="translate(725, 226) scale(1.05)">${stripSvgWrap(svgEnemy('crawler'))}</g>`,
             [{ id: 'm2_hc', x: 540, y: 218, label: '⚔ Break Harvester Checkpoint', labelX: 540, labelY: 296, color: '#dc4c4c', ttTitle: 'Church Harvester Checkpoint', ttBody: 'Reliquary Zealot + Armored Crawler guarding the Singing Alcove!', onClick: fightFn, svg: `<g transform="translate(540, 218) scale(1.22)">${stripSvgWrap(svgEnemy('zealot'))}</g>` }]
           );
-          setEventUI('The Harvester Checkpoint (Step 4/5)', 'Main Chain Climax Fight',
-            'A hooded <strong>Church Reliquary Zealot</strong> stands over crates of scraped blue moss right outside Gregory\'s resonant alcove! <em>"Heresy! This sacred incense belongs to the High Cathedral!"</em>',
-            [{ text: '⚔ Confront the Harvester Checkpoint (Drops Crypt Proof!)', fn: fightFn }]);
+          const hasHood = state.hero?.equip?.head === 'harvester_hood';
+          const hoodBypassFn = () => {
+            state.materials = state.materials || {};
+            state.materials.sun_brass = (state.materials.sun_brass || 0) + 1;
+            if (!state.discoveredLeads.includes('lead_incense_manifest')) awardNextLead('lead_incense_manifest');
+            gainXP(40); AudioEngine.sfx.chime(); SceneEngine.clear();
+            showToast('🎭 Harvester Hood Bypass! (+1 Sun-Brass & Crypt Proof!)');
+            advanceActiveChain();
+          };
+          const sabotageFn = () => statCheck('wis', 4, () => {
+            SceneEngine.clear();
+            startCombat('m2_harvester_check', { enemyMnPenalty: 8, startRattled: true, openerNote: '🌿 Spoiled Moss Crate! Foes start -8 MN & Rattled (Spare/Shatter ready!)' });
+          }, () => fightFn());
+          const distractFn = () => statCheck('cha', 3, () => {
+            SceneEngine.clear();
+            startCombat('m2_harvester_check', { startBlock: 6, startSidestep: 1, openerNote: '💬 Gregory\'s Heresy Speech! +6 Block & +1 Sidestep!' });
+          }, () => fightFn());
+          setEventUI('The Harvester Checkpoint (Step 4/5)', hasHood ? 'Main Chain • 🎭 Disguise Ready!' : 'Main Chain • Tactical Checkpoint',
+            'A <strong>Reliquary Zealot</strong> guards scraped blue moss outside the Singing Alcove. <em>How do you break the checkpoint?</em>',
+            [
+              ...(hasHood ? [{ text: '🎭 [Ashen Harvester\'s Hood] Pull Senior Rank & Walk Straight Through (+1 Sun-Brass & Proof!)', fn: hoodBypassFn }] : []),
+              { text: '🌿 [WIS 4+] Leak damp rot into the moss crate (Foes -8 MN & Rattled!)', fn: sabotageFn },
+              { text: '💬 [CHA 3+] Have Gregory yell a fake Cathedral inspection (+6 Blk & +1 Sidestep)', fn: distractFn },
+              { text: '⚔ Fight the Harvester Checkpoint head-on', fn: fightFn }
+            ]);
         }
       },
       {
@@ -1792,7 +1835,7 @@ const CHAIN_DEFS = {
               : 'Now head to <strong>The Old Cellblocks</strong> to reclaim Gregory\'s confiscated <strong>Brass Seal</strong> from the Royal Jailer!';
             setEventUI('The Singing Alcove — Singing Chime Claimed!', 'Main Chain Complete!',
               `Brother Gregory pulls a humming brass <strong>🔔 Singing Chime</strong> from the carved niche and joins your camp${bonusBond ? ' (+1 Bonus Bond from your earlier debate!)' : ''}!<br><br>${nextLine}`,
-              [{ text: '🚪 Return to The Sunken Crypts →', fn: () => { hideLootShowcase(); presentPathways('The Singing Chime hums gently in 4/4 time against your ribs.'); } }]);
+              [{ text: '🚪 Return to The Sunken Crypts →', fn: () => { hideLootShowcase(); presentPathways('The Chime rings once—and something huge answers from beneath the floor in exact 4/4 time.'); } }]);
             if (typeof showLootShowcase === 'function') {
               showLootShowcase({
                 kind: 'chest', title: '🔔 MAIN QUEST: THE SINGING CHIME!',
@@ -2334,19 +2377,15 @@ function showDistrictTerrainTutorial(distId) {
   state.seenTerrainTutorials.push(distId);
   const d = getDistrictById(distId);
   const pool = DISTRICT_TERRAIN_POOLS[distId] || [];
-  const tileCards = pool.map(tKey => {
-    const t = TERRAIN_TYPES[tKey];
-    return t ? `<div class="panel-2" style="padding:8px 10px; border-color:${t.color};"><strong style="color:${t.color};">${t.icon} ${t.name}</strong><div style="font-size:12px; color:var(--text); margin-top:2px;">${t.desc}</div></div>` : '';
-  }).join('');
-  openModal(`🗺 DISTRICT TERRAIN BRIEFING • ${(d?.name || distId).toUpperCase()}`, [], `
-    <p style="margin-bottom:8px; color:var(--moss);">Every district has <strong>2 exclusive floor tiles</strong> and its own combat rule:</p>
-    <div class="panel-2" style="padding:8px 10px; margin-bottom:8px; border-color:${d?.accent || 'var(--gold)'};">
-      <strong style="color:${d?.accent || 'var(--gold)'};">${d?.combatRuleTitle || ''}</strong>
-      <div style="font-size:12px; margin-top:2px;">${d?.combatRuleDesc || ''}</div>
-    </div>
-    <div style="display:flex; flex-direction:column; gap:7px; margin-bottom:10px;">${tileCards}</div>
-    <div style="text-align:right;"><button class="btn btn-gold" onclick="closeModal()">Got It — Begin Turn 1! →</button></div>
-  `);
+  const summary = pool.map(k => TERRAIN_TYPES[k] ? `${TERRAIN_TYPES[k].icon} ${TERRAIN_TYPES[k].name}` : '').filter(Boolean).join(' + ');
+  if (typeof logC === 'function') logC(`🗺 ${(d?.name || distId)}: ${d?.combatRuleTitle || ''} • Floor Tiles: ${summary}`, 'gold');
+  if (typeof setCombatBanner === 'function') setCombatBanner(`🗺 ${d?.shortName || distId}: ${summary} (Hover legend!)`, 'gold');
+  const legEl = document.getElementById('combat-corridor-legend');
+  if (legEl) {
+    legEl.classList.remove('legend-intro-pulse');
+    void legEl.offsetWidth;
+    legEl.classList.add('legend-intro-pulse');
+  }
 }
 
 function enterChapterTwo() {
@@ -2489,6 +2528,12 @@ function advanceActiveChain() {
   if (ac.stepIdx >= def.steps.length) {
     state.activeChain = null;
     presentPathways('You step back out into the corridors.');
+    return;
+  }
+  const step = def.steps[ac.stepIdx];
+  if (step?.run) {
+    showToast(`→ ${def.title} (${ac.stepIdx + 1}/${def.steps.length}): ${step.title}`);
+    step.run();
     return;
   }
   renderChainCorridor();

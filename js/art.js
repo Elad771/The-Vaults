@@ -257,28 +257,150 @@ function svgNpc(id) {
 
 function svgEnemy(sprite) {
   const map = {
-    ogre: `<svg viewBox="-45 -45 90 90"><g stroke="#0b1017" stroke-width="2.2"><ellipse cx="0" cy="14" rx="26" ry="24" fill="#c48a7b"/><circle cx="0" cy="-18" r="14" fill="#b57a6b"/><line x1="-32" y1="-26" x2="-16" y2="34" stroke="#64748b" stroke-width="5"/><ellipse cx="-34" cy="-28" rx="11" ry="7" fill="#94a3b8"/></g></svg>`,
-    crawler: `<svg viewBox="-45 -45 90 90"><g stroke="#0b1017" stroke-width="2.2"><path d="M-30,26 Q-32,-8 0,-12 Q32,-8 30,26 Z" fill="#89a162"/><ellipse cx="-10" cy="14" rx="10" ry="7" fill="#6b1a22"/><circle cx="-12" cy="2" r="3" fill="#fde047" stroke="none"/></g></svg>`,
-    brute: `<svg viewBox="-45 -45 90 90"><g stroke="#0b1017" stroke-width="2.2"><rect x="-20" y="-6" width="40" height="40" rx="5" fill="#526478"/><circle cx="0" cy="-18" r="13" fill="#8fa0b3"/><rect x="-32" y="-12" width="12" height="36" rx="2" fill="#7c8ea3"/></g></svg>`,
-    spitter: `<svg viewBox="-45 -45 90 90"><g stroke="#0b1017" stroke-width="2.2"><ellipse cx="0" cy="12" rx="18" ry="22" fill="#4f3775"/><circle cx="0" cy="-12" r="11" fill="#a774e8"/><circle cx="-4" cy="-12" r="2.5" fill="#38bdf8" stroke="none"/><circle cx="4" cy="-12" r="2.5" fill="#38bdf8" stroke="none"/></g></svg>`,
-    sniper: `<svg viewBox="-45 -45 90 90"><g stroke="#0b1017" stroke-width="2.2"><path d="M-14,4 L14,4 L16,34 L-16,34 Z" fill="#4a3c31"/><circle cx="0" cy="-8" r="11" fill="#8f7e70"/><circle cx="-9" cy="-16" r="4.5" fill="#d4a3a3"/><circle cx="9" cy="-16" r="4.5" fill="#d4a3a3"/><line x1="-26" y1="8" x2="10" y2="8" stroke="#cbd5e1" stroke-width="4"/></g></svg>`,
-    clerk: `<svg viewBox="-45 -45 90 90"><g stroke="#0b1017" stroke-width="2.2"><path d="M-16,-4 L16,-4 L20,36 L-20,36 Z" fill="#2a3445"/><circle cx="0" cy="-18" r="12" fill="#d8dee9"/><rect x="-30" y="2" width="16" height="20" fill="#f5ebd6"/></g></svg>`,
-    zealot: `<svg viewBox="-45 -45 90 90"><g stroke="#0b1017" stroke-width="2.2"><path d="M-18,-6 L18,-6 L22,36 L-22,36 Z" fill="#4a1d28"/><circle cx="0" cy="-18" r="12" fill="#d4b8a8"/><circle cx="24" cy="10" r="8" fill="#dc4c4c"/></g></svg>`,
-    // Upgraded Drainage Auditor Boss (tall blindfolded cosmic-bureaucratic Auditor w/ brass ledger-staff & giant red Stamp)
-    auditor: `<svg viewBox="-50 -52 100 100"><g stroke="#0b1017" stroke-width="2.2" stroke-linejoin="round">
-      <path d="M-24,-12 L24,-12 L32,42 L-32,42 Z" fill="#1e193d"/>
-      <path d="M-7,-12 L7,-12 L9,42 L-9,42 Z" fill="#e0a84b"/>
-      <circle cx="0" cy="-26" r="14" fill="#dbe3ed"/>
-      <!-- Blindfold -->
-      <rect x="-15" y="-31" width="30" height="7" rx="2" fill="#a774e8"/>
-      <!-- Halo / Scales -->
-      <circle cx="0" cy="-26" r="21" fill="none" stroke="#e0a84b" stroke-width="1.8" stroke-dasharray="4 3"/>
-      <!-- Brass Ledger-Staff -->
-      <line x1="-34" y1="-38" x2="-34" y2="40" stroke="#e0a84b" stroke-width="4"/>
-      <rect x="-43" y="-34" width="18" height="14" rx="2" fill="#f5ebd6"/>
-      <!-- Giant Red Stamp -->
-      <rect x="20" y="4" width="18" height="10" rx="2" fill="#dc4c4c"/>
-      <rect x="26" y="-8" width="6" height="12" fill="#6b4c33"/>
+    ogre: `<svg viewBox="-50 -52 100 104"><g stroke="#0b1017" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round">
+      <ellipse cx="0" cy="43" rx="30" ry="6.5" fill="rgba(0,0,0,0.48)" stroke="none"/>
+      <line x1="-38" y1="-36" x2="10" y2="30" stroke="#475569" stroke-width="5.5"/>
+      <ellipse cx="-38" cy="-35" rx="13" ry="9" transform="rotate(-32 -38 -35)" fill="#94a3b8"/>
+      <ellipse cx="-38" cy="-35" rx="7" ry="4.5" transform="rotate(-32 -38 -35)" fill="#334155" stroke="none"/>
+      <rect x="-18" y="26" width="13" height="16" rx="4" fill="#5e4332"/>
+      <rect x="6" y="26" width="13" height="16" rx="4" fill="#5e4332"/>
+      <ellipse cx="0" cy="12" rx="28" ry="23" fill="#c28e7d"/>
+      <path d="M-20,-4 H20 L24,33 Q0,38 -24,33 Z" fill="#dcd3c2"/>
+      <rect x="-14" y="14" width="9" height="9" rx="1" fill="#b8a88f" stroke="#5e4332" stroke-width="1.4"/>
+      <rect x="6" y="6" width="8" height="8" rx="1" fill="#9c7a52" opacity="0.55" stroke="none"/>
+      <line x1="-22" y1="12" x2="22" y2="12" stroke="#6b4c33" stroke-width="3.2"/>
+      <path d="M-26,4 Q-34,16 -24,24" fill="none" stroke="#c28e7d" stroke-width="9"/>
+      <path d="M26,4 Q34,16 24,24" fill="none" stroke="#c28e7d" stroke-width="9"/>
+      <ellipse cx="0" cy="-21" rx="15" ry="13" fill="#c28e7d"/>
+      <circle cx="-15" cy="-21" r="4.5" fill="#b07a68"/>
+      <path d="M-11,-24 L-3,-22 M4,-22 L12,-24" stroke="#0b1017" stroke-width="2.6"/>
+      <circle cx="-6" cy="-19" r="2" fill="#0b1017" stroke="none"/><circle cx="7" cy="-19" r="2" fill="#0b1017" stroke="none"/>
+      <ellipse cx="0" cy="-14" rx="5" ry="3.5" fill="#a8685c"/>
+      <path d="M-8,-10 Q0,-6 9,-10" fill="none" stroke="#0b1017" stroke-width="2"/>
+      <polygon points="-7,-10 -5,-15 -3,-10" fill="#f8fafc"/><polygon points="3,-10 5,-15 7,-10" fill="#f8fafc"/>
+    </g></svg>`,
+    crawler: `<svg viewBox="-50 -48 100 96"><g stroke="#0b1017" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round">
+      <ellipse cx="2" cy="34" rx="34" ry="6.5" fill="rgba(0,0,0,0.48)" stroke="none"/>
+      <path d="M-22,22 L-34,34 M-10,24 L-16,37 M8,24 L14,37 M22,22 L34,33" stroke="#465831" stroke-width="4.5"/>
+      <path d="M-32,20 Q-30,-16 0,-18 Q32,-16 34,22 Q16,28 0,26 Q-18,28 -32,20 Z" fill="#6f874c"/>
+      <path d="M-20,-13 Q-14,4 -16,23 M0,-17 Q2,2 0,25 M18,-13 Q14,4 16,23" fill="none" stroke="#364623" stroke-width="2.4"/>
+      <path d="M-28,12 Q0,18 30,12" fill="none" stroke="#99b36b" stroke-width="2.2"/>
+      <circle cx="-10" cy="-5" r="3" fill="#38bdf8" stroke="none"/><circle cx="10" cy="-7" r="3.5" fill="#7dd3fc" stroke="none"/>
+      <ellipse cx="-18" cy="14" rx="11" ry="8" fill="#5e1720"/>
+      <polygon points="-25,11 -22,16 -19,11 -16,16 -13,11" fill="#f5ebd6" stroke="none"/>
+      <polygon points="-24,18 -20,14 -16,18" fill="#f5ebd6" stroke="none"/>
+      <circle cx="-22" cy="1" r="4" fill="#fde047"/><circle cx="-22" cy="1" r="1.5" fill="#0b1017" stroke="none"/>
+      <circle cx="-10" cy="1" r="3.2" fill="#fde047"/><circle cx="-10" cy="1" r="1.2" fill="#0b1017" stroke="none"/>
+      <path d="M-24,-6 Q-34,-22 -42,-16 M-12,-9 Q-20,-28 -28,-24" fill="none" stroke="#a3e635" stroke-width="2"/>
+    </g></svg>`,
+    brute: `<svg viewBox="-50 -52 100 104"><g stroke="#0b1017" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round">
+      <ellipse cx="0" cy="43" rx="28" ry="6" fill="rgba(0,0,0,0.48)" stroke="none"/>
+      <rect x="-15" y="28" width="11" height="14" rx="2" fill="#2c3a4b"/>
+      <rect x="4" y="28" width="11" height="14" rx="2" fill="#2c3a4b"/>
+      <rect x="-22" y="-8" width="44" height="38" rx="6" fill="#475569"/>
+      <path d="M-22,-8 L0,-2 L22,-8 V8 L0,14 L-22,8 Z" fill="#64748b"/>
+      <rect x="-20" y="18" width="40" height="5" fill="#334155"/>
+      <circle cx="0" cy="20.5" r="3" fill="#e0a84b"/>
+      <line x1="28" y1="-26" x2="26" y2="22" stroke="#6b4c33" stroke-width="5"/>
+      <rect x="21" y="-32" width="14" height="18" rx="3" fill="#64748b"/>
+      <line x1="21" y1="-26" x2="35" y2="-26" stroke="#e0a84b" stroke-width="2.5"/>
+      <path d="M-36,-14 H-14 V18 Q-25,32 -36,18 Z" fill="#334155"/>
+      <path d="M-32,-10 H-18 V15 Q-25,25 -32,15 Z" fill="#526478"/>
+      <circle cx="-25" cy="5" r="4" fill="#e0a84b"/>
+      <circle cx="-30" cy="-6" r="1.5" fill="#cbd5e1" stroke="none"/><circle cx="-20" cy="-6" r="1.5" fill="#cbd5e1" stroke="none"/>
+      <path d="M-15,-12 Q-15,-34 0,-34 Q15,-34 15,-12 Z" fill="#64748b"/>
+      <rect x="-12" y="-22" width="24" height="5.5" rx="1.5" fill="#0b1017"/>
+      <circle cx="-5" cy="-19" r="1.6" fill="#fde047" stroke="none"/><circle cx="5" cy="-19" r="1.6" fill="#fde047" stroke="none"/>
+      <line x1="-15" y1="-12" x2="15" y2="-12" stroke="#e0a84b" stroke-width="2.5"/>
+    </g></svg>`,
+    spitter: `<svg viewBox="-50 -52 100 104"><g stroke="#0b1017" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round">
+      <ellipse cx="0" cy="40" rx="26" ry="6" fill="rgba(0,0,0,0.48)" stroke="none"/>
+      <path d="M-24,34 Q-16,12 -10,0 Q-2,-12 8,4 Q20,20 26,34 Z" fill="#3b265c"/>
+      <ellipse cx="0" cy="14" rx="20" ry="22" fill="#4f3775"/>
+      <circle cx="-12" cy="10" r="6" fill="#a774e8"/><circle cx="11" cy="18" r="5" fill="#c084fc"/>
+      <circle cx="-4" cy="24" r="4" fill="#38bdf8"/>
+      <path d="M-18,-6 Q-14,-28 0,-28 Q16,-28 20,-6 Q6,2 -18,-6 Z" fill="#7e4cc7"/>
+      <path d="M-16,-14 Q0,-22 18,-14" fill="none" stroke="#c084fc" stroke-width="2"/>
+      <ellipse cx="-6" cy="-10" rx="7" ry="5" fill="#0b1017"/>
+      <circle cx="-8" cy="-10" r="2.2" fill="#38bdf8" stroke="none"/><circle cx="4" cy="-12" r="2.8" fill="#38bdf8" stroke="none"/>
+      <path d="M-22,-8 Q-34,-12 -32,-2 Q-26,4 -20,-4 Z" fill="#38bdf8" opacity="0.82"/>
+      <circle cx="-36" cy="-16" r="3" fill="#a774e8" opacity="0.8" stroke="none"/>
+      <circle cx="-30" cy="-24" r="2.2" fill="#38bdf8" opacity="0.8" stroke="none"/>
+      <path d="M-10,36 L-18,41 M2,37 L0,43 M12,35 L20,40" stroke="#2c1d45" stroke-width="3.2"/>
+    </g></svg>`,
+    sniper: `<svg viewBox="-50 -52 100 104"><g stroke="#0b1017" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round">
+      <ellipse cx="0" cy="40" rx="22" ry="5.5" fill="rgba(0,0,0,0.46)" stroke="none"/>
+      <path d="M10,30 Q30,36 34,20" fill="none" stroke="#d4a3a3" stroke-width="3.5"/>
+      <path d="M-16,4 L16,4 L20,38 L-20,38 Z" fill="#3b3029"/>
+      <path d="M-12,4 L0,18 L12,4 Z" fill="#5e3e26"/>
+      <line x1="-18" y1="22" x2="18" y2="22" stroke="#e0a84b" stroke-width="2.5"/>
+      <ellipse cx="0" cy="-10" rx="13" ry="11" fill="#8f7e70"/>
+      <circle cx="-11" cy="-19" r="5.5" fill="#8f7e70"/><circle cx="-11" cy="-19" r="3" fill="#d4a3a3" stroke="none"/>
+      <circle cx="11" cy="-19" r="5.5" fill="#8f7e70"/><circle cx="11" cy="-19" r="3" fill="#d4a3a3" stroke="none"/>
+      <path d="M-10,-8 L-22,-5 L-10,-2 Z" fill="#a89485"/>
+      <circle cx="-21" cy="-5" r="2.2" fill="#0b1017" stroke="none"/>
+      <circle cx="-5" cy="-12" r="2.5" fill="#fde047" stroke="none"/><circle cx="5" cy="-12" r="2" fill="#fde047" stroke="none"/>
+      <path d="M-12,-18 Q0,-28 14,-18 L8,-14 H-10 Z" fill="#2c3a4b"/>
+      <rect x="-32" y="8" width="42" height="6" rx="1.5" fill="#6b4c33"/>
+      <path d="M-28,-4 Q-38,11 -28,26" fill="none" stroke="#cbd5e1" stroke-width="3.5"/>
+      <line x1="-28" y1="-4" x2="-8" y2="11" stroke="#e8dcc4" stroke-width="1.4"/>
+      <line x1="-28" y1="26" x2="-8" y2="11" stroke="#e8dcc4" stroke-width="1.4"/>
+      <line x1="-38" y1="11" x2="-12" y2="11" stroke="#fde047" stroke-width="2.4"/>
+    </g></svg>`,
+    clerk: `<svg viewBox="-50 -52 100 104"><g stroke="#0b1017" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round">
+      <ellipse cx="0" cy="42" rx="24" ry="5.5" fill="rgba(0,0,0,0.46)" stroke="none"/>
+      <path d="M-18,-4 L18,-4 L24,40 L-24,40 Z" fill="#232c3b"/>
+      <path d="M-6,-4 L0,38 L6,-4 Z" fill="#5e4414"/>
+      <line x1="-20" y1="18" x2="20" y2="18" stroke="#e0a84b" stroke-width="2.8"/>
+      <circle cx="-26" cy="24" r="6" fill="none" stroke="#e0a84b" stroke-width="2.5"/>
+      <line x1="-26" y1="30" x2="-26" y2="38" stroke="#e0a84b" stroke-width="2.5"/>
+      <circle cx="0" cy="-20" r="13" fill="#e2d5c4"/>
+      <path d="M-14,-24 H14 L11,-34 H-11 Z" fill="#334155"/>
+      <circle cx="-5" cy="-20" r="4.5" fill="rgba(56,189,248,0.22)" stroke="#e0a84b" stroke-width="1.6"/>
+      <circle cx="5" cy="-20" r="4.5" fill="rgba(56,189,248,0.22)" stroke="#e0a84b" stroke-width="1.6"/>
+      <line x1="-9" y1="-12" x2="9" y2="-13" stroke="#0b1017" stroke-width="2"/>
+      <rect x="-34" y="0" width="22" height="26" rx="2" fill="#f5ebd6"/>
+      <line x1="-30" y1="7" x2="-16" y2="7" stroke="#526478" stroke-width="1.8"/>
+      <line x1="-30" y1="13" x2="-18" y2="13" stroke="#526478" stroke-width="1.8"/>
+      <circle cx="-20" cy="20" r="4" fill="#dc4c4c" stroke="none"/>
+      <line x1="20" y1="-8" x2="34" y2="-28" stroke="#f8fafc" stroke-width="2.5"/>
+      <polygon points="34,-28 28,-22 30,-16 36,-22" fill="#e8dcc4" stroke="#94a3b8" stroke-width="1"/>
+    </g></svg>`,
+    zealot: `<svg viewBox="-50 -52 100 104"><g stroke="#0b1017" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round">
+      <ellipse cx="0" cy="42" rx="24" ry="5.5" fill="rgba(0,0,0,0.48)" stroke="none"/>
+      <path d="M-20,-6 L20,-6 L26,40 L-26,40 Z" fill="#4a1d28"/>
+      <path d="M-8,-6 H8 L10,40 H-10 Z" fill="#2c121b"/>
+      <path d="M-12,6 H12 M0,2 V22" stroke="#e0a84b" stroke-width="2.6"/>
+      <path d="M-16,-6 L-12,-34 Q0,-44 12,-34 L16,-6 Z" fill="#3a1620"/>
+      <ellipse cx="0" cy="-18" rx="9" ry="10" fill="#0b1017"/>
+      <circle cx="-4" cy="-18" r="2" fill="#38bdf8" stroke="none"/><circle cx="4" cy="-18" r="2" fill="#38bdf8" stroke="none"/>
+      <path d="M16,2 L30,-4 V10" fill="none" stroke="#e0a84b" stroke-width="2.2"/>
+      <polygon points="22,10 38,10 35,25 25,25" fill="#8294a8"/>
+      <circle cx="30" cy="17" r="4.5" fill="#dc4c4c" stroke="none"/>
+      <path d="M30,8 Q38,-4 30,-14 Q24,-22 32,-28" fill="none" stroke="#a774e8" stroke-width="3" opacity="0.65"/>
+      <line x1="-22" y1="6" x2="-30" y2="28" stroke="#64748b" stroke-width="4"/>
+    </g></svg>`,
+    auditor: `<svg viewBox="-54 -56 108 112"><g stroke="#0b1017" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round">
+      <ellipse cx="0" cy="48" rx="34" ry="7" fill="rgba(0,0,0,0.55)" stroke="none"/>
+      <circle cx="0" cy="-24" r="29" fill="none" stroke="#38bdf8" stroke-width="1.6" stroke-dasharray="5 4" opacity="0.7"/>
+      <circle cx="0" cy="-24" r="23" fill="none" stroke="#e0a84b" stroke-width="2.2"/>
+      <path d="M-28,-12 L28,-12 L36,46 L-36,46 Z" fill="#181533"/>
+      <path d="M-24,-12 L-14,44 M24,-12 L14,44" stroke="#33455c" stroke-width="2"/>
+      <path d="M-8,-12 H8 L10,46 H-10 Z" fill="#c9933b"/>
+      <path d="M-28,-8 L-40,14 L-32,20 L-22,4 Z" fill="#2b2452"/>
+      <path d="M28,-8 L40,14 L32,20 L22,4 Z" fill="#2b2452"/>
+      <line x1="-38" y1="-44" x2="-38" y2="44" stroke="#e0a84b" stroke-width="4.5"/>
+      <path d="M-49,-30 H-27 M-46,-30 L-50,-18 M-30,-30 L-26,-18" stroke="#e0a84b" stroke-width="2.2"/>
+      <path d="M-53,-18 Q-46,-11 -39,-18 Z" fill="#cbd5e1"/><path d="M-37,-18 Q-30,-11 -23,-18 Z" fill="#cbd5e1"/>
+      <circle cx="0" cy="-26" r="15" fill="#dbe3ed"/>
+      <polygon points="-14,-36 -8,-48 0,-40 8,-48 14,-36" fill="#e0a84b"/>
+      <rect x="-16" y="-31" width="32" height="7.5" rx="2" fill="#a774e8"/>
+      <line x1="-14" y1="-27" x2="14" y2="-27" stroke="#f0e4ff" stroke-width="1.3" stroke-dasharray="3 2"/>
+      <path d="M-6,-16 H6" stroke="#0b1017" stroke-width="2"/>
+      <rect x="22" y="8" width="22" height="12" rx="2.5" fill="#dc4c4c"/>
+      <rect x="29" y="-10" width="8" height="18" rx="2" fill="#6b4c33"/>
+      <circle cx="33" cy="-12" r="4.5" fill="#e0a84b"/>
+      <path d="M-26,46 Q-12,34 0,42 Q12,34 26,46" fill="none" stroke="#38bdf8" stroke-width="2.5" opacity="0.8"/>
     </g></svg>`
   };
   const raw = map[sprite] || map.ogre;
@@ -522,16 +644,95 @@ function fxLoop(ts) {
   requestAnimationFrame(fxLoop);
 }
 
+function renderDistrictBackdropSvg(distId, theme = null) {
+  const d = distId || 'sluices';
+  const bg = theme?.bgFill || (d === 'sluices' ? '#16120e' : (d === 'cellblocks' ? '#0e131b' : (d === 'crypts' ? '#0b1220' : (d === 'foundry' ? '#1a100c' : '#121520'))));
+  const wl = theme?.wallLine || (d === 'sluices' ? '#2c2219' : (d === 'cellblocks' ? '#1e2b3d' : (d === 'crypts' ? '#172b45' : (d === 'foundry' ? '#3d2217' : '#2c293d'))));
+  const fl = theme?.floorFill || (d === 'sluices' ? '#1e1913' : (d === 'cellblocks' ? '#151e2b' : (d === 'crypts' ? '#111d2f' : (d === 'foundry' ? '#241611' : '#191d28'))));
+
+  const bricks = `<g stroke="${wl}" stroke-width="1.4" opacity="0.72">
+    <line x1="-1200" y1="68" x2="2160" y2="68"/><line x1="-1200" y1="112" x2="2160" y2="112"/>
+    <line x1="-1200" y1="158" x2="2160" y2="158"/><line x1="-1200" y1="210" x2="2160" y2="210"/>
+    <line x1="-1200" y1="256" x2="2160" y2="256"/>
+    <line x1="90" y1="68" x2="90" y2="112"/><line x1="260" y1="112" x2="260" y2="158"/>
+    <line x1="420" y1="68" x2="420" y2="112"/><line x1="590" y1="158" x2="590" y2="210"/>
+    <line x1="740" y1="112" x2="740" y2="158"/><line x1="890" y1="68" x2="890" y2="112"/>
+  </g>`;
+
+  let detail = '';
+  if (d === 'sluices') {
+    detail = `
+      <rect x="-1200" y="28" width="3360" height="18" rx="4" fill="#6b4326" stroke="#0b1017" stroke-width="2.5"/>
+      <rect x="180" y="24" width="18" height="26" rx="2" fill="#8f5b34" stroke="#0b1017" stroke-width="2"/>
+      <rect x="470" y="24" width="18" height="26" rx="2" fill="#8f5b34" stroke="#0b1017" stroke-width="2"/>
+      <rect x="760" y="24" width="18" height="26" rx="2" fill="#8f5b34" stroke="#0b1017" stroke-width="2"/>
+      <path d="M189 48 Q189 62 193 66 Q185 66 189 48 M479 48 Q479 70 483 74 Q475 74 479 48" fill="#d97706" opacity="0.65"/>
+      <path d="M35 288 L35 126 Q165 36 295 126 L295 288 Z" fill="#0b0907" stroke="#3d2f22" stroke-width="5"/>
+      <path d="M335 288 L335 112 Q480 18 625 112 L625 288 Z" fill="#090807" stroke="#4f3b28" stroke-width="5.5"/>
+      <path d="M665 288 L665 126 Q795 36 925 126 L925 288 Z" fill="#0b0907" stroke="#3d2f22" stroke-width="5"/>
+      <circle cx="315" cy="96" r="54" fill="#f59e0b" opacity="0.11"/><rect x="309" y="88" width="12" height="16" rx="2" fill="#e0a84b" stroke="#0b1017" stroke-width="1.8"/>
+      <circle cx="645" cy="96" r="54" fill="#f59e0b" opacity="0.11"/><rect x="639" y="88" width="12" height="16" rx="2" fill="#e0a84b" stroke="#0b1017" stroke-width="1.8"/>
+      <rect x="-1200" y="286" width="3360" height="480" fill="${fl}" stroke="#0b1017" stroke-width="3"/>
+      <rect x="0" y="304" width="960" height="16" fill="#2b2116" opacity="0.72"/>
+      <path d="M60 312 Q240 307 420 313 Q660 318 890 310" stroke="#d97706" stroke-width="2" fill="none" opacity="0.4"/>
+      <path d="M40 288 Q62 246 86 288 Z" fill="#38bdf8" opacity="0.22"/><path d="M876 288 Q896 250 924 288 Z" fill="#38bdf8" opacity="0.22"/>`;
+  } else if (d === 'cellblocks') {
+    detail = `
+      <rect x="-1200" y="26" width="3360" height="16" fill="#243142" stroke="#0b1017" stroke-width="2.5"/>
+      <g>
+        <path d="M40 288 L40 120 Q165 36 290 120 L290 288 Z" fill="#070a0f" stroke="#33455c" stroke-width="5"/>
+        <path d="M335 288 L335 104 Q480 18 625 104 L625 288 Z" fill="#070a0f" stroke="#475569" stroke-width="6"/>
+        <path d="M670 288 L670 120 Q795 36 920 120 L920 288 Z" fill="#070a0f" stroke="#33455c" stroke-width="5"/>
+        <g stroke="#29384a" stroke-width="4.5">
+          <line x1="92" y1="88" x2="92" y2="288"/><line x1="138" y1="68" x2="138" y2="288"/><line x1="186" y1="66" x2="186" y2="288"/><line x1="234" y1="88" x2="234" y2="288"/>
+          <line x1="722" y1="88" x2="722" y2="288"/><line x1="768" y1="68" x2="768" y2="288"/><line x1="816" y1="66" x2="816" y2="288"/><line x1="864" y1="88" x2="864" y2="288"/>
+        </g>
+        <line x1="42" y1="184" x2="288" y2="184" stroke="#33455c" stroke-width="5"/>
+        <line x1="672" y1="184" x2="918" y2="184" stroke="#33455c" stroke-width="5"/>
+      </g>
+      <path d="M312 132 V176 M304 176 A8 8 0 0 0 320 176" stroke="#64748b" stroke-width="3" fill="none"/>
+      <circle cx="648" cy="112" r="46" fill="#e0a84b" opacity="0.10"/><rect x="642" y="106" width="12" height="14" rx="2" fill="#e0a84b" stroke="#0b1017" stroke-width="1.6"/>
+      <rect x="-1200" y="286" width="3360" height="480" fill="${fl}" stroke="#0b1017" stroke-width="3"/>
+      <line x1="0" y1="322" x2="960" y2="322" stroke="#223144" stroke-width="2" opacity="0.65"/>`;
+  } else if (d === 'crypts') {
+    detail = `
+      <path d="M25 288 L25 110 Q165 -2 305 110 L305 288 Z" fill="#060b14" stroke="#1d3554" stroke-width="5"/>
+      <path d="M330 288 L330 88 Q480 -22 630 88 L630 288 Z" fill="#050a12" stroke="#24486e" stroke-width="6"/>
+      <path d="M655 288 L655 110 Q795 -2 935 110 L935 288 Z" fill="#060b14" stroke="#1d3554" stroke-width="5"/>
+      <circle cx="480" cy="112" r="36" fill="none" stroke="#38bdf8" stroke-width="1.8" stroke-dasharray="6 4" opacity="0.32"/>
+      <path d="M88 64 Q82 110 92 146 M140 48 Q134 102 142 132 M410 42 Q404 96 414 128 M550 42 Q558 100 546 138 M800 50 Q806 106 798 140 M856 68 Q850 118 860 154" fill="none" stroke="#38bdf8" stroke-width="3.2" stroke-linecap="round" opacity="0.58"/>
+      <circle cx="92" cy="146" r="4" fill="#7dd3fc" opacity="0.7"/><circle cx="414" cy="128" r="4.5" fill="#7dd3fc" opacity="0.75"/><circle cx="546" cy="138" r="4" fill="#a774e8" opacity="0.75"/><circle cx="860" cy="154" r="3.5" fill="#7dd3fc" opacity="0.65"/>
+      <rect x="-1200" y="286" width="3360" height="480" fill="${fl}" stroke="#0b1017" stroke-width="3"/>
+      <ellipse cx="220" cy="318" rx="110" ry="11" fill="#0e3a5c" opacity="0.55"/>
+      <ellipse cx="740" cy="324" rx="125" ry="12" fill="#1e1538" opacity="0.5"/>`;
+  } else if (d === 'foundry') {
+    detail = `
+      <rect x="-1200" y="24" width="3360" height="20" fill="#4f2614" stroke="#0b1017" stroke-width="2.5"/>
+      <path d="M35 288 L35 126 Q165 36 295 126 L295 288 Z" fill="#140906" stroke="#592816" stroke-width="5"/>
+      <path d="M335 288 L335 110 Q480 12 625 110 L625 288 Z" fill="#1a0b06" stroke="#7c3314" stroke-width="6"/>
+      <path d="M665 288 L665 126 Q795 36 925 126 L925 288 Z" fill="#140906" stroke="#592816" stroke-width="5"/>
+      <ellipse cx="480" cy="284" rx="150" ry="26" fill="#f97316" opacity="0.22"/>
+      <rect x="305" y="44" width="16" height="244" fill="#3b261e" stroke="#0b1017" stroke-width="2"/>
+      <rect x="639" y="44" width="16" height="244" fill="#3b261e" stroke="#0b1017" stroke-width="2"/>
+      <rect x="-1200" y="286" width="3360" height="480" fill="${fl}" stroke="#0b1017" stroke-width="3"/>
+      <rect x="120" y="308" width="720" height="10" fill="#f97316" opacity="0.18"/>`;
+  } else {
+    detail = `
+      <path d="M35 288 L35 116 Q165 26 295 116 L295 288 Z" fill="#0b0d14" stroke="#5e4a2a" stroke-width="4.5"/>
+      <path d="M335 288 L335 96 Q480 8 625 96 L625 288 Z" fill="#0a0c12" stroke="#856938" stroke-width="5"/>
+      <path d="M665 288 L665 116 Q795 26 925 116 L925 288 Z" fill="#0b0d14" stroke="#5e4a2a" stroke-width="4.5"/>
+      <circle cx="315" cy="94" r="46" fill="#fde047" opacity="0.11"/><rect x="309" y="84" width="12" height="16" rx="2" fill="#e0a84b" stroke="#0b1017" stroke-width="1.8"/>
+      <circle cx="645" cy="94" r="46" fill="#a774e8" opacity="0.11"/><rect x="639" y="84" width="12" height="16" rx="2" fill="#a774e8" stroke="#0b1017" stroke-width="1.8"/>
+      <rect x="-1200" y="286" width="3360" height="480" fill="${fl}" stroke="#0b1017" stroke-width="3"/>`;
+  }
+
+  return `<rect x="-1200" y="-400" width="3360" height="1160" fill="${bg}"/>${bricks}${detail}`;
+}
+
 function renderStageBg() {
   const distId = state?.currentDistrict || 'sluices';
   document.getElementById('stage-bg-svg').innerHTML = `
-    <rect width="960" height="360" fill="#0d131c"/>
-    <g class="svg-fb">
-      <path d="M40 290 L40 120 Q165 25 290 120 L290 290 Z" fill="#090e15" stroke="#223144" stroke-width="5"/>
-      <path d="M335 290 L335 100 Q480 5 625 100 L625 290 Z" fill="#080c12" stroke="#2d4057" stroke-width="6"/>
-      <path d="M670 290 L670 120 Q795 25 920 120 L920 290 Z" fill="#090e15" stroke="#223144" stroke-width="5"/>
-      <rect x="0" y="280" width="960" height="80" fill="#16202e" stroke="#0b1017" stroke-width="3"/>
-    </g>
+    <g class="svg-fb">${renderDistrictBackdropSvg(distId)}</g>
     ${ENABLE_PNG_ART ? `<image href="assets/art/districts/${distId}.png" x="0" y="0" width="960" height="360" preserveAspectRatio="xMidYMid slice" opacity="0.72" onload="this.parentNode.querySelector('.svg-fb')?.remove()" onerror="this.remove()"/><rect width="960" height="360" fill="rgba(8,12,18,0.28)"/>` : ''}
   `;
 }
@@ -789,19 +990,7 @@ function renderVisualIntersection(picked, opts = {}) {
   }).join('');
 
   layer.innerHTML = `<svg viewBox="0 0 960 360" preserveAspectRatio="xMidYMid meet" width="100%" height="100%" style="overflow:visible;">
-    <rect x="-1200" y="-400" width="3360" height="1160" fill="${curDist.bgFill}"/>
-    <g class="svg-fb">
-      <g stroke="${curDist.wallLine}" stroke-width="1.5" opacity="0.8">
-        <line x1="-1200" y1="68" x2="2160" y2="68"/><line x1="-1200" y1="108" x2="2160" y2="108"/>
-        <line x1="-1200" y1="158" x2="2160" y2="158"/><line x1="-1200" y1="218" x2="2160" y2="218"/>
-      </g>
-      <rect x="-1200" y="34" width="3360" height="14" fill="#1a2636" stroke="#0b1017" stroke-width="2"/>
-      <rect x="115" y="30" width="14" height="22" rx="2" fill="#2c3e54"/>
-      <rect x="473" y="30" width="14" height="22" rx="2" fill="#2c3e54"/>
-      <rect x="830" y="30" width="14" height="22" rx="2" fill="#2c3e54"/>
-      <rect x="-1200" y="288" width="3360" height="472" fill="${curDist.floorFill}" stroke="#0b1017" stroke-width="3"/>
-      <ellipse cx="480" cy="336" rx="220" ry="12" fill="#38bdf8" opacity="0.09"/>
-    </g>
+    <g class="svg-fb">${renderDistrictBackdropSvg(curDist.id, opts.theme || null)}</g>
     ${ENABLE_PNG_ART ? `<image href="assets/art/districts/${curDist.id}.png" x="0" y="0" width="960" height="360" preserveAspectRatio="xMidYMid slice" opacity="0.82" onload="this.parentNode.querySelector('.svg-fb')?.remove()" onerror="this.remove()"/>` : ''}
     <rect x="345" y="8" width="270" height="24" rx="4" fill="rgba(14,19,27,0.92)" stroke="${curDist.accent}" stroke-width="1.6"/>
     <text x="480" y="24" text-anchor="middle" fill="${curDist.accent}" font-family="Cinzel,serif" font-size="11.5" font-weight="700">${layoutTitle}</text>

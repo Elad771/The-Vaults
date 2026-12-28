@@ -625,6 +625,7 @@ function startCombat(encId, opts = {}) {
     openingBlock: (opts.startBlock || 0) + (hasPerk('deep_reserves') ? 4 : 0),
     terrain: (() => { const tr = rollEncounterTerrain(enc, heroTile, distId); if (opts.addGreaseTile) tr[2] = 'grease'; return tr; })(),
     wardenSound: enc.isBoss ? (opts.bossSoundZero ? 0 : 1) : 0, freeStrideUsed: false,
+    fragilePillarTile: enc.fragilePillarTile || null, pillarBroken: false, pulsingCatacomb: !!enc.pulsingCatacomb,
     anchorCd: 0, usedAnchors: { class: false, guard: false, moss: false, flee: false },
     orcSurgeUsed: false, orcSurgeTurns: 0, bonusNextDmg: 0, auditedTurns: 0,
     heldUids: [], districtRule: (!enc.isTutorial && !enc.isBoss) ? distId : null, sparedEnemies: [], shatterBonusXp: 0, shatterBonusScraps: 0, deck: shuffle(buildDeck()), hand: [], discard: [], log: []
@@ -646,6 +647,20 @@ function startCombat(encId, opts = {}) {
   if (!enc.isTutorial && !enc.isBoss && distId === 'cellblocks') logC('🛡 OLD CELLBLOCKS (Iron Discipline): Foes start with +4 Opening Block!', 'enemy');
   if (!enc.isTutorial && !enc.isBoss && distId === 'crypts') logC('💧 SUNKEN CRYPTS (The 4/4 Hum): Foes resonate +2 MN on Turn 2!', 'enemy');
   if (!enc.isTutorial && !enc.isBoss && distId === 'sluices') logC('🛢 KITCHEN SLUICES: Victory pays +3 bonus Sluice Scraps!', 'gold');
+  if (enc.isTutorial) {
+    const ahaMap = {
+      knight: '💡 AHA COMBO: ★ Challenge (1 AP) → Heavy Slash! (Bonus STR dmg & Duel Crit at D1!)',
+      rogue: '💡 AHA COMBO: Quick Step (0 AP) onto T3 → Vault-Swap Flank Crit Quick Nick (Pierces & Bleeds!)',
+      true_priest: '💡 AHA COMBO: Censer Wave → Chanted Rebuke (0 MN!) → 🕊 Spare (1 AP) for Mercy\'s Grace!',
+      anti_priest: '💡 AHA COMBO: Torture → Censer Wave past 0 MN for 💥 Manergy Shatter (heals 50%!)',
+      bard: '💡 AHA COMBO: ★ Sound of Frogs (1 AP) → Mocking Chord past 0 MN for 💥 Shatter or 🕊 Spare!'
+    };
+    const ahaLine = ahaMap[state.hero.classId] || ahaMap.knight;
+    logC(ahaLine, 'gold');
+    setCombatBanner(ahaLine, 'gold');
+  }
+  if (state.combat.fragilePillarTile) logC(`🏛 CRACKED PILLAR (Tile ${state.combat.fragilePillarTile}): Push/Pull any foe onto T${state.combat.fragilePillarTile} to drop the column (+8 dmg, -3 MN)!`, 'gold');
+  if (state.combat.pulsingCatacomb) logC('🔊 4/4 PULSING CATACOMB: On EVEN turns (2, 4...), Glowing Moss surges +4 MN while Low Ground pulses 2 shockwave dmg!', 'gold');
   const startMnLoss = safeAffSum('combatStartMnLoss');
   if (startMnLoss > 0) {
     state.hero.mn = Math.max(0, state.hero.mn - startMnLoss);
@@ -838,7 +853,21 @@ function startPlayerTurn() {
     logC('★ Telegraphed Read (CHA Tier 3): +2 Auto-Block!', 'gold');
   }
 
-  const hTerr = getTileTerrain(c.heroTile);
+  if (c.pulsingCatacomb && c.turn % 2 === 0) {
+    AudioEngine.sfx.chime();
+    FX.shake = Math.max(FX.shake, 5);
+    logC('🔊 4/4 CATACOMB PULSE! Glowing Moss surges +4 MN • Low Ground shocks for 2 dmg!', 'gold');
+    setCombatBanner('🔊 4/4 PULSE! Moss +4 MN • Low Ground -2 HP!', 'gold');
+    if (getTileTerrain(c.heroTile) === 'moss_mn') healHero(0, 4);
+    else if (getTileTerrain(c.heroTile) === 'low_ground') damageHero(2);
+    c.enemies.filter(e => e.hp > 0).forEach(e => {
+      const et = getTileTerrain(e.tile);
+      const ep = getEnemyFXPos(e.uid, e.tile);
+      if (et === 'moss_mn') { e.mn = Math.min(e.maxMn, e.mn + 4); spawnFloat(ep.x, ep.y - 30, '🔊 +4 MN', '#38bdf8'); }
+      else if (et === 'low_ground') { e.hp = Math.max(0, e.hp - 2); spawnFloat(ep.x, ep.y - 30, '🔊 -2 HP', '#a774e8'); }
+    });
+  }
+    const hTerr = getTileTerrain(c.heroTile);
   if (hTerr === 'moss_mn') {
     healHero(0, 3);
     logC(`🌿 Glowing Moss (Tile ${c.heroTile}): Restored +3 Manergy!`, 'player');
@@ -1139,6 +1168,17 @@ function displaceEnemy(e, dir, kind = 'push') {
   const pos = getEnemyFXPos(e.uid, dest);
   spawnFloat(pos.x, pos.y - 34, kind === 'pull' ? '◄ PULLED!' : '► SHOVED!', kind === 'pull' ? '#38bdf8' : '#e0a84b');
   logC(`${kind === 'pull' ? '◄ Pulled' : '► Pushed'} ${e.name} to Tile ${dest}!`, 'gold');
+  if (c.fragilePillarTile && !c.pillarBroken && dest === c.fragilePillarTile) {
+    c.pillarBroken = true;
+    const pDmg = 8 + (hasPerk('impact_master') ? 3 : 0);
+    e.hp = Math.max(0, e.hp - pDmg);
+    AudioEngine.sfx.thud(); AudioEngine.sfx.chime();
+    FX.shake = Math.max(FX.shake, 12);
+    queueUnitAnim(e.uid, 'anim-shatter-shake');
+    spawnFloat(pos.x, pos.y - 38, `🏛 PILLAR CRUSH -${pDmg}!`, '#fde047');
+    logC(`🏛 CRACKED PILLAR COLLAPSES on ${e.name} (-${pDmg} dmg, -3 MN, Rattled 2T)! Far below, bronze scales chime in answer.`, 'gold');
+    if (e.hp > 0) { drainEnemyMn(e, 3); addEnemyBuff(e, 'rattled', 'Rattled', '🐸', 'violet', 2); }
+  }
   triggerTerrainEntryForEnemy(e, dir, false, true);
   return true;
 }
@@ -2410,7 +2450,10 @@ function renderCombatUI() {
     const terrHtml = tDef
       ? `${typeof svgTerrainPlate === 'function' ? svgTerrainPlate(tType) : ''}<span class="terrain-chip" style="border-color:${tDef.color}; color:${tDef.color};" data-tt-title="${tDef.icon} ${tDef.name} (Tile ${tNum})" data-tt-body="${tDef.desc}">${tDef.icon} ${tDef.short}</span>`
       : '';
-    tileEl.innerHTML = `${terrHtml}${unitHtml}<div class="tile-floor-foot"><span>T${tNum}${isExitTile ? ' 🚪' : ''}</span>${!isHero ? `<span class="tile-d-lbl">Dist ${dFromHero}</span>` : '<span class="tile-d-lbl" style="color:var(--moss);">HERO</span>'}</div>`;
+    const pillarBadge = (c.fragilePillarTile && !c.pillarBroken && tNum === c.fragilePillarTile)
+      ? `<span class="pillar-chip" data-tt-title="🏛 Cracked Pillar (Tile ${tNum})" data-tt-body="Push or Pull any enemy onto Tile ${tNum} to drop the column (+8 dmg, -3 MN, Rattled 2T)!">🏛 PILLAR</span>`
+      : '';
+    tileEl.innerHTML = `${terrHtml}${pillarBadge}${unitHtml}<div class="tile-floor-foot"><span>T${tNum}${isExitTile ? ' 🚪' : ''}</span>${!isHero ? `<span class="tile-d-lbl">Dist ${dFromHero}</span>` : '<span class="tile-d-lbl" style="color:var(--moss);">HERO</span>'}</div>`;
   }
 
   const a = CLASSES[h.classId].anchor, totMoss = Object.values(state.mossBag || {}).reduce((s, v) => s + (v || 0), 0);

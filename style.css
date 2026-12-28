@@ -1722,3 +1722,18 @@
     .sat-dual-bar { width: 64px !important; height: 11px !important; }
     .sat-zone-tag { display: none; }
   }
+
+  /* ==================== MILESTONE 9.1: NON-BLOCKING TERRAIN PULSE & PILLAR BADGE ==================== */
+  @keyframes legendGlowPulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(224, 168, 75, 0.25); border-color: var(--gold); }
+    50% { box-shadow: 0 0 16px 3px rgba(56, 189, 248, 0.72); border-color: #38bdf8; }
+  }
+  .corridor-legend.legend-intro-pulse {
+    animation: legendGlowPulse 0.9s ease-in-out 4;
+  }
+  .pillar-chip {
+    position: absolute; top: 3px; right: 4px; z-index: 6;
+    font-size: 9px; font-weight: 800; padding: 1px 5px; border-radius: 4px;
+    background: rgba(52, 34, 16, 0.94); border: 1.5px solid #e0a84b; color: #fde68a;
+    cursor: help;
+  }

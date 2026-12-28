@@ -262,61 +262,47 @@ const DIALOGUE_TREES = {
   old_mags_camp: () => {
     const mq = getMainQuestStatus();
     const ev = getWardenEvidence();
+    const hasB1 = isDistrictUnlocked('cellblocks');
+    const hasSeal = !!state.flags.has_brass_seal;
+    const hasChime = !!state.flags.has_singing_chime;
+    const greeting = mq.gateOpen
+      ? `"Every pipe in camp is vibrating—The Blind Warden knows you have BOTH keys. Go rattle its scales!"`
+      : (hasChime
+        ? `"That pickle-brined chime stopped my kettle humming in 4/4 time! Grab the Jailer's Brass Seal next and finish this."`
+        : (hasSeal
+          ? `"Hah! You actually took Gregory's Brass Seal off that Form-42-B lunatic? Now brave the Crypts for his chime!"`
+          : (hasB1
+            ? `"Heard the iron bulkhead slam from here—and something deep below rang back once. Good luck in those Cellblocks."`
+            : `"Still breathing—beats the last three court musicians His Chubbiness dropped down here. What do you need?"`)));
     return {
       speaker: 'Old Mags',
       tag: 'Keeper of The Exiles\' Camp',
       start: 'hub',
       nodes: {
         hub: {
-          text: `"Still breathing—already beats the last three court musicians His Chubbiness dropped down here. Need directions, or just warming your boots?"`,
+          text: greeting,
           choices: [
-            { text: '📜 "Remind me how we actually get past The Blind Warden?"', next: 'relay_brief' },
-            { text: '🗺 "What\'s the deal with the border crossings & other Districts?"', next: 'district_tips' },
-            {
-              showIf: () => ev.kitchen || ev.cellblocks || ev.crypts,
-              text: '👁 "I found strange evidence down here—ancient writs, church crates, pastry slips..."',
+            { text: '📜 "What\'s my next step past The Blind Warden?"', next: 'relay_brief' },
+            { text: '🗺 "Quick tips on the Districts?"', next: 'district_tips' },
+            ...(ev.kitchen || ev.cellblocks || ev.crypts ? [{
+              text: '👁 "Does this Evidence actually rattle the Warden?"',
               next: 'evidence_chat'
-            },
-            { text: '⚒ "What waits past the Blind Warden\'s gate?"', next: 'ch2_hook' },
-            { text: '🚪 "Just checking in, Mags."', next: 'END' }
+            }] : []),
+            { text: '🚪 "Just warming my boots."', next: 'END' }
           ]
         },
         relay_brief: {
-          beats: [
-            {
-              text: mq.gateOpen
-                ? `"You've got BOTH the <strong>Brass Seal</strong> and Gregory's <strong>Singing Chime</strong>! The Blind Warden's Gate is wide open whenever you're ready to rattle its blindfold."`
-                : `"The trapdoor upstairs is greased with duck fat—nobody climbs back out. Only way out is <strong>down</strong>, past <strong>The Blind Warden's Gate</strong>."`,
-              replies: [mq.gateOpen ? '💬 "Wish me luck, Mags."' : '💬 "So where do I start?"']
-            }
-          ],
           text: mq.gateOpen
-            ? `"Shove any optional Evidence you've dug up right in its face—nothing rattles a 400-year-old sentinel like bureaucratic humiliation."`
-            : `"A jumpy monk named <strong>Brother Gregory</strong> marched through <strong>The Iron Sluice-Gate</strong> into <strong>The Old Cellblocks</strong> carrying a brass seal and a pickle barrel. Break through the border crossing, track him down, and don't forget rations!"`,
+            ? `"The Gate's unlocked! Shove every piece of <strong>Evidence</strong> you found right in its face before swinging."`
+            : `"Chute's greased with duck fat—only way out is <strong>down</strong>. Track <strong>Brother Gregory</strong> through <strong>The Iron Sluice-Gate</strong> into the Cellblocks, steal back his Seal, grab his Chime in the Crypts, and unseal the Gate."`,
           choices: [{ text: '← Back', next: 'hub' }]
         },
         district_tips: {
-          text: `"First trip into a new District is a proper <strong>Border-Crossing Journey</strong>—once you clear it, a direct shortcut unlocks (costs Satiety, so pack <strong>Oily Wall-Moss</strong> or Rocco's <strong>Expedition Pack</strong>!). Cellblocks foes start with <strong>+4 Block</strong> & <strong>Spikes</strong>; Crypts hum in <strong>4/4 time</strong> with <strong>Glowing Moss</strong>!"`,
+          text: `"<strong>Sluices</strong>: grease, soup &amp; Oily Moss. <strong>Cellblocks</strong>: foes start <strong>+4 Block</strong>—bring Piercing &amp; Spikes. <strong>Crypts</strong>: <strong>4/4 Hum</strong> pulses Enemy MN on Turn 2."`,
           choices: [{ text: '← Back', next: 'hub' }]
         },
         evidence_chat: {
-          beats: [
-            {
-              text: `"Ha! So you noticed! The Fat Monarch dumps whole pastry carts onto a sunken city, and the Church scrapes its glowing moss for altar smoke."`,
-              replies: ['💬 "Will The Blind Warden even care?"']
-            }
-          ],
-          text: `"That blindfolded relic has guarded a seal for four centuries without realizing the ceiling is leaking strudels! Bring every <strong>Proof</strong> you find to the Gate."`,
-          choices: [{ text: '← Back', next: 'hub' }]
-        },
-        ch2_hook: {
-          beats: [
-            {
-              text: `"<strong>The Buried Streets</strong>—a whole sunken city older than the Empire. Word is a stubborn blacksmith named <strong>Gort</strong> runs a forge down there."`,
-              replies: ['💬 "A blacksmith underground? Anyone else?"']
-            }
-          ],
-          text: `"An exiled surface Guild wizard with a revoked license, plus a <strong>Moss-Witch</strong> who brews monster parts. Hang onto your <strong>Raw Iron</strong>, <strong>Sun-Brass</strong>, and creature parts!"`,
+          text: `"Four centuries guarding a seal while the roof leaks gooseberry strudels and Church moss-scrapers? Shove every scrap of proof into its scales—watch it panic."`,
           choices: [{ text: '← Back', next: 'hub' }]
         }
       }
@@ -428,91 +414,74 @@ const DIALOGUE_TREES = {
       const cd = getChainData('m1_seal');
       cd.committedChoice = choiceId;
       if (!cd.seenSteps.includes(0)) cd.seenSteps.push(0);
-      gainXP(xp);
-      SceneEngine.clear();
+      gainXP(xp); SceneEngine.clear();
       if (awardCharter && !state.discoveredLeads.includes('lead_form42b')) awardNextLead('lead_form42b');
       if (typeof syncMainQuestEntry === 'function') syncMainQuestEntry();
-      showToast(msg);
-      advanceActiveChain();
+      showToast(msg); advanceActiveChain();
     };
     return {
       speaker: 'Royal Jailer',
-      tag: 'Main Chain 1/5 • The Gatekeeper\'s Toll',
+      tag: 'Main Chain 1/5 • Form 42-B',
       start: 'halt',
       nodes: {
         halt: {
           beats: [
             {
-              text: `"HALT! Nobody marches past this turnkey desk without a notarized <strong>Form 42-B Transit Writ</strong>!"`,
+              text: `"HALT! Nobody passes without a notarized <strong>Form 42-B</strong>! Let me guess—Old Mags sent another chute-dropper?"`,
               replies: [
-                metEarly ? '💬 "Hand over Brother Gregory\'s Brass Seal, desk-jockey."' : '💬 "Did a jittery monk in a pickle barrel come through here?"',
-                '💬 "You\'re seriously checking paperwork in a sewer?"'
+                metEarly ? '💬 "Hand over Gregory\'s Brass Seal, desk-jockey."' : '💬 "Where\'s the monk in the pickle barrel?"'
               ]
-            },
-            {
-              text: `"Oh, THAT monk! Tried to pay his corridor toll with a lukewarm turnip and three Latin verbs! I chased him straight toward <strong>The Sunken Crypts</strong> and locked his shiny <strong>Brass Seal</strong> inside <strong>The Sealed Vault</strong> down this wing!"`,
-              replies: ['💬 "Give me the hall-pass before I flip this desk."', '💬 "Who even signed your orders down here?"']
             }
           ],
-          text: `"Nine years behind this damp desk waiting for a promotion. Convince me to stamp a hall-pass—or face the full Cellblock Shift!" <em>(Your choice locks permanently for this chain!)</em>`,
+          text: `"That lunatic paid his toll with a lukewarm turnip! I chased him to the Crypts and locked his <strong>Brass Seal</strong> in the Vault. Convince me—or fight the shift!"`,
           choices: [
             {
               statGate: { stat: 'wis', rating: 3, label: 'expose 400-year charter' },
-              text: '👁 "Wait—that charter pinned to your desk is four hundred years old. The Fat Monarch\'s dynasty didn\'t even write it."',
-              nextSuccess: 'clause_win',
-              nextFail: 'clause_fail'
+              text: '👁 "Your charter\'s 400 years old. The Fat Monarch didn\'t even write it."',
+              nextSuccess: 'clause_win', nextFail: 'clause_fail'
             },
             {
-              statGate: { stat: 'cha', rating: 4, label: 'Warden dinner bluff' },
-              text: '💬 "Relax—I\'m delivering warm duck gravy to The Blind Warden. Want to sign the form explaining why it arrived congealed?"',
-              nextSuccess: 'bluff_win',
-              nextFail: 'bluff_fail'
+              statGate: { stat: 'cha', rating: 4, label: 'gravy bluff' },
+              text: '💬 "I\'m bringing duck gravy to The Blind Warden. Want to explain why it arrived cold?"',
+              nextSuccess: 'bluff_win', nextFail: 'bluff_fail'
             },
             {
-              showIf: () => state.hero.classId === 'rogue',
-              classTag: 'ROGUE',
-              text: '🗝 Swipe the stamped Hall-Pass & 10 Scraps off his belt while blinking innocently [DEX 3+]',
+              showIf: () => state.hero.classId === 'rogue', classTag: 'ROGUE',
+              text: '🗝 Swipe the Hall-Pass & 10 Scraps off his belt [DEX 3+]',
               exitAction: () => statCheck('dex', 3, () => {
                 state.scraps += 10; AudioEngine.sfx.coin();
-                commitM1('rogue', '🗝 Swiped his Hall-Pass & 10 Scraps! Fewer guards ahead!', 35, true);
-              }, () => commitM1('fight', 'Alarm sounded! Full Cellblock Shift ahead!', 10, false))
+                commitM1('rogue', '🗝 Swiped Hall-Pass & 10 Scraps!', 35, true);
+              }, () => commitM1('fight', 'Alarm sounded! Full shift ahead!', 10, false))
             },
             {
-              showIf: () => state.hero.classId === 'bard',
-              classTag: 'BARD',
-              text: '🐸 Belt out a booming three-part Royal Gatekeeper Appreciation Anthem [CHA 3+]',
+              showIf: () => state.hero.classId === 'bard', classTag: 'BARD',
+              text: '🐸 Belt out a Gatekeeper Appreciation Anthem [CHA 3+]',
               exitAction: () => statCheck('cha', 3, () => {
                 AudioEngine.sfx.frog();
-                commitM1('bard', '🐸 Moved to tears! He stamps your Hall-Pass & hands over his old charter!', 35, true);
-              }, () => commitM1('fight', 'He hated the chorus! Full Cellblock Shift ahead!', 10, false))
+                commitM1('bard', '🐸 Moved to tears! Hall-Pass & charter handed over!', 35, true);
+              }, () => commitM1('fight', 'He hated the chorus! Full shift ahead!', 10, false))
             },
             {
-              text: '⚔ "Enough paperwork!" Flip his desk & charge straight down the cellblock!',
-              exitAction: () => commitM1('fight', '⚔ Desk flipped! Full Cellblock Shift alerted ahead!', 15, false)
+              text: '⚔ Flip his desk & charge straight through!',
+              exitAction: () => commitM1('fight', '⚔ Desk flipped! Full shift alerted!', 15, false)
             }
           ]
         },
         clause_win: {
-          beats: [
-            {
-              text: `"W-wait... four hundred years?! Signed by a king who predates soup spoons?! Nine years of damp ankles for unpaid overtime?!"`,
-              replies: ['💬 "Stamp my hall-pass and take the afternoon off."']
-            }
-          ],
-          text: `"Fine! Take my <strong>Hall-Pass</strong>, take this cursed charter, and tell that barrel-monk he can keep his turnip! Half the shift won't even bother stopping you!"`,
-          choices: [{ text: '🔑 Take Hall-Pass & 400-Yr Charter → Proceed down the Cellblock!', exitAction: () => commitM1('outsmart', '📜 Hall-Pass & 400-Yr Charter secured! Lighter guard patrol ahead!', 35, true) }]
+          text: `"Four hundred years without dental?! Keep the <strong>Hall-Pass</strong>, keep the charter—even the Ogre up top makes more noise than me."`,
+          choices: [{ text: '🔑 Take Hall-Pass & Charter → Move On', exitAction: () => commitM1('outsmart', '📜 Hall-Pass & Charter secured!', 35, true) }]
         },
         clause_fail: {
-          text: `"Nobody disrespects Form 42-B on my shift! Full patrol—block the Vault corridor!"`,
-          choices: [{ text: '⚔ Push down the corridor anyway!', exitAction: () => commitM1('fight', '⚔ Full Cellblock Shift alerted ahead!', 10, false) }]
+          text: `"Nobody mocks Form 42-B! Full patrol—block the Vault!"`,
+          choices: [{ text: '⚔ Push down the hall!', exitAction: () => commitM1('fight', '⚔ Full shift alerted!', 10, false) }]
         },
         bluff_win: {
-          text: `"Congealed duck gravy?! Do you know the paperwork for a poultry incident?! Take a stamped <strong>Hall-Pass</strong> and run!"`,
-          choices: [{ text: '🔑 Grab Hall-Pass → Proceed down the Cellblock!', exitAction: () => commitM1('bluff', '🔑 Hall-Pass stamped! Lighter guard patrol ahead!', 30, false) }]
+          text: `"Cold duck gravy?! I\'m NOT filing a poultry incident! Take the <strong>Hall-Pass</strong> and run!"`,
+          choices: [{ text: '🔑 Grab Hall-Pass → Move On', exitAction: () => commitM1('bluff', '🔑 Hall-Pass stamped!', 30, false) }]
         },
         bluff_fail: {
-          text: `"Nice try—The Blind Warden hasn't eaten solid food in two centuries! Full shift, grab them!"`,
-          choices: [{ text: '⚔ Push down the corridor!', exitAction: () => commitM1('fight', '⚔ Full Cellblock Shift alerted ahead!', 10, false) }]
+          text: `"Nice try—the Warden hasn\'t eaten since the last century! Seize them!"`,
+          choices: [{ text: '⚔ Push down the hall!', exitAction: () => commitM1('fight', '⚔ Full shift alerted!', 10, false) }]
         }
       }
     };
@@ -531,7 +500,7 @@ const DIALOGUE_TREES = {
             replies: ['💬 "Is that a soup ladle...?"', '💬 "Who\'s the rat behind you?"']
           }
         ],
-        text: `"Don't stare at Ricky on the ledge—he gets nervous with his crossbow. Pay up or get stirred!"`,
+        text: `"Eight Scraps—and keep quiet! That blind brass thing downstairs hates ladle clangs. Almost rattled my turnips off the grate."`,
         choices: [
           {
             statGate: { stat: 'cha', rating: 4, label: 'soup critic bluff' },
@@ -914,7 +883,7 @@ const DIALOGUE_TREES = {
         barrel: {
           beats: [
             {
-              text: `"Oh! Blessings upon your—uh—remarkably damp boots! Don't mind the pickle barrel; monastic canon considers any oak cylinder over three feet tall a <strong>mobile cloister</strong>."`,
+              text: `"Blessings on your damp boots! Don't judge the pickle barrel—canonically it's a <strong>dill-scented mobile cloister</strong>."`,
               replies: [
                 hasSeal ? '💬 "Old Mags sent me—and I got your Brass Seal back from the Jailer!"' : '💬 "Old Mags sent me looking for you! You know how to open the Warden\'s Gate?"',
                 '💬 "Are you hiding in vinegar because of the Royal Jailer?"'
@@ -922,8 +891,8 @@ const DIALOGUE_TREES = {
             },
             {
               text: hasSeal
-                ? `"WAIT—you actually pried my <strong>Warden's Brass Seal</strong> away from that Form-42-B menace?! Then help me escort my barrel down this catacomb—I hid my <strong>🔔 Singing Chime</strong> in the resonant alcove ahead!"`
-                : `"Strictly speaking, it is <em>dill-scented contemplation</em>! That goblin in <strong>The Old Cellblocks</strong> took my Brass Seal, but I stashed my <strong>🔔 Singing Chime</strong> right down this humming catacomb! Escort me there and it's yours!"`,
+                ? `"You got my <strong>Brass Seal</strong> back from Form-42-B?! Help roll me ahead—my <strong>🔔 Singing Chime</strong> is stashed just down this hall!"`
+                : `"That clerk in <strong>The Old Cellblocks</strong> took my Brass Seal, but my <strong>🔔 Singing Chime</strong> is right down this catacomb. Walk with me!"`,
               replies: ['💬 "Let\'s go grab that Chime, Gregory."', '💬 "Wait—why is the stone humming?"']
             }
           ],
