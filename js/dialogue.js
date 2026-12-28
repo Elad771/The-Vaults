@@ -690,91 +690,69 @@ const DIALOGUE_TREES = {
     const isCamp = !!ctx.inCamp;
 
     if (stage === 0) {
-      const hasSeal = !!state.flags.has_brass_seal;
-      const commitM2 = (choiceId, msg, extraFn = null) => {
-        state.flags.met_gregory = true;
-        const cd = getChainData('m2_chime');
-        cd.committedChoice = choiceId;
-        if (!cd.seenSteps.includes(0)) cd.seenSteps.push(0);
-        g.arcStage = 1;
-        bondComp('gregory', 1);
-        if (extraFn) extraFn();
-        if (typeof syncMainQuestEntry === 'function') syncMainQuestEntry();
-        if (typeof updateHUD === 'function') updateHUD();
-        SceneEngine.clear();
-        showToast(msg);
-        if (state.activeChain?.id === 'm2_chime') advanceActiveChain();
-        else presentPathways('Brother Gregory rolls his barrel excitedly behind you.');
-      };
       return {
-        speaker: 'Brother Gregory',
-        tag: `Main Chain 1/5 • The Confused Confessional`,
-        start: 'barrel',
+        speaker: 'Rocco',
+        tag: `Companion Arc 1/3 • Bond ${t.bond}/2`,
+        start: 'standoff',
         nodes: {
-          barrel: {
+          standoff: {
             beats: [
               {
-                text: `"Oh! Blessings upon your—uh—remarkably damp boots! Don't mind the pickle barrel; monastic canon considers any oak cylinder over three feet tall a <strong>mobile cloister</strong>."`,
-                replies: [
-                  hasSeal ? '💬 "Old Mags sent me—and I got your Brass Seal back from the Jailer!"' : '💬 "Old Mags sent me looking for you! You know how to open the Warden\'s Gate?"',
-                  '💬 "Are you hiding in vinegar because of the Royal Jailer?"'
-                ]
-              },
-              {
-                text: hasSeal
-                  ? `"WAIT—you actually pried my <strong>Warden's Brass Seal</strong> away from that Form-42-B menace?! Then help me escort my barrel down this catacomb—I hid my <strong>🔔 Singing Chime</strong> in the resonant alcove ahead!"`
-                  : `"Strictly speaking, it is <em>dill-scented contemplation</em>! That goblin in <strong>The Old Cellblocks</strong> took my Brass Seal, but I stashed my <strong>🔔 Singing Chime</strong> right down this humming catacomb! Escort me there and it's yours!"`,
-                replies: ['💬 "Let\'s go grab that Chime, Gregory."', '💬 "Wait—why is the stone humming?"']
+                text: `"Easy there, tall-stuff. One more step and this blunderbuss turns your kneecaps into confetti."`,
+                replies: ['💬 "Whoa—a rat with a brass blunderbuss?"', '💬 "Easy, I\'m not a royal guard!"']
               }
             ],
-            text: `"Just settle one urgent theological question before we walk: if blue wall-moss glows in the dark, does eating it break a vow of fasting?" <em>(Your choice locks permanently!)</em>`,
+            text: `"Nobody gave Rocco a fair share of soup upstairs, so I'm not feeling charitable down here. State your business."`,
             choices: [
+              { text: '🤔 "Wait—the Fat Monarch threw you down the chute over soup?"', next: 'gravy_story' },
               {
-                statGate: { stat: 'wis', rating: 3, label: 'theological ruling' },
-                text: '👁 "If it grows on stone rather than soil, monastic canon classifies it as mineral—fasting intact."',
-                onSuccess: () => gainXP(25),
-                nextSuccess: 'debate_win',
-                nextFail: 'debate_fail'
-              },
-              {
-                text: '🌿 Offer him 1 Blue Moss to "inspect spiritually" (+1 extra Bond at Alcove)',
+                text: '🌿 Hold out 1 Blue Moss peacefully (+1 Bond)',
                 disabled: state.mossBag.blue < 1,
-                effect: () => { state.mossBag.blue--; gainXP(25); },
-                next: 'moss_gift'
+                effect: () => { state.mossBag.blue--; state.flags.spared_gun_rat = true; t.arcStage = 1; bondComp('ted', 1); gainXP(25); },
+                next: 'moss_accept'
               },
-              ...(isPriest ? [{
-                classTag: 'PRIEST',
-                text: state.hero.classId === 'true_priest'
-                  ? '✝ "Mercy comes before fasting, brother. Eat, survive, and lead the way."'
-                  : '🔥 "The high clergy burned brighter things than moss. Eat it and march for G-O-D."',
-                effect: () => gainXP(25),
-                next: 'priest_kin'
-              }] : []),
               {
-                text: '🔔 "Skip the sermon—let\'s march down the catacomb!"',
-                next: 'quick_march'
-              }
+                statGate: { stat: 'cha', rating: 3, label: 'banter' },
+                text: '💬 "Between us, his roast duck was dry anyway. What else is he hoarding up there?"',
+                onSuccess: () => { state.flags.spared_gun_rat = true; t.arcStage = 1; bondComp('ted', 1); gainXP(25); },
+                nextSuccess: 'banter_win',
+                onFail: () => damageHero(4),
+                nextFail: 'banter_fail'
+              },
+              { text: '🚪 Back away slowly', next: 'END' }
             ]
           },
-          debate_win: {
-            text: `"A <em>mineral</em>! Brilliant! Lead on—I'll roll right behind you and shield you if the moss-crawlers jump us!"`,
-            choices: [{ text: '▲ Escort Gregory into the Humming Catacomb →', exitAction: () => commitM2('mineral', '✝ Gregory delighted! (+1 extra Bond at Alcove)') }]
+          gravy_story: {
+            text: `"I chewed <em>one</em> tiny hole into the Royal Larder! Suddenly it's 'treason' and 'call the guards.' If you've got moss or decent manners, maybe we don't shoot each other."`,
+            choices: [
+              {
+                text: '🌿 Toss him 1 Blue Moss (+1 Bond • Unlocks The Rat Market)',
+                disabled: state.mossBag.blue < 1,
+                effect: () => { state.mossBag.blue--; state.flags.spared_gun_rat = true; t.arcStage = 1; bondComp('ted', 1); gainXP(25); },
+                next: 'moss_accept'
+              },
+              {
+                statGate: { stat: 'cha', rating: 3, label: 'win him over' },
+                text: '💬 "Anyone brave enough to raid the Royal Larder is a friend of mine."',
+                onSuccess: () => { state.flags.spared_gun_rat = true; t.arcStage = 1; bondComp('ted', 1); gainXP(25); },
+                nextSuccess: 'banter_win',
+                onFail: () => damageHero(4),
+                nextFail: 'banter_fail'
+              },
+              { text: '🚪 Leave him be for now', next: 'END' }
+            ]
           },
-          debate_fail: {
-            text: `"Hmm... that sounds suspiciously like turnip-based heresy. Still, I'd rather not face those crawlers alone—lead on!"`,
-            choices: [{ text: '▲ Escort Gregory into the Humming Catacomb →', exitAction: () => commitM2('quick', '✝ Gregory rolls cautiously behind you.') }]
+          moss_accept: {
+            text: `"Huh. Fresh blue stuff, too. Alright, boss—tell the boys behind the iron grate that Rocco sent you; they'll open <strong>The Rat Market</strong>."`,
+            choices: [{ text: '🤝 "See you around, Rocco." (Continue)', next: 'END' }]
           },
-          moss_gift: {
-            text: `"<em>(crunch)</em> Tastes like minty chalk and high-altar smoke! Lead on—I've got your back!"`,
-            choices: [{ text: '▲ Escort Gregory into the Humming Catacomb →', exitAction: () => commitM2('moss', '🌿 Gregory cheered up! (+1 extra Bond at Alcove)') }]
+          banter_win: {
+            text: `"Ha! Finally someone with taste. Tell the boys behind the iron grate that Rocco cleared your name—they'll open <strong>The Rat Market</strong> for you."`,
+            choices: [{ text: '🤝 "Appreciate it, Rocco." (Continue)', next: 'END' }]
           },
-          priest_kin: {
-            text: `"You wear the collar! After what the high clergy became, walking the dark beside a true soul... lead on, friend!"`,
-            choices: [{ text: '▲ Escort Gregory into the Humming Catacomb →', exitAction: () => commitM2('priest', '✝ Kindred spirit! (+1 extra Bond at Alcove)') }]
-          },
-          quick_march: {
-            text: `"Fair enough! Keep your ears peeled—the Church harvesters patrol right past the next niche!"`,
-            choices: [{ text: '▲ Escort Gregory into the Humming Catacomb →', exitAction: () => commitM2('quick', '✝ Heading down the Humming Catacomb!') }]
+          banter_fail: {
+            text: `"Don't butter me up, surface-slick!" <em>(BOOM! A warning blast grazes your boot for -4 HP.)</em>`,
+            choices: [{ text: '🏃 Retreat down the hall', next: 'END' }]
           }
         }
       };
@@ -887,6 +865,103 @@ const DIALOGUE_TREES = {
         },
         swapped: { text: `"Locked and loaded, boss. Lead the way."`, choices: [{ text: '← Back to Camp', next: 'END' }] },
         lore_warden: { text: `"Tall blindfolded creep guarding the lower stairs. Keep draining its Manergy—once it hits zero, every extra drop shatters right through its armor."`, choices: [{ text: '← Back', next: 'camp_hub' }] }
+      }
+    };
+  },
+
+  // 5B. M2 MAIN STORY CHAIN STEP 1 — BROTHER GREGORY IN HIS PICKLE BARREL (Dedicated, Never Gets Stuck!)
+  m2_gregory_intro: () => {
+    const g = state.companions.gregory;
+    const hasSeal = !!state.flags.has_brass_seal;
+    const isPriest = state.hero.classId === 'true_priest' || state.hero.classId === 'anti_priest';
+    const commitM2 = (choiceId, msg) => {
+      state.flags.met_gregory = true;
+      const cd = getChainData('m2_chime');
+      cd.committedChoice = choiceId;
+      if (!cd.seenSteps.includes(0)) cd.seenSteps.push(0);
+      if ((g.arcStage || 0) < 1) g.arcStage = 1;
+      bondComp('gregory', 1);
+      if (typeof syncMainQuestEntry === 'function') syncMainQuestEntry();
+      if (typeof updateHUD === 'function') updateHUD();
+      SceneEngine.clear();
+      showToast(msg);
+      if (state.activeChain?.id === 'm2_chime') advanceActiveChain();
+      else presentPathways('Brother Gregory rolls his barrel excitedly behind you.');
+    };
+    return {
+      speaker: 'Brother Gregory',
+      tag: 'Main Chain 1/5 • The Confused Confessional',
+      start: 'barrel',
+      nodes: {
+        barrel: {
+          beats: [
+            {
+              text: `"Oh! Blessings upon your—uh—remarkably damp boots! Don't mind the pickle barrel; monastic canon considers any oak cylinder over three feet tall a <strong>mobile cloister</strong>."`,
+              replies: [
+                hasSeal ? '💬 "Old Mags sent me—and I got your Brass Seal back from the Jailer!"' : '💬 "Old Mags sent me looking for you! You know how to open the Warden\'s Gate?"',
+                '💬 "Are you hiding in vinegar because of the Royal Jailer?"'
+              ]
+            },
+            {
+              text: hasSeal
+                ? `"WAIT—you actually pried my <strong>Warden's Brass Seal</strong> away from that Form-42-B menace?! Then help me escort my barrel down this catacomb—I hid my <strong>🔔 Singing Chime</strong> in the resonant alcove ahead!"`
+                : `"Strictly speaking, it is <em>dill-scented contemplation</em>! That goblin in <strong>The Old Cellblocks</strong> took my Brass Seal, but I stashed my <strong>🔔 Singing Chime</strong> right down this humming catacomb! Escort me there and it's yours!"`,
+              replies: ['💬 "Let\'s go grab that Chime, Gregory."', '💬 "Wait—why is the stone humming?"']
+            }
+          ],
+          text: `"Just settle one urgent theological question before we walk: if blue wall-moss glows in the dark, does eating it break a vow of fasting?" <em>(Your choice locks permanently!)</em>`,
+          choices: [
+            {
+              statGate: { stat: 'wis', rating: 3, label: 'theological ruling' },
+              text: '👁 "If it grows on stone rather than soil, monastic canon classifies it as mineral—fasting intact."',
+              onSuccess: () => gainXP(25),
+              nextSuccess: 'debate_win',
+              nextFail: 'debate_fail'
+            },
+            {
+              text: '🌿 Offer him 1 Blue Moss to "inspect spiritually" (+1 extra Bond at Alcove)',
+              disabled: state.mossBag.blue < 1,
+              effect: () => { state.mossBag.blue--; gainXP(25); },
+              next: 'moss_gift'
+            },
+            ...(isPriest ? [{
+              classTag: 'PRIEST',
+              text: state.hero.classId === 'true_priest'
+                ? '✝ "Mercy comes before fasting, brother. Eat, survive, and lead the way."'
+                : '🔥 "The high clergy burned brighter things than moss. Eat it and march for G-O-D."',
+              effect: () => gainXP(25),
+              next: 'priest_kin'
+            }] : []),
+            {
+              text: '🔔 "Skip the sermon—let\'s march down the catacomb!"',
+              next: 'quick_march'
+            },
+            {
+              text: '► Step back out to The Sunken Crypts for now',
+              exitAction: () => bailOutActiveChain()
+            }
+          ]
+        },
+        debate_win: {
+          text: `"A <em>mineral</em>! Brilliant! Lead on—I'll roll right behind you and shield you if the moss-crawlers jump us!"`,
+          choices: [{ text: '▲ Escort Gregory into the Humming Catacomb →', exitAction: () => commitM2('mineral', '✝ Gregory delighted! (+1 extra Bond at Alcove)') }]
+        },
+        debate_fail: {
+          text: `"Hmm... that sounds suspiciously like turnip-based heresy. Still, I'd rather not face those crawlers alone—lead on!"`,
+          choices: [{ text: '▲ Escort Gregory into the Humming Catacomb →', exitAction: () => commitM2('quick', '✝ Gregory rolls cautiously behind you.') }]
+        },
+        moss_gift: {
+          text: `"<em>(crunch)</em> Tastes like minty chalk and high-altar smoke! Lead on—I've got your back!"`,
+          choices: [{ text: '▲ Escort Gregory into the Humming Catacomb →', exitAction: () => commitM2('moss', '🌿 Gregory cheered up! (+1 extra Bond at Alcove)') }]
+        },
+        priest_kin: {
+          text: `"You wear the collar! After what the high clergy became, walking the dark beside a true soul... lead on, friend!"`,
+          choices: [{ text: '▲ Escort Gregory into the Humming Catacomb →', exitAction: () => commitM2('priest', '✝ Kindred spirit! (+1 extra Bond at Alcove)') }]
+        },
+        quick_march: {
+          text: `"Fair enough! Keep your ears peeled—the Church harvesters patrol right past the next niche!"`,
+          choices: [{ text: '▲ Escort Gregory into the Humming Catacomb →', exitAction: () => commitM2('quick', '✝ Heading down the Humming Catacomb!') }]
+        }
       }
     };
   },

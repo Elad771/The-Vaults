@@ -309,7 +309,7 @@ function startNewRun() {
     sparedCount: 0, shatterKills: 0,
     currentDistrict: 'sluices', districtSteps: 0, roomsSinceCamp: 0, lastRoomHadTrap: false,
     secretsFound: [], campSharpFights: 0,
-    unlockedDistricts: ['sluices'], activeChain: null, chainData: {},
+    unlockedDistricts: ['sluices'], activeChain: null, chainData: {}, telemetry: { sparedUnits: [], challengedCount: 0, stolenCount: 0, cellPatrolWon: false },
     quests: [{ id: 'main', kind: 'main', title: 'Main: Cross The Iron Sluice-Gate to Cellblocks', desc: 'Old Mags says Brother Gregory marched into The Old Cellblocks with a brass seal and a pickle barrel. Look for the Iron Sluice-Gate signpost in Kitchen Sluices to cross the border!', done: false }],
     understanding: 'I was dropped down the Fat Monarch\'s chute into a damp, glowing pit. I have no idea how deep this goes.',
     inSanctuary: false, currentPathways: [], combat: null

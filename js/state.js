@@ -64,6 +64,8 @@ function migrateState(s) {
   if (!Array.isArray(s.unlockedDistricts) || !s.unlockedDistricts.length) s.unlockedDistricts = ['sluices'];
   if (!s.chainData || typeof s.chainData !== 'object') s.chainData = {};
   if (!('activeChain' in s)) s.activeChain = null;
+  if (!s.telemetry || typeof s.telemetry !== 'object') s.telemetry = { sparedUnits: [], challengedCount: 0, stolenCount: 0, cellPatrolWon: false };
+  if (!Array.isArray(s.telemetry.sparedUnits)) s.telemetry.sparedUnits = [];
   return s;
 }
 function showToast(msg) {
@@ -786,6 +788,13 @@ function updateHUD() {
     ticksEl.innerHTML = Array.from({ length: hs.maxSat - 1 }, (_, idx) => `<span style="left:${((idx + 1) / hs.maxSat) * 100}%"></span>`).join('');
   }
   if (satIco) satIco.textContent = hs.isSweetSpot ? '✨' : (hs.isHollow ? '🦴' : '🍖');
+  const zTag = document.getElementById('hud-sat-zone-tag');
+  if (zTag) {
+    if (hs.isSweetSpot) { zTag.textContent = `✨ +${hs.wellFedBlock}B/+${hs.hollowPierce}P`; zTag.className = 'sat-zone-tag sweet'; }
+    else if (hs.isWellFed) { zTag.textContent = `FED +${hs.wellFedBlock}B`; zTag.className = 'sat-zone-tag fed'; }
+    else if (hs.isHollow) { zTag.textContent = `HOLLOW +${hs.hollowPierce}P`; zTag.className = 'sat-zone-tag hollow'; }
+    else { zTag.textContent = 'NEUTRAL'; zTag.className = 'sat-zone-tag'; }
+  }
   if (satWrap) {
     const modeLbl = hs.isSweetSpot
       ? `✨ SWEET SPOT! (+${hs.wellFedBlock} Blk/T & +${hs.hollowPierce} Pierce, Brittle Canceled!)`

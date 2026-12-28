@@ -481,6 +481,15 @@ const ITEMS = {
     desc: 'Woven from dry bioluminescent stalks.'
   },
 
+  harvester_hood: {
+    id: 'harvester_hood', name: 'Ashen Harvester\'s Hood', slot: 'head', icon: 'helm', rarity: 'rare', price: 48,
+    bonuses: { def: 2 }, disguiseTag: 'harvester',
+    cards: [
+      { id: 'resonant_whisper', name: 'Resonant Whisper', ap: 1, scope: 'ANY', range: [1, 3], bar: 'aoe', icon: 'wave', anim: 'shockwave', dmg: 4, scale: 'wis', drain: 4, block: 4, pills: ['🎯 D1-3', '⚔ 4+WIS', '💧 -4', '🛡 +4'], desc: 'Dist 1–3: Deal 4+WIS dmg, drain 4 MN & gain 4 Block. (Ch. II Harvester Disguise!)' }
+    ],
+    desc: 'Chain Exclusive (Whispers of the Cracked): Eerie spore-woven cowl doubling as a Ch. II Church Harvester Disguise.'
+  },
+
   // === BODY (1 CARD EACH — SECONDARY STATS ONLY) ===
   expedition_pack: {
     id: 'expedition_pack', name: 'Smuggler\'s Expedition Pack', slot: 'body', icon: 'pack', rarity: 'rare', price: 38,
@@ -550,6 +559,21 @@ const ITEMS = {
   martyr_ring: { id: 'martyr_ring', name: 'Ring of the Blind Martyr', slot: 'ring', icon: 'ring', rarity: 'rare', price: 60, bonuses: { wis: 1 }, synergy: 'martyr_ring', desc: 'Relic: Demoralizing an enemy (0 Manergy) grants +1 AP and draws 1 card!' },
   clerk_amulet: { id: 'clerk_amulet', name: 'Warden\'s Seal Amulet', slot: 'amulet', icon: 'amulet', rarity: 'uncommon', price: 36, bonuses: { wis: 1, cha: 1 }, synergy: 'spare_heal', desc: 'Relic: Sparing or Demoralizing an enemy restores +3 HP & +3 Manergy!' },
   larder_charm: { id: 'larder_charm', name: 'Royal Larder Seal-Charm', slot: 'amulet', icon: 'amulet', rarity: 'uncommon', price: 36, bonuses: { str: 1 }, synergy: 'hollow_edge', desc: 'Relic: While Hollow (Satiety ≤ 4), Close-Range (D1) attacks deal +3 Piercing dmg!' },
+  peace_beads: {
+    id: 'peace_beads', name: 'Penitent\'s Peace Beads', slot: 'ring', icon: 'ring', rarity: 'rare', price: 54,
+    bonuses: { wis: 1 }, synergy: 'peace_beads',
+    desc: 'Chain Exclusive (Spare Reliquary Zealot): Sparing an enemy restores +3 Manergy & grants +4 Block!'
+  },
+  margaret_signet: {
+    id: 'margaret_signet', name: 'Margaret\'s Lost Signet', slot: 'ring', icon: 'ring', rarity: 'rare', price: 56,
+    bonuses: { str: 1 }, synergy: 'margaret_signet',
+    desc: 'Chain Exclusive (The Cellblock Code): Using Challenge grants +4 Block, and Challenged foes take +2 extra Piercing dmg!'
+  },
+  singing_bell: {
+    id: 'singing_bell', name: 'Singing Brass Bell', slot: 'amulet', icon: 'bell', rarity: 'rare', price: 65,
+    bonuses: { wis: 1, cha: 1 }, synergy: 'singing_bell', heirloomTag: 'weast_ch3',
+    desc: 'Chain Exclusive (The Hungry Cable): Start every battle +3 Manergy & Blind Warden Sound Lock -1! (Ch. III Weast Heirloom)'
+  },
   gravy_boat: { id: 'gravy_boat', name: 'Monarch\'s Spare Gravy-Boat', slot: 'amulet', icon: 'gravy_boat', rarity: 'rare', price: 68, bonuses: { dex: 1, cha: 1 }, synergy: 'gravy_boat', desc: 'Secret Vault Relic: +4 bonus Scraps on every victory & Wall Flee costs only 1 AP!' },
 
   // === BELT, CONSUMABLES & COMPANION GEAR (OUTSIDE DECK) ===
@@ -557,6 +581,10 @@ const ITEMS = {
   stale_hardtack: { id: 'stale_hardtack', name: 'Stale Hardtack', slot: 'consumable', icon: 'food', rarity: 'common', price: 10, ap: 1, desc: 'One-shot (1 AP): +8 HP & +2 Satiety.' },
   pocket_sand: { id: 'pocket_sand', name: 'Vault Pocket Sand', slot: 'consumable', icon: 'sand', rarity: 'common', price: 12, ap: 1, desc: 'One-shot (1 AP, ANY): 4 dmg, -5 Enemy Manergy & BLIND (2T).' },
   rusted_shiv: { id: 'rusted_shiv', name: 'Thrown Rusted Shiv', slot: 'consumable', icon: 'knife', rarity: 'common', price: 12, ap: 1, desc: 'One-shot PIERCING (1 AP, ANY): 8 dmg ignoring Block & BLEED (2T).' },
+  guard_whistle: {
+    id: 'guard_whistle', name: 'Off-Duty Guard\'s Whistle', slot: 'consumable', icon: 'whistle', rarity: 'rare', price: 32, ap: 0,
+    desc: 'Chain Exclusive (0 AP Belt): Blow a turnkey code — drops Blind Warden Sound Lock to 0/3 & Rattles ALL foes (2T)!'
+  },
   ted_barrel: { id: 'ted_barrel', name: 'Rocco\'s Sawed-Off Brass Barrel', slot: 'compGear', forComp: 'ted', icon: 'gun', rarity: 'rare', price: 55, desc: 'Upgrades Rocco\'s Gunshot into AOE Brass Scattershot!' }
 };
 
@@ -646,8 +674,8 @@ const ENEMY_TEMPLATES = {
 };
 
 const ENCOUNTERS = {
-  tutorial_crawler: { title: 'The Chute Scavenger', isTutorial: true, heroTile: 2, enemyTiles: [3], terrainPreset: { 1: 'moss_mn', 4: 'grease' }, xp: 20, scraps: 8, drop: 'soup_pot', altDrops: ['squeaky_boots'], units: ['chute_crawler'] },
-  ogre_toll: { title: 'The Soup-Spoon Toll', heroTile: 1, enemyTiles: [3, 5], terrainPreset: { 2: 'grease', 4: 'high_ground' }, xp: 58, scraps: 18, drop: 'bent_ladle', altDrops: ['iron_clogs', 'larder_charm'], units: ['ogre', 'sniper'] },
+  tutorial_crawler: { title: 'The Chute Scavenger', isTutorial: true, heroTile: 2, enemyTiles: [3], terrainPreset: { 1: 'vent_hp', 4: 'grease' }, xp: 20, scraps: 8, drop: 'soup_pot', altDrops: ['squeaky_boots'], units: ['chute_crawler'] },
+  ogre_toll: { title: 'The Soup-Spoon Toll', heroTile: 1, enemyTiles: [3, 5], terrainPreset: { 2: 'grease', 4: 'vent_hp' }, xp: 58, scraps: 18, drop: 'bent_ladle', altDrops: ['iron_clogs', 'larder_charm'], units: ['ogre', 'sniper'] },
   crawler_ambush: { title: 'Lumpy Pipe-Crawler Nest (3-Foe Ambush!)', heroTile: 3, enemyTiles: [1, 2, 4], xp: 64, scraps: 18, drop: 'swallowed_ring', altDrops: ['rat_leggings', 'fungal_hood'], units: ['crawler', 'chute_crawler', 'spitter'] },
   rat_pack: { title: 'Chute-Rat Ambush Pack (3 Foes)', heroTile: 2, enemyTiles: [3, 4, 5], xp: 64, scraps: 22, drop: 'meat_hook', altDrops: ['long_sling', 'battering_shield'], units: ['chute_crawler', 'sniper', 'sniper'] },
   clerk_blockade: { title: 'The Gatekeeper\'s Watch', heroTile: 2, enemyTiles: [3, 5], xp: 62, scraps: 20, drop: 'clerk_amulet', altDrops: ['damp_greaves', 'brawn_band'], units: ['brute', 'clerk'] },
@@ -659,6 +687,9 @@ const ENCOUNTERS = {
   m2_catacomb_pack: { title: 'Humming Catacomb Ambush', heroTile: 2, enemyTiles: [3, 5], terrainPreset: { 2: 'moss_mn', 4: 'low_ground' }, xp: 66, scraps: 20, drop: 'swallowed_ring', altDrops: ['fungal_hood', 'echo_mandolin'], units: ['crawler', 'spitter'] },
   m2_harvester_check: { title: 'Church Harvester Checkpoint', heroTile: 2, enemyTiles: [3, 5], terrainPreset: { 2: 'low_ground', 3: 'moss_mn' }, xp: 82, scraps: 26, drop: 'relic_censer', altDrops: ['clerk_amulet', 'fungal_hood'], units: ['crawler', 'zealot'] },
   cellblock_patrol: { title: 'Iron Cellblock Patrol', heroTile: 2, enemyTiles: [3, 4, 5], xp: 70, scraps: 22, drop: 'battering_shield', altDrops: ['damp_greaves', 'brawn_band'], units: ['brute', 'brute', 'sniper'] },
+  s1_lookouts: { title: 'Grease-Grate Lookouts', heroTile: 1, enemyTiles: [3, 5], terrainPreset: { 2: 'grease', 4: 'vent_hp' }, xp: 48, scraps: 16, drop: 'meat_hook', altDrops: ['squeaky_boots', 'bakers_apron'], units: ['chute_crawler', 'sniper'] },
+  s3_gallery_scout: { title: 'Incense-Choked Gallery', heroTile: 2, enemyTiles: [4, 5], terrainPreset: { 2: 'moss_mn', 4: 'low_ground' }, xp: 58, scraps: 18, drop: 'fungal_hood', altDrops: ['swallowed_ring', 'echo_mandolin'], units: ['crawler', 'spitter'] },
+  r4_veteran_duel: { title: 'The Veteran\'s Honor Bout (1v1)', heroTile: 2, enemyTiles: [4], terrainPreset: { 1: 'high_ground', 3: 'spikes' }, xp: 75, scraps: 24, drop: 'margaret_signet', altDrops: ['battering_shield'], units: ['brute'] },
   heist_guards: { title: 'The Smugglers\' Heist', heroTile: 2, enemyTiles: [3, 5], xp: 75, scraps: 25, drop: 'ted_barrel', altDrops: ['parrying_cleaver', 'long_sling'], units: ['brute', 'sniper'] },
   reliquary_boss: { title: 'The Soot-Stained Reliquary', heroTile: 2, enemyTiles: [3, 5], xp: 85, scraps: 28, drop: 'relic_censer', altDrops: ['drain_halberd'], units: ['zealot', 'spitter'] },
   auditor_boss: { title: 'The Blind Warden', isBoss: true, heroTile: 2, enemyTiles: [3, 5], terrainPreset: { 1: 'high_ground', 3: 'moss_mn', 5: 'spikes' }, xp: 150, scraps: 60, drop: 'drain_halberd', altDrops: ['relic_censer'], units: ['brute', 'auditor'] }

@@ -96,9 +96,9 @@ function getEffectiveRange(baseRange, fromTile, toTile) {
   return [minR, effMax];
 }
 
-function rollEncounterTerrain(enc, heroTile) {
+function rollEncounterTerrain(enc, heroTile, distIdOverride = null) {
   if (enc?.terrainPreset) return { ...enc.terrainPreset };
-  const distId = state?.currentDistrict || 'sluices';
+  const distId = distIdOverride || state?.currentDistrict || 'sluices';
   const pool = (typeof DISTRICT_TERRAIN_POOLS !== 'undefined' && DISTRICT_TERRAIN_POOLS[distId])
     ? [...DISTRICT_TERRAIN_POOLS[distId]]
     : ['grease', 'spikes', 'moss_mn', 'vent_hp', 'high_ground', 'low_ground'];
@@ -622,7 +622,7 @@ function startCombat(encId, opts = {}) {
     targetUid: nearest ? nearest.uid : null,
     turn: 1, ap: 3, maxAp: 3, block: 0, sidestep: getStartingSidesteps() + (opts.startSidestep || 0), flankReady: false, swapSidestepUsed: false,
     openingBlock: (opts.startBlock || 0) + (hasPerk('deep_reserves') ? 4 : 0),
-    terrain: (() => { const tr = rollEncounterTerrain(enc, heroTile); if (opts.addGreaseTile) tr[2] = 'grease'; return tr; })(),
+    terrain: (() => { const tr = rollEncounterTerrain(enc, heroTile, distId); if (opts.addGreaseTile) tr[2] = 'grease'; return tr; })(),
     wardenSound: enc.isBoss ? (opts.bossSoundZero ? 0 : 1) : 0, freeStrideUsed: false,
     anchorCd: 0, usedAnchors: { class: false, guard: false, moss: false, flee: false },
     orcSurgeUsed: false, orcSurgeTurns: 0, bonusNextDmg: 0, auditedTurns: 0,
@@ -632,6 +632,16 @@ function startCombat(encId, opts = {}) {
   setDockMode('combat');
   logC(`Battle started: ${enc.title}!`, 'sys');
   if (opts.openerNote) logC(`★ ${opts.openerNote}`, 'gold');
+  if (hasJewelrySynergy('singing_bell')) {
+    healHero(0, 3);
+    if (enc.isBoss && state.combat.wardenSound > 0) state.combat.wardenSound = Math.max(0, state.combat.wardenSound - 1);
+    logC('🔔 Singing Brass Bell: +3 Opening Manergy' + (enc.isBoss ? ' & Warden Sound -1!' : '!'), 'gold');
+  }
+  const activeTileSummary = Object.entries(state.combat.terrain || {}).map(([tN, tK]) => {
+    const td = TERRAIN_TYPES[tK];
+    return td ? `T${tN} ${td.icon}${td.name}` : '';
+  }).filter(Boolean).join(' • ');
+  if (activeTileSummary) logC(`🗺 Floor Tiles (${distObj?.shortName || 'Vaults'}): ${activeTileSummary}`, 'sys');
   if (!enc.isTutorial && !enc.isBoss && distId === 'cellblocks') logC('🛡 OLD CELLBLOCKS (Iron Discipline): Foes start with +4 Opening Block!', 'enemy');
   if (!enc.isTutorial && !enc.isBoss && distId === 'crypts') logC('💧 SUNKEN CRYPTS (The 4/4 Hum): Foes resonate +2 MN on Turn 2!', 'enemy');
   if (!enc.isTutorial && !enc.isBoss && distId === 'sluices') logC('🛢 KITCHEN SLUICES: Victory pays +3 bonus Sluice Scraps!', 'gold');
@@ -1181,13 +1191,14 @@ function hitEnemy(e, baseDmg, drain, label, anim = 'slash', piercing = false, he
   const hollowB = getHollowBonus();
   const isD1 = tileDist(c.heroTile, e.tile) === 1;
   const larderB = (hasJewelrySynergy('hollow_edge') && state.satiety <= 4 && isD1) ? 3 : 0;
-  const effectivePiercing = piercing || hollowB > 0 || larderB > 0;
   const isChallenged = e.buffs.some(b => b.id === 'challenged');
+  const signetB = (isChallenged && hasJewelrySynergy('margaret_signet')) ? 2 : 0;
+  const effectivePiercing = piercing || hollowB > 0 || larderB > 0 || signetB > 0;
 
   const heroElev = getTileElevation(c.heroTile);
   const enElev = getTileElevation(e.tile);
   const elevDmgB = (heroElev > enElev) ? 2 : 0;
-  let dmg = Math.max(1, baseDmg + sharpB + hollowB + larderB + elevDmgB + exhPen - safeAffSum('dmgPen') + (isChallenged ? Math.floor(getStat('str') / 2) : 0));
+  let dmg = Math.max(1, baseDmg + sharpB + hollowB + larderB + signetB + elevDmgB + exhPen - safeAffSum('dmgPen') + (isChallenged ? Math.floor(getStat('str') / 2) : 0));
   if (c.orcSurgeTurns > 0) dmg = Math.round(dmg * 1.3);
 
   let critReason = '';
@@ -1255,6 +1266,11 @@ function drainEnemyMn(e, amt) {
     queueUnitAnim(e.uid, 'anim-shatter-shake');
     spawnFloat(pos.x, pos.y - 28, `-${shatTotal} SHATTER!`, '#c084fc');
     logC(`💥 Manergy Overflow! ${e.name} shatters for ${shatTotal} direct dmg!`, 'gold');
+    if (e.hp <= 0) {
+      state.shatterKills = (state.shatterKills || 0) + 1;
+      c.shatterFinishKeys = c.shatterFinishKeys || [];
+      c.shatterFinishKeys.push(e.tKey);
+    }
     if (state.hero.classId === 'anti_priest') {
       const zHeal = Math.min(6, Math.max(2, Math.round(shatTotal * 0.5)));
       healHero(zHeal, 0);
@@ -1262,7 +1278,6 @@ function drainEnemyMn(e, amt) {
       spawnFloat(hPos.x, hPos.y - 28, `🔥 +${zHeal} HP`, '#dc4c4c');
       logC(`🔥 Zealot's Torment: Siphoned +${zHeal} HP from Shatter!`, 'gold');
       if (e.hp <= 0) {
-        state.shatterKills = (state.shatterKills || 0) + 1;
         c.shatterBonusXp = (c.shatterBonusXp || 0) + 15;
         c.shatterBonusScraps = (c.shatterBonusScraps || 0) + 6;
         logC(`💥 Zealot's Torment Finish! +15 Bonus XP & +6 Offering Scraps!`, 'gold');
@@ -1286,7 +1301,10 @@ window.playAnchor = (type) => {
     c.ap -= a.ap; state.hero.mn -= a.mn; c.anchorCd = a.cd; c.usedAnchors.class = true;
     if (a.id === 'challenge') {
       AudioEngine.sfx.chime();
+      state.telemetry = state.telemetry || { sparedUnits: [], challengedCount: 0, stolenCount: 0, cellPatrolWon: false };
+      state.telemetry.challengedCount = (state.telemetry.challengedCount || 0) + 1;
       addEnemyBuff(target, 'challenged', 'Challenged', '⚔', 'gold', 99);
+      if (hasJewelrySynergy('margaret_signet')) { c.block += 4; logC("💍 Margaret's Lost Signet: +4 Block on Challenge!", 'gold'); }
       queueUnitAnim('hero', c.heroFacing === 'left' ? 'anim-lunge-left' : 'anim-lunge-right');
       setCombatBanner(`⚔ Challenged ${target.name}!`, 'gold');
       logC(`Challenged ${target.name}!`, 'player');
@@ -1308,7 +1326,7 @@ window.playAnchor = (type) => {
       const d = getStat('dex') * 2 + 1;
       addEnemyBuff(target, 'bleed', 'Bleeding', '🩸', 'bad', 2, 2);
       hitEnemy(target, d, 0, 'Slice of Pie', 'slash', true, false);
-      state.scraps += 5; AudioEngine.sfx.coin();
+      state.scraps += 5; state.telemetry = state.telemetry || { sparedUnits: [], challengedCount: 0, stolenCount: 0, cellPatrolWon: false }; state.telemetry.stolenCount = (state.telemetry.stolenCount || 0) + 1; AudioEngine.sfx.coin();
       spawnFloat(hPos.x, hPos.y - 34, '+5 🪙', '#e0a84b');
       logC(`Picked 5 Scraps off ${target.name}!`, 'gold');
     } else if (a.id === 'sound_of_frogs') {
@@ -1364,7 +1382,9 @@ window.combatEatMoss = (k) => {
 };
 
 window.useBeltItem = (kind, id) => {
-  const c = state.combat; if (!c || c.resolving || c.turnLocked || c.ap < 1) return;
+  const c = state.combat; if (!c || c.resolving || c.turnLocked) return;
+  const apCost = (kind === 'cons' && ITEMS[id]?.ap === 0) ? 0 : 1;
+  if (c.ap < apCost) return;
   const target = c.enemies.find(e => e.uid === c.targetUid && e.hp > 0);
   const hPos = getHeroFXPos();
   if (kind === 'vial') {
@@ -1377,8 +1397,15 @@ window.useBeltItem = (kind, id) => {
   } else {
     const idx = state.inventory.indexOf(id); if (idx === -1) return;
     if ((id === 'pocket_sand' || id === 'rusted_shiv') && !target) return;
-    c.ap -= 1; state.inventory.splice(idx, 1);
-    if (id === 'stale_hardtack') {
+    c.ap -= apCost; state.inventory.splice(idx, 1);
+    if (id === 'guard_whistle') {
+      AudioEngine.sfx.chime();
+      if (hasLivingBoss()) c.wardenSound = 0;
+      c.enemies.filter(e => e.hp > 0).forEach(e => addEnemyBuff(e, 'rattled', 'Rattled', '🐸', 'violet', 2));
+      spawnFloat(hPos.x, hPos.y - 30, '📯 TURNKEY CODE!', '#38bdf8');
+      setCombatBanner("📯 Guard's Whistle: All foes Rattled (2T)" + (hasLivingBoss() ? " & Warden Sound 0/3!" : "!"), 'gold');
+      logC("📯 Off-Duty Guard's Whistle (0 AP): All foes Rattled 2T" + (hasLivingBoss() ? " & Blind Warden Sound Lock reset to 0/3!" : "!"), 'gold');
+    } else if (id === 'stale_hardtack') {
       healHero(8, 0); state.satiety = Math.min(getMaxSatiety(), state.satiety + 2); AudioEngine.sfx.moss();
       spawnWeaponAnim('heal', hPos.x, hPos.y); spawnFloat(hPos.x, hPos.y - 22, '+8 HP / +2 SAT', '#df8538');
       setCombatBanner('🍞 Stale Hardtack: +8 HP & +2 Satiety!', 'player');
@@ -1484,6 +1511,10 @@ window.spareEnemy = (uid, ev) => {
   state.sparedCount = (state.sparedCount || 0) + 1;
   c.sparedEnemies = c.sparedEnemies || [];
   c.sparedEnemies.push(e.name);
+  c.sparedUnitKeys = c.sparedUnitKeys || [];
+  c.sparedUnitKeys.push(e.tKey);
+  state.telemetry = state.telemetry || { sparedUnits: [], challengedCount: 0, stolenCount: 0, cellPatrolWon: false };
+  if (!state.telemetry.sparedUnits.includes(e.tKey)) state.telemetry.sparedUnits.push(e.tKey);
 
   const pos = getEnemyFXPos(e.uid, e.tile);
   AudioEngine.sfx.chime();
@@ -1496,6 +1527,10 @@ window.spareEnemy = (uid, ev) => {
   if (hasJewelrySynergy('spare_heal')) {
     healHero(3, 3);
     logC("💍 Warden's Seal Amulet: Spare restored +3 HP & +3 MN!", 'gold');
+  }
+  if (hasJewelrySynergy('peace_beads')) {
+    healHero(0, 3); c.block += 4;
+    logC("💍 Penitent's Peace Beads: Spare restored +3 MN & +4 Block!", 'gold');
   }
   if (hasPerk('quiet_resolve')) {
     healHero(4, 4);
@@ -2105,12 +2140,49 @@ function checkCombatEnd() {
   if (cls === 'true_priest' && sparedNames.length > 0) extraBadges.push(`🕊 Mercy's Grace (+${bonusXp} XP, +${bonusScraps} 🪙)`);
   if (cls === 'anti_priest' && bonusXp > 0) extraBadges.push(`💥 Zealot's Torment (+${bonusXp} XP, +${bonusScraps} 🪙)`);
 
-  if (c.encId === 'heist_guards' && typeof completeQuest === 'function') {
-    completeQuest('side_rocco', 'Raided the contraband cache and claimed Rocco\'s Sawed-Off Brass Barrel!');
+  if (c.encId === 'cellblock_patrol') {
+    state.telemetry = state.telemetry || { sparedUnits: [], challengedCount: 0, stolenCount: 0, cellPatrolWon: false };
+    state.telemetry.cellPatrolWon = true;
+  }
+  if (c.encId === 'heist_guards') {
+    state.flags.heist_done = true;
+    const cdS1 = typeof getChainData === 'function' ? getChainData('s1_heist') : null;
+    if (cdS1) cdS1.completed = true;
+    state.activeChain = null;
+    if (typeof bondComp === 'function') bondComp('ted', 1);
+    if (typeof completeQuest === 'function') completeQuest('side_rocco', 'Raided the contraband cache and claimed Rocco\'s Sawed-Off Brass Barrel (+1 Rocco Bond)!');
+    if ((c.sparedUnitKeys || []).includes('sniper')) {
+      state.vialCharges.holy_grease = 1;
+      state.scraps += 10;
+      extraBadges.push('🕊 Spared Rat: Vial Refilled & +10 🪙!');
+    }
   }
   if (c.encId === 'reliquary_boss') {
+    state.flags.reliquary_done = true;
+    const cdS3 = typeof getChainData === 'function' ? getChainData('s3_reliquary') : null;
+    if (cdS3) cdS3.completed = true;
+    state.activeChain = null;
     if (typeof completeQuest === 'function') completeQuest('side_reliquary', 'Cleared the Soot-Stained Reliquary and uncovered the Church\'s cellar incense!');
     if (!state.discoveredLeads.includes('lead_incense_manifest')) awardNextLead('lead_incense_manifest');
+    if ((c.sparedUnitKeys || []).includes('zealot')) {
+      if (!state.inventory.includes('peace_beads')) { state.inventory.push('peace_beads'); lootedItems.push('peace_beads'); }
+      if (typeof bondComp === 'function') bondComp('gregory', 1);
+      extraBadges.push('🕊 Spared Zealot: Peace Beads & +1 Gregory Bond!');
+    }
+    if ((c.shatterFinishKeys || []).includes('zealot')) {
+      state.materials = state.materials || {};
+      state.materials.sun_brass = (state.materials.sun_brass || 0) + 1;
+      extraBadges.push('💥 Shatter Finish: +1 Sun-Brass!');
+    }
+  }
+  if (c.encId === 'r4_veteran_duel') {
+    const cdR4 = typeof getChainData === 'function' ? getChainData('r4_cellblock_code') : null;
+    if (cdR4) cdR4.completed = true;
+    state.activeChain = null;
+    if ((c.sparedUnitKeys || []).includes('brute')) {
+      state.flags.m1_step4_bypass = true;
+      extraBadges.push('🕊 Spared Veteran: Vouched for Vault Bypass!');
+    }
   }
   if (c.encId === 'm2_harvester_check') {
     if (!state.discoveredLeads.includes('lead_incense_manifest')) awardNextLead('lead_incense_manifest');
@@ -2184,7 +2256,18 @@ function renderCombatUI() {
     });
   }
 
-  document.getElementById('combat-hero-hud').innerHTML = `
+  const legEl = document.getElementById('combat-corridor-legend');
+  if (legEl) {
+    const activeD = (typeof CH1_DISTRICTS !== 'undefined' && CH1_DISTRICTS[c.districtRule || state.currentDistrict]) || null;
+    const tBadges = Object.entries(c.terrain || {}).map(([tN, tK]) => {
+      const td = typeof TERRAIN_TYPES !== 'undefined' ? TERRAIN_TYPES[tK] : null;
+      if (!td) return '';
+      const miniRule = tK === 'grease' ? 'Slide +1' : (tK === 'vent_hp' ? '+3 HP/T' : (tK === 'spikes' ? '4 Pierce' : (tK === 'high_ground' ? '+2 Dmg/+1R' : (tK === 'moss_mn' ? '+3 MN/T' : '-1R Uphill'))));
+      return `<span class="cl-tile-badge" style="border-color:${td.color}; color:${td.color};" data-tt-title="Tile ${tN}: ${td.icon} ${td.name}" data-tt-body="${td.desc}">T${tN} ${td.icon} ${td.short} (${miniRule})</span>`;
+    }).join('');
+    legEl.innerHTML = `${activeD ? `<strong style="color:${activeD.accent};">${activeD.shortName}:</strong>` : ''}${tBadges || '<span>Clear Stone Floor</span>'}`;
+  }
+    document.getElementById('combat-hero-hud').innerHTML = `
     <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; font-size:12px; flex-wrap:wrap;">
       <strong class="display" style="color:var(--gold); cursor:help;" data-tt-title="${CLASSES[h.classId].name} (${RACES[h.raceId].name}) Passives" data-tt-body="${CLASSES[h.classId].abilityList.map(ab => ab.name + ': ' + ab.desc).join(' | ')} | Race: ${RACES[h.raceId].perks.join(' • ')}">Lv ${h.level} ${CLASSES[h.classId].name}</strong>
       <span style="display:inline-flex; align-items:center; gap:4px;">
@@ -2336,7 +2419,8 @@ function renderCombatUI() {
   state.inventory.forEach(id => { if (ITEMS[id]?.slot === 'consumable') consCounts[id] = (consCounts[id] || 0) + 1; });
   Object.entries(consCounts).forEach(([id, qty]) => {
     const it = ITEMS[id];
-    beltItems.push(`<button class="btn belt-btn" onclick="useBeltItem('cons','${id}')" ${locked || c.ap < 1 ? 'disabled' : ''} data-tt-title="${it.name}" data-tt-sub="1 AP • x${qty}" data-tt-body="${it.desc}"><span>${it.name.split(' ')[1] || it.name}</span><span class="status-tag">x${qty}</span></button>`);
+    const cAp = it.ap === 0 ? 0 : 1;
+    beltItems.push(`<button class="btn belt-btn" onclick="useBeltItem('cons','${id}')" ${locked || c.ap < cAp ? 'disabled' : ''} data-tt-title="${it.name}" data-tt-sub="${cAp} AP • x${qty}" data-tt-body="${it.desc}"><span>${it.id === 'guard_whistle' ? '📯 Whistle' : (it.name.split(' ')[1] || it.name)}</span><span class="status-tag">${cAp === 0 ? '0 AP' : 'x' + qty}</span></button>`);
   });
   document.getElementById('ui-belt-list').innerHTML = beltItems.join('') || '<div style="font-size:11.5px; color:var(--muted);">No belt items.</div>';
 

@@ -354,7 +354,7 @@ const EVENTS = [
     linkedTo: 'The Rat Market',
     sensory: 'Gunpowder smell & rattling guard spears.',
     clue: 'A guarded brass supply grate smelling of gunpowder and fresh pastries.',
-    req: () => !!state.flags.heist_unlocked && !state.flags.heist_done,
+    req: () => false,
     run: () => {
       const raidFn = () => { state.flags.heist_done = true; SceneEngine.clear(); startCombat('heist_guards'); };
       renderActivityScene('pipe_heist', 'The Smugglers\' Heist',
@@ -376,7 +376,7 @@ const EVENTS = [
     req: () => false,
     run: () => {
       const flipDesk = () => { state.flags.filed_42b = true; DialogueEngine.clear(); SceneEngine.clear(); startCombat('clerk_blockade'); };
-      const talkScribe = () => DialogueEngine.start('paperwork_scribe', { speakerX: 585, speakerY: 132 });
+      const talkScribe = () => DialogueEngine.start('paperwork_scribe', { speakerX: 585, speakerY: 132, onDone: () => bailOutActiveChain() });
       renderActivityScene('paperwork', 'The Gatekeeper\'s Toll',
         `<g transform="translate(730, 224) scale(1.1)">${stripSvgWrap(svgEnemy('brute'))}</g>`,
         [
@@ -514,7 +514,7 @@ const EVENTS = [
     linkedTo: 'The Weeping Shrine',
     sensory: 'Heavy incense smoke & rhythmic chanting.',
     clue: 'Heavy incense smoke and rhythmic chanting behind a charred iron grille.',
-    req: () => !!state.flags.reliquary_unlocked && !state.flags.reliquary_done,
+    req: () => false,
     run: () => {
       const fightFn = () => { state.flags.reliquary_done = true; SceneEngine.clear(); startCombat('reliquary_boss'); };
       renderActivityScene('reliquary', 'The Soot-Stained Reliquary', '', [
@@ -1472,9 +1472,14 @@ const CHAIN_DEFS = {
             `<g transform="translate(725, 224) scale(1.05)">${stripSvgWrap(svgEnemy('clerk'))}</g>`,
             [{ id: 'm1_vw', x: 540, y: 222, label: '⚔ Confront Vault Wardens', labelX: 540, labelY: 296, color: '#dc4c4c', ttTitle: 'The Vault Wardens', ttBody: 'Defeat or Spare them to reach The Sealed Vault!', onClick: fightFn, svg: `<g transform="translate(540, 222) scale(1.22)">${stripSvgWrap(svgEnemy('brute'))}</g>` }]
           );
-          setEventUI('The Vault Wardens (Step 4/5)', 'Main Chain Climax Fight',
-            'Right in front of the wax-sealed iron vault stand the <strong>Vault Wardens</strong> — holding the elevated plinth over a spiked floor grate!',
-            [{ text: '⚔ Take the Sealed Vault door!', fn: fightFn }]);
+          const canBypass = !!state.flags.m1_step4_bypass;
+          const m1s4Choices = [
+            ...(canBypass ? [{ text: '🗝 Use Turnkey Backdoor Pass! (Bypass Vault Wardens straight to Sealed Vault!)', fn: () => { SceneEngine.clear(); showToast('🗝 Slipped past the Vault Wardens cleanly!'); advanceActiveChain(); } }] : []),
+            { text: '⚔ Take the Sealed Vault door!', fn: fightFn }
+          ];
+          setEventUI('The Vault Wardens (Step 4/5)', canBypass ? 'Main Chain • ★ Bypass Unlocked!' : 'Main Chain Climax Fight',
+            'Right in front of the wax-sealed iron vault stand the <strong>Vault Wardens</strong> — holding the elevated plinth over a spiked floor grate!' + (canBypass ? '<br><br><strong style="color:var(--emerald);">★ Your Cellblock ally left the side service latch unbolted — you can slip straight past them!</strong>' : ''),
+            m1s4Choices);
         }
       },
       {
@@ -1537,7 +1542,7 @@ const CHAIN_DEFS = {
             advanceActiveChain();
             return;
           }
-          const startGregTalk = () => DialogueEngine.start('gregory_arc', { inCamp: false, speakerX: 600, speakerY: 134 });
+          const startGregTalk = () => DialogueEngine.start('m2_gregory_intro', { inCamp: false, speakerX: 600, speakerY: 134, onDone: () => bailOutActiveChain() });
           renderActivityScene('meet_gregory', 'The Confused Confessional (1/5)',
             `<ellipse cx="600" cy="248" rx="76" ry="38" fill="#5e3e26" stroke="#0b1017" stroke-width="3"/>`,
             [{ id: 'npc_greg', x: 600, y: 192, label: '✝ Talk to Brother Gregory', labelX: 600, labelY: 294, color: '#a774e8', ttTitle: 'Brother Gregory', ttBody: 'Click to speak with the barrel-monk.', onClick: startGregTalk, svg: `<g transform="translate(600, 200) scale(1.32)">${stripSvgWrap(svgCompanion('gregory'))}</g>` }]
@@ -1638,6 +1643,464 @@ const CHAIN_DEFS = {
           setEventUI('The Singing Alcove (Step 5/5)', 'Main Chain Finale',
             'Set inside a four-hundred-year-old acoustic arch hangs Gregory\'s <strong>🔔 Singing Chime</strong> — resonating softly with the glowing blue veins beneath your boots.',
             [{ text: '🔔 Claim the Singing Chime & Recruit Brother Gregory!', fn: claimChime }]);
+        }
+      }
+    ]
+  },
+
+  s1_heist: {
+    id: 's1_heist', kind: 'side', district: 'sluices',
+    title: 'Rocco\'s Brass Heist', stepCount: 3, secrecy: 3, triggerLabel: 'Rocco\'s Heist Map',
+    weightFn: () => (state.flags.heist_unlocked && !state.flags.heist_done && !getChainData('s1_heist').completed) ? 42 : 0,
+    sensory: 'SIDE CHAIN: Smuggler chalk-marks & gunpowder scent behind a greased grate.',
+    steps: [
+      {
+        title: 'Grease-Grate Lookouts', cue: 'heist',
+        theme: { name: 'ROCCO\'S BRASS HEIST (1/3)', accent: '#e0a84b', bgFill: '#14110e', wallLine: '#2b221a', floorFill: '#1c1813' },
+        bailout: false,
+        run: () => {
+          const fightFn = () => { SceneEngine.clear(); startCombat('s1_lookouts', { openerNote: '🐀 Heist Step 1: Clear the Grease-Grate lookouts!' }); };
+          renderActivityScene('s1_step1', 'Grease-Grate Lookouts (1/3)',
+            `<g transform="translate(730, 224) scale(1.0)">${stripSvgWrap(svgEnemy('sniper'))}</g>`,
+            [{ id: 's1_l', x: 540, y: 230, label: '⚔ Ambush Lookouts', labelX: 540, labelY: 296, color: '#dc4c4c', ttTitle: 'Grease-Grate Lookouts', ttBody: 'Clear the outer grate guards to reach the contraband stash.', onClick: fightFn, svg: `<g transform="translate(540, 232) scale(1.18)">${stripSvgWrap(svgEnemy('crawler'))}</g>` }]
+          );
+          setEventUI('Grease-Grate Lookouts (Step 1/3)', 'Kitchen Sluices Side Chain',
+            'A starving guard-crawler and Crossbow Rat watch the steam grate leading to Rocco\'s impounded brass barrel!',
+            [{ text: '⚔ Clear the lookouts! (Step 1/3)', fn: fightFn }]);
+        }
+      },
+      {
+        title: 'Steam-Closet Bivouac', cue: 'bivouac',
+        theme: { name: 'STEAM-CLOSET BIVOUAC (2/3)', accent: '#45b572', bgFill: '#14120f', wallLine: '#2b241c', floorFill: '#1c1814' },
+        bailout: true,
+        run: () => {
+          renderBivouacStep({
+            chainId: 's1_heist', stepIdx: 1,
+            title: 'Steam-Closet Bivouac (Step 2/3)',
+            tag: 'Side Chain • Rocco\'s Staging Nook',
+            body: 'A warm copper-piped closet right above the guard locker. Rocco peers through a brass vent, rattling his empty blunderbuss frame.',
+            npcId: 'ted', npcName: 'Rocco',
+            npcLine: '"Two guards inside, boss! Tip: if you <strong>🕊 Spare</strong> the Crossbow Rat, the little guy usually drops his spare stash &amp; grease!"',
+            theme: { accent: '#e0a84b', bgFill: '#14120f' },
+            onContinue: () => advanceActiveChain(),
+            onBail: () => bailOutActiveChain()
+          });
+        }
+      },
+      {
+        title: 'The Contraband Cache', cue: 'heist',
+        theme: { name: 'CONTRABAND CACHE (3/3)', accent: '#fde047', bgFill: '#17130e', wallLine: '#382a1a', floorFill: '#201911' },
+        bailout: false,
+        run: () => {
+          const raidFn = () => { SceneEngine.clear(); startCombat('heist_guards', { openerNote: '🐀 Climax: Claim Rocco\'s Brass Barrel! (Spare the Rat for Bonus!)' }); };
+          renderActivityScene('pipe_heist', 'The Contraband Cache (3/3)',
+            `<rect x="520" y="190" width="130" height="94" rx="4" fill="#4f3520" stroke="#e0a84b" stroke-width="3"/>
+             <g transform="translate(465, 224) scale(1.1)">${stripSvgWrap(svgEnemy('brute'))}</g>
+             <g transform="translate(715, 228) scale(1.0)">${stripSvgWrap(svgEnemy('sniper'))}</g>`,
+            [{ id: 's1_boss', x: 585, y: 225, label: '⚔ Raid Contraband Cache', labelX: 585, labelY: 304, color: '#dc4c4c', ttTitle: 'Seized Syndicate Cache', ttBody: 'Guaranteed Rocco\'s Brass Barrel +1 Bond! (Spare Rat: Vial Refill & +10 Scraps!)', onClick: raidFn, svg: `<circle cx="585" cy="236" r="24" fill="rgba(224,168,75,0.22)" stroke="#e0a84b" stroke-width="2"/>` }]
+          );
+          setEventUI('The Contraband Cache (Step 3/3)', 'Side Chain Climax',
+            'There it is—Rocco\'s <strong>Sawed-Off Brass Barrel</strong> sitting on a seized pastry crate! <em>(Manner Bonus: 🕊 Sparing the Crossbow Rat refills your Holy Grease Vial &amp; yields +10 Scraps!)</em>',
+            [{ text: '⚔ Raid the Contraband Cache!', fn: raidFn }]);
+        }
+      }
+    ]
+  },
+
+  s3_reliquary: {
+    id: 's3_reliquary', kind: 'side', district: 'crypts',
+    title: 'The Soot-Stained Reliquary', stepCount: 3, secrecy: 4, triggerLabel: 'Weeping Shrine Vision',
+    weightFn: () => (state.flags.reliquary_unlocked && !state.flags.reliquary_done && !getChainData('s3_reliquary').completed) ? 42 : 0,
+    sensory: 'SIDE CHAIN: Heavy cathedral incense & humming stone behind a charred grille.',
+    steps: [
+      {
+        title: 'Incense-Choked Gallery', cue: 'reliquary',
+        theme: { name: 'SOOT-STAINED RELIQUARY (1/3)', accent: '#a774e8', bgFill: '#0e0c1c', wallLine: '#271e42', floorFill: '#141226' },
+        bailout: false,
+        run: () => {
+          const fightFn = () => { SceneEngine.clear(); startCombat('s3_gallery_scout', { openerNote: '🌿 Reliquary Step 1: Break through the spore-draped gallery!' }); };
+          renderActivityScene('s3_step1', 'Incense-Choked Gallery (1/3)',
+            `<g transform="translate(730, 222) scale(1.05)">${stripSvgWrap(svgEnemy('spitter'))}</g>`,
+            [{ id: 's3_sc', x: 540, y: 224, label: '⚔ Clear Gallery Scouts', labelX: 540, labelY: 296, color: '#a774e8', ttTitle: 'Crypt Gallery Scouts', ttBody: 'Armored Crawler + Spore-Spitter.', onClick: fightFn, svg: `<g transform="translate(540, 224) scale(1.2)">${stripSvgWrap(svgEnemy('crawler'))}</g>` }]
+          );
+          setEventUI('Incense-Choked Gallery (Step 1/3)', 'Sunken Crypts Side Chain',
+            'Thick violet spore-incense rolls down the stone aisle as a pair of Crypt guardians stir in the haze!',
+            [{ text: '⚔ Push through the gallery! (Step 1/3)', fn: fightFn }]);
+        }
+      },
+      {
+        title: 'Quiet Cloister Niche', cue: 'bivouac',
+        theme: { name: 'QUIET CLOISTER NICHE (2/3)', accent: '#38bdf8', bgFill: '#0b1322', wallLine: '#192d47', floorFill: '#101d30' },
+        bailout: true,
+        run: () => {
+          const gregHere = !!state.companions?.gregory?.bonded;
+          renderBivouacStep({
+            chainId: 's3_reliquary', stepIdx: 1,
+            title: 'Quiet Cloister Niche (Step 2/3)',
+            tag: 'Side Chain • Bare Crypt Bivouac',
+            body: 'A cool dry alcove shielded from the heavy incense smoke just before the Reliquary Altar.',
+            npcId: gregHere ? 'gregory' : null, npcName: 'Brother Gregory',
+            npcLine: '"That Zealot ahead is terrified beneath the robes—if you <strong>🕊 Spare</strong> them at 0 Manergy, they might even surrender their <strong>Penitent\'s Peace Beads</strong>!"',
+            theme: { accent: '#38bdf8', bgFill: '#0b1322' },
+            onContinue: () => advanceActiveChain(),
+            onBail: () => bailOutActiveChain()
+          });
+        }
+      },
+      {
+        title: 'The Reliquary Altar', cue: 'reliquary',
+        theme: { name: 'THE RELIQUARY ALTAR (3/3)', accent: '#dc4c4c', bgFill: '#140c1a', wallLine: '#381c36', floorFill: '#1a1122' },
+        bailout: false,
+        run: () => {
+          const fightFn = () => { SceneEngine.clear(); startCombat('reliquary_boss', { openerNote: '★ Manner Bonus: 🕊 Spare Zealot = Peace Beads! 💥 Shatter = +1 Sun-Brass!' }); };
+          renderActivityScene('reliquary', 'The Reliquary Altar (3/3)', '', [
+            { id: 's3_z', x: 610, y: 205, label: '⚔ Confront Reliquary Zealot', labelX: 610, labelY: 298, color: '#dc4c4c', ttTitle: 'Reliquary Zealot', ttBody: 'Kill → Relic Censer • 🕊 Spare → also Penitent\'s Peace Beads! • 💥 Shatter → +1 Sun-Brass!', onClick: fightFn, svg: `<g transform="translate(610, 212) scale(1.35)">${stripSvgWrap(svgEnemy('zealot'))}</g>` }
+          ]);
+          setEventUI('The Reliquary Altar (Step 3/3)', 'Side Chain Climax • Manner-of-Victory Rewards',
+            'A hooded <strong>Reliquary Zealot</strong> guards the smoking brass censer and Church moss manifests!<br><br><em>Manner Bonuses:</em> <strong>🕊 Spare</strong> the Zealot at 0 MN for the exclusive <strong>Penitent\'s Peace Beads</strong> (+1 Gregory Bond), or finish with <strong>💥 Shatter</strong> for <strong>+1 Sun-Brass</strong>!',
+            [{ text: '⚔ Confront the Reliquary Zealot!', fn: fightFn }]);
+        }
+      }
+    ]
+  },
+
+  r1_off_duty_debt: {
+    id: 'r1_off_duty_debt', kind: 'reactive', district: 'cellblocks',
+    title: 'The Off-Duty Debt', stepCount: 2, secrecy: 2, triggerLabel: 'Spared Guard/Rat',
+    weightFn: () => {
+      if (getChainData('r1_off_duty_debt').completed) return 0;
+      const sp = state.telemetry?.sparedUnits || [];
+      return (sp.includes('brute') || sp.includes('sniper')) ? 38 : 0;
+    },
+    sensory: 'REACTIVE: A nervous turnkey whistle from a side grate — someone remembers your mercy!',
+    steps: [
+      {
+        title: 'Whistle From the Side Grate', cue: 'guardroom',
+        theme: { name: 'THE OFF-DUTY DEBT (1/2)', accent: '#45b572', bgFill: '#0e151e', wallLine: '#1f3042', floorFill: '#141e2b' },
+        bailout: false,
+        run: () => {
+          const acceptHelp = () => {
+            const cd = getChainData('r1_off_duty_debt');
+            cd.committedChoice = 'trust';
+            SceneEngine.clear();
+            advanceActiveChain();
+          };
+          const refuseHelp = () => {
+            const cd = getChainData('r1_off_duty_debt');
+            cd.completed = true;
+            state.activeChain = null;
+            gainXP(20);
+            SceneEngine.clear();
+            presentPathways('You wave the nervous guard off—he salutes awkwardly and slips back into the dark (+20 XP).');
+          };
+          renderActivityScene('r1_step1', 'Whistle From the Side Grate (1/2)',
+            `<rect x="520" y="130" width="140" height="150" rx="5" fill="#0b111a" stroke="#45b572" stroke-width="2.5"/>`,
+            [{ id: 'r1_gd', x: 590, y: 205, label: '🕊 Speak to Spared Guard', labelX: 590, labelY: 288, color: '#45b572', ttTitle: 'Off-Duty Guard', ttBody: 'He remembers you sparing his shift!', onClick: acceptHelp, svg: `<g transform="translate(590, 212) scale(1.12)">${stripSvgWrap(svgEnemy('brute'))}</g>` }]
+          );
+          setEventUI('Whistle From the Side Grate (Step 1/2)', '★ Triggered by: Spared Guard/Rat',
+            '"Psst—hey! You\'re the lunatic who actually <em>spared</em> my shift instead of bashing my skull in! Look, I\'m quitting tonight, and I left the turnkey backdoor unlatched if you want a clean bypass to the Sealed Vault..."',
+            [
+              { text: '🤝 Follow him down the Turnkey Service Hall →', fn: acceptHelp },
+              { text: '🚪 "Stay safe, pal—I\'ll walk my own way." (+20 XP)', fn: refuseHelp }
+            ]);
+        }
+      },
+      {
+        title: 'Turnkey Service Hall', cue: 'seals',
+        theme: { name: 'TURNKEY SERVICE HALL (2/2)', accent: '#38bdf8', bgFill: '#0d141f', wallLine: '#1d3247', floorFill: '#142030' },
+        bailout: false,
+        run: () => {
+          const claimDebt = () => {
+            const cd = getChainData('r1_off_duty_debt');
+            cd.completed = true;
+            state.flags.m1_step4_bypass = true;
+            state.activeChain = null;
+            state.inventory.push('guard_whistle');
+            gainXP(40);
+            SceneEngine.clear();
+            if (typeof upsertQuest === 'function') upsertQuest('react_r1', 'The Off-Duty Debt', 'A spared guard gave you his Off-Duty Whistle & unbolted the Sealed Vault backdoor!', 'side', true);
+            setEventUI('The Off-Duty Debt Repaid!', 'Reactive Chain Complete',
+              'The guard presses his brass <strong>📯 Off-Duty Guard\'s Whistle</strong> (0 AP Belt: resets Blind Warden Sound Lock to 0/3 & Rattles ALL foes!) into your palm and unbolts the Vault Wardens\' side-door!',
+              [{ text: '🚪 Return to The Old Cellblocks →', fn: () => { hideLootShowcase(); presentPathways('Mercy just paid off handsomely in the Cellblocks.'); } }]);
+            if (typeof showLootShowcase === 'function') {
+              showLootShowcase({ kind: 'spare', title: '🕊 REACTIVE CHAIN: THE OFF-DUTY DEBT', subtitle: 'Vault Wardens Bypass Unlocked!', xpGain: 40, items: ['guard_whistle'] });
+            }
+          };
+          renderActivityScene('r1_step2', 'Turnkey Service Hall (2/2)', '', [
+            { id: 'r1_wh', x: 560, y: 204, label: '📯 Take Guard\'s Whistle', labelX: 560, labelY: 286, color: '#38bdf8', ttTitle: 'Off-Duty Guard\'s Whistle', ttBody: '0 AP Belt item + bypasses M1 Step 4!', onClick: claimDebt, svg: `<circle cx="560" cy="204" r="30" fill="#182636" stroke="#38bdf8" stroke-width="2.5"/><g transform="translate(536, 180)">${stripSvgWrap(svgIcon('whistle'))}</g>` }
+          ]);
+          setEventUI('Turnkey Service Hall (Step 2/2)', 'Pacifist Payoff',
+            'He unbolts the rusted service latch bypassing <strong>The Vault Wardens</strong> and tosses you his brass whistle: <em>"Blow three short notes if the Blind Warden locks onto your footsteps—it messes with its scales!"</em>',
+            [{ text: '📯 Claim Off-Duty Guard\'s Whistle & Vault Bypass (+40 XP)', fn: claimDebt }]);
+        }
+      }
+    ]
+  },
+
+  r2_ladle_inspector: {
+    id: 'r2_ladle_inspector', kind: 'reactive', district: 'sluices',
+    title: 'Senior Ladle Inspector', stepCount: 2, secrecy: 1, triggerLabel: 'Wearing Dented Soup Pot',
+    weightFn: () => {
+      if (getChainData('r2_ladle_inspector').completed) return 0;
+      return state.hero?.equip?.head === 'soup_pot' ? 44 : 0;
+    },
+    sensory: 'REACTIVE: A panicking kitchen rat salutes your "official royal soup-pot helm"!',
+    steps: [
+      {
+        title: 'Panic at the Grease Valve', cue: 'pantry',
+        theme: { name: 'SENIOR LADLE INSPECTOR (1/2)', accent: '#e0a84b', bgFill: '#18130e', wallLine: '#382a1a', floorFill: '#211911' },
+        bailout: false,
+        run: () => {
+          const playAlong = () => { SceneEngine.clear(); advanceActiveChain(); };
+          renderActivityScene('r2_step1', 'Panic at the Grease Valve (1/2)', '', [
+            { id: 'r2_rat', x: 560, y: 215, label: '🍲 Accept Inspection Clipboard', labelX: 560, labelY: 292, color: '#e0a84b', ttTitle: 'Terrified Kitchen Rat', ttBody: 'Mistakes your Dented Soup Pot for a Royal Culinary Helmet!', onClick: playAlong, svg: `<g transform="translate(560, 218) scale(1.2)">${stripSvgWrap(svgEnemy('sniper'))}</g>` }
+          ]);
+          setEventUI('Panic at the Grease Valve (Step 1/2)', '★ Triggered by: Wearing Dented Soup Pot',
+            'A frantic kitchen rat spots the <strong>Dented Soup Pot</strong> on your head, snaps to attention, and shrieks: <em>"OH NO! THE SENIOR ROYAL LADLE INSPECTOR! Please don\'t dock our turnip-broth grade—the Ogre\'s larder is right down this hall!"</em>',
+            [
+              { text: '🍲 Adjust your Soup Pot sternly & march to audit the Ogre →', fn: playAlong },
+              { text: '► Slip out before he notices the dent', fn: () => bailOutActiveChain() }
+            ]);
+        }
+      },
+      {
+        title: 'Ogre\'s Larder Audit', cue: 'ogre',
+        theme: { name: 'OGRE\'S LARDER AUDIT (2/2)', accent: '#fde047', bgFill: '#1a140d', wallLine: '#423018', floorFill: '#241b11' },
+        bailout: false,
+        run: () => {
+          const citeOgre = () => {
+            const cd = getChainData('r2_ladle_inspector');
+            cd.completed = true;
+            state.activeChain = null;
+            const gaveLadle = !state.inventory.includes('bent_ladle') && state.hero.equip.mainHand !== 'bent_ladle';
+            if (gaveLadle) state.inventory.push('bent_ladle');
+            state.inventory.push('stale_hardtack');
+            state.scraps += 16;
+            if (state.companions?.ted?.bonded) bondComp('ted', 1);
+            gainXP(45);
+            SceneEngine.clear();
+            if (!state.discoveredLeads.includes('lead_larder')) awardNextLead('lead_larder');
+            if (typeof upsertQuest === 'function') upsertQuest('react_r2', 'Senior Ladle Inspector', 'Used your Dented Soup Pot helm to audit the Soup-Spoon Ogre tax-free!', 'side', true);
+            setEventUI('Audit Complete — Larder Confiscated!', 'Reactive Disguise Chain Complete!',
+              `The Soup-Spoon Ogre salutes your magnificent Soup Pot helm, hands over his <strong>${gaveLadle ? 'Bent Iron Ladle' : 'Emergency Strudel Stash'}</strong>, Stale Hardtack, +16 Scraps, and the <strong>Old Palace Foundation Map</strong> (🥐 Kitchen Proof!) without a drop of bloodshed!`,
+              [{ text: '🚪 Stride Back Into The Kitchen Sluices →', fn: () => { hideLootShowcase(); presentPathways('Nothing commands respect like battered cookware.'); } }]);
+            if (typeof showLootShowcase === 'function') {
+              showLootShowcase({
+                kind: 'chest', title: '🍲 SENIOR LADLE INSPECTOR!',
+                subtitle: 'Non-Violent Disguise Payoff', xpGain: 45, scraps: 16,
+                items: gaveLadle ? ['bent_ladle', 'stale_hardtack'] : ['stale_hardtack'],
+                leadAwarded: true, keyItemLabel: '🥐 PROOF', keyItemSub: 'Kitchen Leverage!'
+              });
+            }
+          };
+          renderActivityScene('r2_step2', 'Ogre\'s Larder Audit (2/2)', '', [
+            { id: 'r2_ogre', x: 565, y: 205, label: '📋 Confiscate Ladle & Map', labelX: 565, labelY: 292, color: '#e0a84b', ttTitle: 'Sweating Soup-Spoon Ogre', ttBody: 'Handing over his ladle, snacks & Kitchen Proof!', onClick: citeOgre, svg: `<g transform="translate(565, 206) scale(1.38)">${stripSvgWrap(svgEnemy('ogre'))}</g>` }
+          ]);
+          setEventUI('Ogre\'s Larder Audit (Step 2/2)', 'Non-Violent Disguise Climax',
+            'The massive <strong>Soup-Spoon Ogre</strong> sees your shining dented pot-helm and drops straight to one knee! <em>"Mercy, Inspector! Take my spare ladle, my best hardtack, and the palace chute map—just don\'t write up my broth!"</em>',
+            [{ text: '📋 "Your seasoning is... adequate. Confiscate evidence!" (Bent Ladle + Kitchen Proof!)', fn: citeOgre }]);
+        }
+      }
+    ]
+  },
+
+  r3_whispers_cracked: {
+    id: 'r3_whispers_cracked', kind: 'reactive', district: 'crypts',
+    title: 'Whispers of the Cracked', stepCount: 2, secrecy: 2, triggerLabel: 'Shatter Aura',
+    weightFn: () => {
+      if (getChainData('r3_whispers_cracked').completed) return 0;
+      const req = state.hero?.classId === 'anti_priest' ? 1 : 2;
+      return (state.shatterKills || 0) >= req ? 38 : 0;
+    },
+    sensory: 'REACTIVE: A trembling Church scout kneels toward your mind-shattering aura...',
+    steps: [
+      {
+        title: 'The Kneeling Harvester', cue: 'reliquary',
+        theme: { name: 'WHISPERS OF THE CRACKED (1/2)', accent: '#c084fc', bgFill: '#110b1f', wallLine: '#2d1c4a', floorFill: '#161029' },
+        bailout: false,
+        run: () => {
+          const playProphet = () => { SceneEngine.clear(); advanceActiveChain(); };
+          renderActivityScene('r3_step1', 'The Kneeling Harvester (1/2)', '', [
+            { id: 'r3_z', x: 570, y: 210, label: '💥 Embrace the Prophet Bluff', labelX: 570, labelY: 292, color: '#c084fc', ttTitle: 'Trembling Harvester Scout', ttBody: 'Mistakes your Shatter kills for a Prophet of the Deep!', onClick: playProphet, svg: `<g transform="translate(570, 212) scale(1.22)">${stripSvgWrap(svgEnemy('zealot'))}</g>` }
+          ]);
+          setEventUI('The Kneeling Harvester (Step 1/2)', '★ Triggered by: Shatter Kills',
+            'A shaking Church moss-harvester drops his lantern at the sight of you: <em>"By the Cracked Bell... the resonance clings to your hands! You\'ve shattered minds in the dark—please, take the secret spore locker key and spare me!"</em>',
+            [
+              { text: '💥 Speak softly in 4/4 cadence & follow him to the Spore Locker →', fn: playProphet },
+              { text: '► Leave the trembling zealot behind', fn: () => bailOutActiveChain() }
+            ]);
+        }
+      },
+      {
+        title: 'Hidden Spore Locker', cue: 'glow_vein',
+        theme: { name: 'HIDDEN SPORE LOCKER (2/2)', accent: '#38bdf8', bgFill: '#0c1122', wallLine: '#222b4d', floorFill: '#12182d' },
+        bailout: false,
+        run: () => {
+          const claimLocker = () => {
+            const cd = getChainData('r3_whispers_cracked');
+            cd.completed = true;
+            state.activeChain = null;
+            state.inventory.push('harvester_hood');
+            state.materials = state.materials || {};
+            state.materials.sun_brass = (state.materials.sun_brass || 0) + 1;
+            gainXP(45);
+            SceneEngine.clear();
+            if (!state.discoveredLeads.includes('lead_incense_manifest')) awardNextLead('lead_incense_manifest');
+            if (typeof upsertQuest === 'function') upsertQuest('react_r3', 'Whispers of the Cracked', 'Claimed the Ashen Harvester\'s Hood (Ch. II Disguise) & +1 Sun-Brass from a terrified Church scout.', 'side', true);
+            setEventUI('Hidden Spore Locker Opened!', 'Reactive Chain Complete',
+              'Inside the humming locker rests the <strong>Ashen Harvester\'s Hood</strong> (Rare Headgear + Ch. II Harvester Disguise!), <strong>+1 Sun-Brass</strong>, and Church Harvester manifests (🌿 Crypt Proof)!',
+              [{ text: '🚪 Return to The Sunken Crypts →', fn: () => { hideLootShowcase(); presentPathways('The spore-woven cowl hums softly against your palm.'); } }]);
+            if (typeof showLootShowcase === 'function') {
+              showLootShowcase({
+                kind: 'chest', title: '💥 REACTIVE CHAIN: WHISPERS OF THE CRACKED',
+                subtitle: 'Ashen Harvester\'s Hood & Sun-Brass Claimed!', xpGain: 45,
+                items: ['harvester_hood'], materials: [{ id: 'sun_brass', qty: 1 }],
+                leadAwarded: true, keyItemLabel: '🌿 PROOF', keyItemSub: 'Crypt Leverage!'
+              });
+            }
+          };
+          renderActivityScene('r3_step2', 'Hidden Spore Locker (2/2)', '', [
+            { id: 'r3_lk', x: 560, y: 204, label: '✨ Open Spore Locker', labelX: 560, labelY: 288, color: '#c084fc', ttTitle: 'Hidden Harvester Locker', ttBody: 'Ashen Harvester\'s Hood (Ch. II Disguise!) +1 Sun-Brass!', onClick: claimLocker, svg: `<rect x="518" y="166" width="84" height="76" rx="6" fill="#231c36" stroke="#c084fc" stroke-width="3"/><circle cx="560" cy="204" r="12" fill="#38bdf8"/>` }
+          ]);
+          setEventUI('Hidden Spore Locker (Step 2/2)', 'Shatter Payoff',
+            'The scout flees before realizing his mistake, leaving the Church\'s hidden spore locker wide open before you.',
+            [{ text: '✨ Claim Ashen Harvester\'s Hood & +1 Sun-Brass (+45 XP)', fn: claimLocker }]);
+        }
+      }
+    ]
+  },
+
+  r4_cellblock_code: {
+    id: 'r4_cellblock_code', kind: 'reactive', district: 'cellblocks',
+    title: 'The Cellblock Code', stepCount: 2, secrecy: 2, triggerLabel: 'Honorable Challenge',
+    weightFn: () => {
+      if (getChainData('r4_cellblock_code').completed) return 0;
+      const tel = state.telemetry || {};
+      return ((tel.challengedCount || 0) >= 2 || tel.cellPatrolWon) ? 38 : 0;
+    },
+    sensory: 'REACTIVE: Fresh chalk duel-marks on the iron wall calling you out by name!',
+    steps: [
+      {
+        title: 'Chalk Duel-Marks', cue: 'armory',
+        theme: { name: 'THE CELLBLOCK CODE (1/2)', accent: '#cbd5e1', bgFill: '#0d131c', wallLine: '#233247', floorFill: '#141e2c' },
+        bailout: false,
+        run: () => {
+          const acceptDuel = () => { SceneEngine.clear(); advanceActiveChain(); };
+          renderActivityScene('r4_step1', 'Chalk Duel-Marks (1/2)', '', [
+            { id: 'r4_mk', x: 560, y: 196, label: '⚔ Answer the Chalk Challenge', labelX: 560, labelY: 284, color: '#e0a84b', ttTitle: 'Chalk Duel-Marks', ttBody: 'A veteran Pit Guard awaits a clean 1-on-1 honor bout ahead.', onClick: acceptDuel, svg: `<rect x="495" y="142" width="130" height="96" rx="5" fill="#182230" stroke="#cbd5e1" stroke-width="2.5"/><path d="M528 214 L592 162 M528 162 L592 214" stroke="#e0a84b" stroke-width="5" stroke-linecap="round"/>` }
+          ]);
+          setEventUI('Chalk Duel-Marks (Step 1/2)', '★ Triggered by: Honor & Challenge',
+            'Fresh white chalk marks scrawled across the cellblock wall read: <em>"TO THE STUBBORN IDIOT CALLING OUT GUARDS FAIRLY — MEET ME PAST THE IRON GATE FOR A CLEAN 1-ON-1. WINNER TAKES LADY MARGARET\'S SIGNET."</em>',
+            [
+              { text: '⚔ Step into the Honor Ring! (1-on-1 Duel → Margaret\'s Lost Signet)', fn: acceptDuel },
+              { text: '► Ignore the graffiti for now', fn: () => bailOutActiveChain() }
+            ]);
+        }
+      },
+      {
+        title: 'The Veteran\'s Honor Bout', cue: 'heist',
+        theme: { name: 'HONOR RING (2/2)', accent: '#e0a84b', bgFill: '#0d121a', wallLine: '#2a384c', floorFill: '#151f2d' },
+        bailout: false,
+        run: () => {
+          const fightDuel = () => {
+            SceneEngine.clear();
+            startCombat('r4_veteran_duel', { openerNote: '⚔ 1v1 Honor Bout! Win → Margaret\'s Lost Signet! 🕊 Spare → also Vault Bypass!' });
+          };
+          renderActivityScene('r4_step2', 'The Veteran\'s Honor Bout (2/2)', '', [
+            { id: 'r4_vet', x: 575, y: 212, label: '⚔ Begin 1v1 Honor Bout', labelX: 575, labelY: 294, color: '#dc4c4c', ttTitle: 'Veteran Cellblock Duelist', ttBody: 'Guaranteed Margaret\'s Lost Signet (+1 STR, Challenge Relic)!', onClick: fightDuel, svg: `<g transform="translate(575, 214) scale(1.28)">${stripSvgWrap(svgEnemy('brute'))}</g>` }
+          ]);
+          setEventUI('The Veteran\'s Honor Bout (Step 2/2)', 'Reactive 1-on-1 Duel',
+            'A scarred veteran Pit Guard taps his iron shield twice in salute: <em>"No rats, no crossbows—just steel. Take me down or break my guard cleanly, and Margaret\'s old ring is yours."</em>',
+            [{ text: '⚔ Salute & Begin the 1-on-1 Duel!', fn: fightDuel }]);
+        }
+      }
+    ]
+  },
+
+  r5_hungry_cable: {
+    id: 'r5_hungry_cable', kind: 'reactive', district: 'sluices',
+    title: 'The Hungry Cable', stepCount: 2, secrecy: 2, triggerLabel: 'Barnaby\'s Secret Lift',
+    weightFn: () => {
+      if (getChainData('r5_hungry_cable').completed) return 0;
+      return state.flags?.dumbwaiter_looted ? 36 : 0;
+    },
+    sensory: 'REACTIVE: Rattling iron dumbwaiter cables tugging downward from somewhere FAR below...',
+    steps: [
+      {
+        title: 'Rattling Kitchen Pulley', cue: 'pantry',
+        theme: { name: 'THE HUNGRY CABLE (1/2)', accent: '#38bdf8', bgFill: '#0e131b', wallLine: '#1f2d3f', floorFill: '#141c27' },
+        bailout: false,
+        run: () => {
+          const sendFood = (foodKind) => {
+            const cd = getChainData('r5_hungry_cable');
+            if (foodKind === 'moss') state.mossBag.blue--;
+            else if (foodKind === 'hardtack') state.inventory.splice(state.inventory.indexOf('stale_hardtack'), 1);
+            cd.committedChoice = 'fed';
+            updateHUD();
+            AudioEngine.sfx.chime();
+            SceneEngine.clear();
+            showToast('🪢 The basket vanishes into the humming dark below...');
+            advanceActiveChain();
+          };
+          const cutCable = () => {
+            const cd = getChainData('r5_hungry_cable');
+            cd.completed = true;
+            state.activeChain = null;
+            state.materials = state.materials || {};
+            state.materials.raw_iron = (state.materials.raw_iron || 0) + 2;
+            gainXP(30);
+            SceneEngine.clear();
+            presentPathways('CLANG! You sever the iron cable (+2 Raw Iron, +30 XP). From miles below, the 4/4 hum pauses for one unsettling beat.');
+          };
+          const hasMoss = (state.mossBag?.blue || 0) > 0;
+          const hasTack = state.inventory.includes('stale_hardtack');
+          renderActivityScene('r5_step1', 'Rattling Kitchen Pulley (1/2)',
+            `<line x1="560" y1="0" x2="560" y2="210" stroke="#94a3b8" stroke-width="4" stroke-dasharray="6 4"/>`,
+            [{ id: 'r5_hk', x: 560, y: 205, label: '🪢 Empty Lift Basket', labelX: 560, labelY: 288, color: '#38bdf8', ttTitle: 'Tugging Dumbwaiter Basket', ttBody: 'Something far beneath Chapter I is tugging in 4/4 time...', onClick: () => hasMoss ? sendFood('moss') : showToast('Need 1 Blue Moss or Hardtack to send down!'), svg: `<rect x="520" y="176" width="80" height="54" rx="5" fill="#3a2818" stroke="#38bdf8" stroke-width="2.5"/>` }]
+          );
+          setEventUI('Rattling Kitchen Pulley (Step 1/2)', '★ Downstream Unlock: Barnaby\'s Secret Lift',
+            'Because you unlatched the Forgotten Dumbwaiter earlier, its iron pulley is rattling violently—tugged in steady <strong>4/4 time</strong> from far beneath the Vaults! An empty wicker basket waits on the hook.',
+            [
+              { text: '🌿 Lower 1 Blue Wall-Moss down the dark shaft →', disabled: !hasMoss, fn: () => sendFood('moss') },
+              { text: '🍞 Lower 1 Stale Hardtack down the dark shaft →', disabled: !hasTack, fn: () => sendFood('hardtack') },
+              { text: '✂ Cut the iron cable (+2 Raw Iron, +30 XP)', fn: cutCable },
+              { text: '► Step back from the shaft', fn: () => bailOutActiveChain() }
+            ]);
+        }
+      },
+      {
+        title: 'The Return Basket', cue: 'glow_vein',
+        theme: { name: 'THE RETURN BASKET (2/2)', accent: '#fde047', bgFill: '#0b1220', wallLine: '#1a2d47', floorFill: '#101b2d' },
+        bailout: false,
+        run: () => {
+          const claimBell = () => {
+            const cd = getChainData('r5_hungry_cable');
+            cd.completed = true;
+            state.activeChain = null;
+            state.inventory.push('singing_bell');
+            state.materials = state.materials || {};
+            state.materials.sun_brass = (state.materials.sun_brass || 0) + 1;
+            gainXP(50);
+            SceneEngine.clear();
+            if (typeof upsertQuest === 'function') upsertQuest('react_r5', 'The Hungry Cable', 'Lowered rations into the deep dumbwaiter and received the Singing Brass Bell (Ch. III Weast Heirloom)!', 'side', true);
+            setEventUI('The Return Basket — A Gift From Below!', 'Downstream Chain Complete!',
+              'The cable winches smoothly back up! Your offering is gone—replaced by a warm, humming <strong>🔔 Singing Brass Bell</strong> (Rare Amulet: +1 WIS, +1 CHA, +3 Opening MN & Warden Sound -1 • Ch. III Heirloom) and <strong>+1 Sun-Brass</strong>!',
+              [{ text: '🚪 Step Back Into The Kitchen Sluices →', fn: () => { hideLootShowcase(); presentPathways('Something deep below remembers that you shared your meal.'); } }]);
+            if (typeof showLootShowcase === 'function') {
+              showLootShowcase({
+                kind: 'chest', title: '🔔 DOWNSTREAM CHAIN: THE HUNGRY CABLE',
+                subtitle: 'Singing Brass Bell (Ch. III Heirloom) & Sun-Brass!', xpGain: 50,
+                items: ['singing_bell'], materials: [{ id: 'sun_brass', qty: 1 }]
+              });
+            }
+          };
+          renderActivityScene('r5_step2', 'The Return Basket (2/2)',
+            `<line x1="560" y1="0" x2="560" y2="210" stroke="#e0a84b" stroke-width="4"/>`,
+            [{ id: 'r5_bl', x: 560, y: 204, label: '🔔 Claim Singing Brass Bell', labelX: 560, labelY: 288, color: '#fde047', ttTitle: 'Singing Brass Bell', ttBody: 'Rare Amulet (+1 WIS, +1 CHA, +3 Opening MN, Warden Sound -1) +1 Sun-Brass!', onClick: claimBell, svg: `<circle cx="560" cy="204" r="32" fill="#132338" stroke="#fde047" stroke-width="3"/><g transform="translate(536, 180)">${stripSvgWrap(svgIcon('bell'))}</g>` }]
+          );
+          setEventUI('The Return Basket (Step 2/2)', 'Eerie Cosmic Payoff',
+            'Seconds later, the pulley spins smoothly back up. Wrapped in fresh cyan tendrils sits a gleaming <strong>Singing Brass Bell</strong> humming the exact 4/4 rhythm of the deep stone.',
+            [{ text: '🔔 Claim Singing Brass Bell & +1 Sun-Brass (+50 XP)', fn: claimBell }]);
         }
       }
     ]
@@ -1777,27 +2240,43 @@ function presentPathways(intro) {
   } else {
     const desiredTotal = rollLayout < 0.35 ? 2 : 3;
 
-    let mainChainId = null;
-    if (curDistId === 'cellblocks' && !getChainData('m1_seal').completed) mainChainId = 'm1_seal';
-    else if (curDistId === 'crypts' && !getChainData('m2_chime').completed) mainChainId = 'm2_chime';
+    const eligibleChains = [];
+    if (curDistId === 'cellblocks' && !getChainData('m1_seal').completed) {
+      eligibleChains.push({ def: CHAIN_DEFS.m1_seal, w: 46, cue: 'seals' });
+    }
+    if (curDistId === 'crypts' && !getChainData('m2_chime').completed) {
+      eligibleChains.push({ def: CHAIN_DEFS.m2_chime, w: state.flags.has_brass_seal ? 54 : 36, cue: 'barrel_monk' });
+    }
+    Object.values(CHAIN_DEFS).forEach(cdDef => {
+      if ((cdDef.kind === 'side' || cdDef.kind === 'reactive') && cdDef.district === curDistId && typeof cdDef.weightFn === 'function') {
+        const w = cdDef.weightFn();
+        if (w > 0) eligibleChains.push({ def: cdDef, w, cue: cdDef.steps[0]?.cue || 'class_disc' });
+      }
+    });
 
-    if (mainChainId && Math.random() < 0.80) {
-      const mc = CHAIN_DEFS[mainChainId];
-      const mcd = getChainData(mainChainId);
+    if (eligibleChains.length && Math.random() < 0.82) {
+      const totW = eligibleChains.reduce((s, x) => s + x.w, 0);
+      let roll = Math.random() * totW;
+      let chosen = eligibleChains[0];
+      for (const item of eligibleChains) { roll -= item.w; if (roll <= 0) { chosen = item; break; } }
+      const mc = chosen.def;
+      const mcd = getChainData(mc.id);
       const cpStep = mcd.checkpointIdx > 0 ? ` • Resume Step ${mcd.checkpointIdx + 1}/${mc.stepCount}` : '';
       picked.push({
-        id: `chain_open_${mainChainId}`,
+        id: `chain_open_${mc.id}`,
         _isChainOpener: true,
-        _chainId: mainChainId,
+        _chainKind: mc.kind,
+        _triggerLabel: mc.triggerLabel || '',
+        _chainId: mc.id,
         _stepCount: mc.stepCount,
         title: `${mc.title}${cpStep}`,
         cat: 'mystery',
-        cue: mainChainId === 'm1_seal' ? 'seals' : 'barrel_monk',
+        cue: chosen.cue,
         secrecy: mc.secrecy,
         sensory: mc.sensory,
         clue: mc.sensory,
-        insightNote: `5-Step Main Story Chain (${mc.stepCount} Steps, auto-checkpoint at Step 3 Bivouac).`,
-        run: () => startChain(mainChainId)
+        insightNote: `${mc.stepCount}-Step ${mc.kind === 'main' ? 'Main Story' : (mc.kind === 'reactive' ? 'Reactive' : 'Sidequest')} Chain${mc.triggerLabel ? ' (Triggered by: ' + mc.triggerLabel + ')' : ''}.`,
+        run: () => startChain(mc.id)
       });
     } else if (bossGateReady) {
       picked.push(EVENTS.find(e => e.id === 'auditor_boss'));
@@ -1914,10 +2393,18 @@ function presentPathways(intro) {
       const intel = getRoomIntel(ev);
       const knowsDist = intel.tier >= 2;
       const blindHungerWarn = !knowsDist && state.slowHunger <= 0 && state.satiety <= 4;
-      const lenTxt = knowsDist ? `📏 ${ev._stepCount}-Step Main Chain (Step 3 Bivouac Checkpoint)` : (blindHungerWarn ? '⚠ Stomach growling — uncharted trail length!' : 'Main Story Chain • Continuous Corridor');
+      const isMain = ev._chainKind === 'main';
+      const isReact = ev._chainKind === 'reactive';
+      const trigTxt = ev._triggerLabel ? `★ Triggered by: ${ev._triggerLabel} • ` : '';
+      const lenTxt = knowsDist
+        ? `${trigTxt}📏 ${ev._stepCount}-Step ${isMain ? 'Main Chain (Step 3 Bivouac)' : (isReact ? 'One-Time Reactive Chain' : 'Side Chain (Mid Bivouac)')}`
+        : `${trigTxt}${blindHungerWarn ? '⚠ Stomach growling — uncharted trail length!' : 'Continuous Story Corridor'}`;
+      const badgeHtml = isMain
+        ? `<span class="cat-tag cat-safe">📜 MAIN CHAIN</span>`
+        : (isReact ? `<span class="cat-tag cat-mystery">★ REACTIVE</span>` : `<span class="cat-tag cat-salvage">📜 SIDE CHAIN</span>`);
       return {
-        text: `[${arr[i]}] ★ ${ev.title}`,
-        badge: `<span class="cat-tag cat-safe">📜 MAIN CHAIN</span>`,
+        text: `[${arr[i]}] ${isReact ? '✨' : '★'} ${ev.title}`,
+        badge: badgeHtml,
         hint: lenTxt,
         fn: () => pickPathway(i)
       };
