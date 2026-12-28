@@ -490,7 +490,7 @@ const EVENTS = [
             SceneEngine.showBubble(680, 195, 'Hidden Offering!', 'You slip +1 ancient Sun-Brass shard & +1 Weeping Neon Moss from beneath the skull!');
             showToast('🔍 Secret Found: Cracked Shrine Skull (+1 Sun-Brass, +1 Neon Moss)!');
           },
-          svg: pngSvgLayer('assets/art/secrets/shrine_skull.png', 690, 228, 32, 30, `<ellipse cx="706" cy="242" rx="12" ry="10" fill="#cbd5e1" stroke="#38bdf8" stroke-width="1.5"/><circle cx="702" cy="241" r="2.2" fill="#0b1017"/><circle cx="710" cy="241" r="2.2" fill="#e0a84b"/>`)
+          svg: pngSvgLayer('assets/art/secrets/shrine_skull.webp', 690, 228, 32, 30, `<ellipse cx="706" cy="242" rx="12" ry="10" fill="#cbd5e1" stroke="#38bdf8" stroke-width="1.5"/><circle cx="702" cy="241" r="2.2" fill="#0b1017"/><circle cx="710" cy="241" r="2.2" fill="#e0a84b"/>`)
         },
         {
           id: 'shrine_leave', x: 878, y: 205, label: '🚪 Move On', labelX: 874, labelY: 286, color: '#94a3b8',
@@ -1322,7 +1322,7 @@ function openDumbwaiterSecretChamber() {
         label: alreadyLooted ? '✓ Vault Cleared' : '🏺 Claim Gravy-Boat Relic', labelX: 550, labelY: 274, color: '#e0a84b',
         ttTitle: 'Monarch\'s Spare Gravy-Boat', ttBody: 'Exclusive Rare Amulet (+1 DEX, +1 CHA, +4 Scraps/win, 1-AP Flee) + Bonus Lead!',
         onClick: claimVault,
-        svg: pngSvgLayer('assets/art/secrets/gravy_boat.png', 506, 166, 88, 56, `<path d="M518 206 Q550 226 584 202 L592 184 Q550 194 510 184 Z" fill="#e0a84b" stroke="#0b1017" stroke-width="2.4"/><path d="M584 188 Q600 184 596 200 Q592 210 578 206" fill="none" stroke="#e0a84b" stroke-width="3.5"/><circle cx="550" cy="182" r="6" fill="#38bdf8" opacity="0.8"/>`)
+        svg: pngSvgLayer('assets/art/secrets/gravy_boat.webp', 506, 166, 88, 56, `<path d="M518 206 Q550 226 584 202 L592 184 Q550 194 510 184 Z" fill="#e0a84b" stroke="#0b1017" stroke-width="2.4"/><path d="M584 188 Q600 184 596 200 Q592 210 578 206" fill="none" stroke="#e0a84b" stroke-width="3.5"/><circle cx="550" cy="182" r="6" fill="#38bdf8" opacity="0.8"/>`)
       }
     ]);
   setEventUI('The Forgotten Dumbwaiter Vault', '★ Hidden Secret Chamber',

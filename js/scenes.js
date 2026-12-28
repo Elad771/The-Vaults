@@ -465,7 +465,7 @@ function renderSanctuaryScene(priceFn, onRest, onStash, onBuy, onLeave, restoreA
         SceneEngine.showBubble(382, 140, 'Hidden Stash!', 'You pry the crooked brick loose and pocket a forgotten exile\'s pouch (+12 Scraps)!');
         showToast('🔍 Secret Found: Loose Camp Brick (+12 Scraps)!');
       },
-      svg: pngSvgLayer('assets/art/secrets/loose_brick.png', 366, 146, 32, 20, `<rect x="368" y="148" width="28" height="15" rx="2" fill="#2d3b4d" stroke="#536880" stroke-width="1.6" transform="rotate(-4 382 156)"/>`)
+      svg: pngSvgLayer('assets/art/secrets/loose_brick.webp', 366, 146, 32, 20, `<rect x="368" y="148" width="28" height="15" rx="2" fill="#2d3b4d" stroke="#536880" stroke-width="1.6" transform="rotate(-4 382 156)"/>`)
     },
     {
             id: 'leave_sanc', x: 886, y: 192, label: '🚪 Explore Vaults', labelX: 884, labelY: 292, color: '#38bdf8',
@@ -589,7 +589,7 @@ function renderBlackMarketScene(priceFn, onHeistTalk, onBuy, onLeave, restoreAct
         SceneEngine.showBubble(130, 195, 'Secret Snag!', 'Hollowed-out royal decoy turnip! Found +8 Scraps & Stale Hardtack inside.');
         showToast('🔍 Secret Found: Royal Decoy Turnip (+8 Scraps & Hardtack)!');
       },
-      svg: pngSvgLayer('assets/art/secrets/royal_turnip.png', 96, 224, 32, 34, `<ellipse cx="112" cy="244" rx="11" ry="12" fill="#e8dcc4" stroke="#a774e8" stroke-width="1.6"/><path d="M107 232 Q112 222 117 232" fill="none" stroke="#45b572" stroke-width="2.5"/>`)
+      svg: pngSvgLayer('assets/art/secrets/royal_turnip.webp', 96, 224, 32, 34, `<ellipse cx="112" cy="244" rx="11" ry="12" fill="#e8dcc4" stroke="#a774e8" stroke-width="1.6"/><path d="M107 232 Q112 222 117 232" fill="none" stroke="#45b572" stroke-width="2.5"/>`)
     },
     {
             id: 'bm_leave', x: 892, y: 196, label: '🚪 Slip Out', labelX: 890, labelY: 292, color: '#38bdf8',
