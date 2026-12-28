@@ -174,7 +174,7 @@ const SceneEngine = (() => {
     return String(str || '').split('"').join('&quot;');
   }
 
-  function render({ sceneId, title, bgSvg, hotspots = [] }) {
+  function render({ sceneId, title, bgSvg = '', fgSvg = '', hotspots = [] }) {
     renderVisualIntersection([]);
     handlers = {};
     const layer = document.getElementById('scene-layer');
@@ -206,10 +206,12 @@ const SceneEngine = (() => {
         </g>`;
     }).join('');
 
+    const sceneBgUrl = typeof getSceneBgUrl === 'function' ? getSceneBgUrl(sceneId) : null;
     layer.innerHTML = `
       <svg viewBox="0 0 960 360" preserveAspectRatio="xMidYMid meet" width="100%" height="100%" class="scene-svg" style="overflow:visible;">
-        ${bgSvg}
-        ${(typeof ENABLE_PNG_ART !== 'undefined' && ENABLE_PNG_ART && sceneId) ? `<image href="assets/art/scenes/${sceneId}.png" x="0" y="0" width="960" height="360" preserveAspectRatio="xMidYMid slice" onerror="this.remove()"/>` : ''}
+        <g class="svg-fb">${bgSvg}</g>
+        ${sceneBgUrl ? `<image href="${sceneBgUrl}" x="0" y="0" width="960" height="360" preserveAspectRatio="xMidYMid slice" opacity="0.94" onload="this.parentNode.querySelector('.svg-fb')?.remove()" onerror="this.remove()"/><rect width="960" height="360" fill="rgba(6,10,16,0.16)"/>` : ''}
+        ${fgSvg}
         ${title ? `
           <rect x="355" y="6" width="250" height="23" rx="4" fill="rgba(14,19,27,0.9)" stroke="#33455c" stroke-width="1.5"/>
           <text x="480" y="21.5" text-anchor="middle" fill="#e0a84b" font-family="Cinzel,serif" font-size="11.5" font-weight="700">${title}</text>
@@ -536,15 +538,15 @@ function renderSanctuaryScene(priceFn, onRest, onStash, onBuy, onLeave, restoreA
     });
   });
 
-  const bgSvg = `
-    ${basePipeRoomBg('#101722', '#1a2330')}
-    <ellipse cx="250" cy="240" rx="180" ry="120" fill="#f97316" opacity="0.09"/>
-    <rect x="424" y="106" width="388" height="206" rx="8" fill="#231c2b" stroke="#5e4414" stroke-width="2.5"/>
-    <text x="618" y="96" text-anchor="middle" fill="#e0a84b" font-family="Cinzel,serif" font-size="11" font-weight="700">CAMP PEDDLER (CLICK TO VIEW CARDS &amp; BUY)</text>
+  const bgSvg = `${basePipeRoomBg('#101722', '#1a2330')}`;
+  const fgSvg = `
+    <ellipse cx="250" cy="252" rx="150" ry="96" fill="#f97316" opacity="0.12"/>
+    <rect x="424" y="106" width="388" height="206" rx="8" fill="rgba(20, 16, 26, 0.56)" stroke="#e0a84b" stroke-width="2" stroke-dasharray="6 4"/>
+    <text x="618" y="96" text-anchor="middle" fill="#fde047" font-family="Cinzel,serif" font-size="11" font-weight="700" stroke="#0b1017" stroke-width="3" paint-order="stroke">CAMP PEDDLER (CLICK TO VIEW CARDS &amp; BUY)</text>
     <g transform="translate(178, 218) scale(0.9)">${stripSvgWrap(svgHero(state.hero.classId, state.hero.raceId, state.hero.equip))}</g>
   `;
 
-  SceneEngine.render({ sceneId: 'sanctuary', title: 'THE EXILES\' CAMP', bgSvg, hotspots });
+  SceneEngine.render({ sceneId: 'sanctuary', title: 'THE EXILES\' CAMP', bgSvg, fgSvg, hotspots });
 }
 
 // 2. RODENT BLACK MARKET COUNTER SCENE (Zero clipping, bubble sits cleanly ABOVE Rat Fence's head!)
@@ -650,11 +652,13 @@ function renderBlackMarketScene(priceFn, onHeistTalk, onBuy, onLeave, restoreAct
     <line x1="788" y1="-100" x2="788" y2="42" stroke="#475569" stroke-width="2"/>
     <rect x="780" y="42" width="16" height="20" rx="3" fill="#a774e8" stroke="#0b1017" stroke-width="2"/>
     <rect x="-1200" y="284" width="3360" height="480" fill="#141824" stroke="#0b1017" stroke-width="3"/>
-    <rect x="336" y="96" width="488" height="218" rx="8" fill="#24152e" stroke="#a774e8" stroke-width="2.5"/>
-    <text x="580" y="86" text-anchor="middle" fill="#e0a84b" font-family="Cinzel,serif" font-size="11" font-weight="700">CONTRABAND CRATE (CLICK MERCHANDISE TO VIEW CARDS)</text>
+  `;
+  const fgSvg = `
+    <rect x="336" y="96" width="488" height="218" rx="8" fill="rgba(24, 14, 34, 0.58)" stroke="#c084fc" stroke-width="2" stroke-dasharray="6 4"/>
+    <text x="580" y="86" text-anchor="middle" fill="#fde047" font-family="Cinzel,serif" font-size="11" font-weight="700" stroke="#0b1017" stroke-width="3" paint-order="stroke">CONTRABAND CRATE (CLICK MERCHANDISE TO VIEW CARDS)</text>
   `;
 
-  SceneEngine.render({ sceneId: 'black_market', title: 'THE RAT MARKET', bgSvg, hotspots });
+  SceneEngine.render({ sceneId: 'black_market', title: 'THE RAT MARKET', bgSvg, fgSvg, hotspots });
 }
 
 // 3. INTERACTIVE WALL-MOSS PICKING SCENE
@@ -711,13 +715,15 @@ function renderWallMossScene(roomTitle, roomTheme, patches, picksLeft, selectedP
     </g>
     <rect x="-1200" y="54" width="3360" height="16" fill="#243447" stroke="#0b1017" stroke-width="2.5"/>
     <rect x="-1200" y="284" width="3360" height="480" fill="#141e2b" stroke="#0b1017" stroke-width="3"/>
+  `;
+  const fgSvg = `
     ${sumpBg}
     <g transform="translate(110, 232) scale(0.95)">${stripSvgWrap(svgHero(state.hero.classId, state.hero.raceId, state.hero.equip))}</g>
     <rect x="358" y="324" width="244" height="22" rx="4" fill="rgba(14,20,29,0.88)" stroke="#38bdf8" stroke-width="1.2"/>
     <text x="480" y="339" text-anchor="middle" fill="#cef1ff" font-family="Inter,sans-serif" font-size="11" font-weight="700">CLICK WALL MOSS PATCHES • PICKS LEFT: ${picksLeft}</text>
   `;
 
-  SceneEngine.render({ sceneId: roomTheme === 'sump' ? 'weeping_sump' : 'blue_alcove', title: roomTitle.toUpperCase(), bgSvg, hotspots });
+  SceneEngine.render({ sceneId: roomTheme === 'sump' ? 'weeping_sump' : 'blue_alcove', title: roomTitle.toUpperCase(), bgSvg, fgSvg, hotspots });
 }
 
 // 4. PHYSICAL TRAP HAZARD SCENE (Caught OR Spotted!)
@@ -763,8 +769,9 @@ function renderTrapScene(trap, mode, actions) {
     };
   });
 
-  const bgSvg = `
-    ${basePipeRoomBg(isCaught ? '#1c0f14' : '#0f1822', '#17202b')}
+  const bgSvg = `${basePipeRoomBg(isCaught ? '#1c0f14' : '#0f1822', '#17202b')}`;
+  const fgSvg = `
+    ${isCaught ? `<rect width="960" height="360" fill="rgba(120,18,24,0.18)"/>` : ''}
     <g transform="translate(${heroX}, ${heroY}) ${isCaught && trap.kind === 'grate' ? 'translate(0, 34)' : ''} scale(0.95)">
       ${stripSvgWrap(svgHero(state.hero.classId, state.hero.raceId, state.hero.equip))}
     </g>
@@ -774,7 +781,7 @@ function renderTrapScene(trap, mode, actions) {
   SceneEngine.render({
     sceneId: `trap_${trap.kind}`,
     title: isCaught ? `⚠ CAUGHT: ${trap.name.toUpperCase()}` : `👁 SPOTTED: ${trap.name.toUpperCase()}`,
-    bgSvg, hotspots
+    bgSvg, fgSvg, hotspots
   });
 }
 
@@ -786,8 +793,9 @@ function renderActivityScene(sceneId, title, bgExtra, hotspots, showHero = true)
   const compMarkup = (showHero && state.activeCompanion && state.companions[state.activeCompanion]?.bonded)
     ? `<g transform="translate(245, 240) scale(0.75)">${stripSvgWrap(svgCompanion(state.activeCompanion))}</g>`
     : '';
-  const bgSvg = `${basePipeRoomBg()}${bgExtra || ''}${heroMarkup}${compMarkup}`;
-  SceneEngine.render({ sceneId, title: title.toUpperCase(), bgSvg, hotspots });
+  const bgSvg = `${basePipeRoomBg()}`;
+  const fgSvg = `${bgExtra || ''}${heroMarkup}${compMarkup}`;
+  SceneEngine.render({ sceneId, title: title.toUpperCase(), bgSvg, fgSvg, hotspots });
 }
 
 // 6. OPENING DROP-ZONE SCENE (Below the Monarch's Trapdoor — Old Mags & First Wall-Moss!)
@@ -840,54 +848,56 @@ function renderDropZoneScene(phase, opts = {}) {
     <ellipse cx="280" cy="278" rx="110" ry="20" fill="#38bdf8" opacity="0.22"/>
     <path d="M195 282 Q240 248 282 268 Q325 246 365 282 Z" fill="#38bdf8" opacity="0.72"/>
     <rect x="-1200" y="284" width="3360" height="480" fill="#141e2b" stroke="#0b1017" stroke-width="3"/>
-    <g transform="translate(268, 224) scale(1.0)">${stripSvgWrap(svgHero(state.hero.classId, state.hero.raceId, state.hero.equip))}</g>
+  `;
+  const fgSvg = `
+    <g transform="translate(285, 224) scale(1.02)">${stripSvgWrap(svgHero(state.hero.classId, state.hero.raceId, state.hero.equip))}</g>
   `;
 
-  SceneEngine.render({ sceneId: 'drop_zone', title: 'THE KING\'S PIT — DROP-ZONE', bgSvg, hotspots });
+  SceneEngine.render({ sceneId: 'drop_zone', title: 'THE KING\'S PIT — DROP-ZONE', bgSvg, fgSvg, hotspots });
 }
 
 // 7. INTERACTIVE IRON SEAM MINING & SCAVENGING SCENE (Chapter I Raw Iron Gathering)
 function renderIronSeamScene(onMine, onPry, onLuckCheck, onLeave) {
+  const hasArt = typeof getSceneBgUrl === 'function' && !!getSceneBgUrl('iron_seam');
   const hotspots = [
     {
-      id: 'ore_main', x: 435, y: 195, label: '⛏ Mine Vein (STR 3+)', labelX: 435, labelY: 268, color: '#e0a84b',
-      ttTitle: 'Main Raw Iron Vein', ttSub: 'STR 3+ • High Metal Yield',
+      id: 'ore_main', x: 432, y: 190, label: '⛏ Mine Vein (STR 3+)', labelX: 432, labelY: 266, color: '#e0a84b',
+      ttTitle: 'Main Raw Iron & Ore Vein', ttSub: 'STR 3+ • High Metal Yield',
       ttBody: `Chip out +${state.hero.raceId === 'dwarf' ? 3 : 2} Raw Iron for Gort's Forge (+20 XP).`,
       onClick: onMine,
-      svg: `
-        <polygon points="380,248 408,142 465,134 494,248" fill="#475569" stroke="#0b1017" stroke-width="3"/>
-        <polygon points="415,212 438,162 464,190 442,228" fill="#cbd5e1" opacity="0.88"/>
-        <circle cx="436" cy="184" r="5" fill="#fde047"/>`
+      svg: hasArt
+        ? `<circle cx="432" cy="186" r="34" fill="rgba(224,168,75,0.16)" stroke="#e0a84b" stroke-width="2" stroke-dasharray="5 4"/>`
+        : `<polygon points="380,248 408,142 465,134 494,248" fill="#475569" stroke="#0b1017" stroke-width="3"/><polygon points="415,212 438,162 464,190 442,228" fill="#cbd5e1" opacity="0.88"/><circle cx="436" cy="184" r="5" fill="#fde047"/>`
     },
     {
-      id: 'ore_loose', x: 610, y: 222, label: '⚡ Pry Shards (DEX 3+)', labelX: 610, labelY: 282, color: '#45b572',
+      id: 'ore_loose', x: 604, y: 218, label: '⚡ Pry Shards (DEX 3+)', labelX: 604, labelY: 280, color: '#45b572',
       ttTitle: 'Loose Iron Shards & Scrap', ttSub: 'DEX 3+ • Clean Salvage',
       ttBody: 'Pry out +1 Raw Iron & +8 Scraps (+18 XP).',
       onClick: onPry,
-      svg: `
-        <polygon points="570,256 592,196 634,202 652,256" fill="#334155" stroke="#0b1017" stroke-width="2.5"/>
-        <polygon points="592,238 614,212 630,236" fill="#94a3b8"/>`
+      svg: hasArt
+        ? `<circle cx="604" cy="212" r="28" fill="rgba(69,181,114,0.16)" stroke="#45b572" stroke-width="2" stroke-dasharray="5 4"/>`
+        : `<polygon points="570,256 592,196 634,202 652,256" fill="#334155" stroke="#0b1017" stroke-width="2.5"/><polygon points="592,238 614,212 630,236" fill="#94a3b8"/>`
     },
     {
-      id: 'ore_crack', x: 750, y: 174, label: '👁 Inspect Seam (WIS 3+)', labelX: 750, labelY: 238, color: '#a774e8',
+      id: 'ore_crack', x: 525, y: 152, label: '👁 Inspect Seam (WIS 3+)', labelX: 525, labelY: 112, color: '#a774e8',
       ttTitle: 'Deep Cracked Masonry', ttSub: 'WIS 3+ • Ancient Vein',
-      ttBody: 'Search behind the old masonry for Raw Iron and a chance at ancient Sun-Brass!',
+      ttBody: 'Search behind the glowing cyan crack for Raw Iron and a chance at ancient Sun-Brass!',
       onClick: onLuckCheck,
-      svg: `
-        <path d="M748 118 L734 166 L758 186 L742 224" fill="none" stroke="#0b1017" stroke-width="6" stroke-linecap="round"/>
-        <circle cx="752" cy="176" r="7" fill="#e0a84b" opacity="0.85"/>`
+      svg: hasArt
+        ? `<circle cx="525" cy="158" r="26" fill="rgba(56,189,248,0.16)" stroke="#38bdf8" stroke-width="2" stroke-dasharray="4 4"/>`
+        : `<path d="M525 112 L512 158 L534 176 L518 214" fill="none" stroke="#0b1017" stroke-width="6" stroke-linecap="round"/><circle cx="525" cy="158" r="7" fill="#e0a84b" opacity="0.85"/>`
     },
     {
-      id: 'ore_leave', x: 882, y: 204, label: '🚪 Move On', labelX: 880, labelY: 292, color: '#38bdf8',
+      id: 'ore_leave', x: hasArt ? 74 : 882, y: 204, label: '🚪 Move On', labelX: hasArt ? 78 : 880, labelY: 292, color: '#38bdf8',
       ttTitle: 'Leave Iron Seam', ttBody: 'Step back out into the corridors.',
       onClick: onLeave,
-      svg: `<path d="M844 276 L844 156 Q882 118 920 156 L920 276 Z" fill="#080c12" stroke="#38bdf8" stroke-width="2.5"/>`
+      svg: hasArt
+        ? `<rect x="42" y="136" width="68" height="120" rx="28" fill="rgba(56,189,248,0.08)" stroke="#38bdf8" stroke-width="2" stroke-dasharray="5 4"/>`
+        : `<path d="M844 276 L844 156 Q882 118 920 156 L920 276 Z" fill="#080c12" stroke="#38bdf8" stroke-width="2.5"/>`
     }
   ];
 
-  const bgSvg = `
-    ${basePipeRoomBg('#0e141e', '#17212e')}
-    <g transform="translate(160, 224) scale(0.95)">${stripSvgWrap(svgHero(state.hero.classId, state.hero.raceId, state.hero.equip))}</g>
-  `;
-  SceneEngine.render({ sceneId: 'iron_seam', title: 'THE RUSTED IRON SEAM', bgSvg, hotspots });
+  const bgSvg = `${basePipeRoomBg('#0e141e', '#17212e')}`;
+  const fgSvg = `<g transform="translate(${hasArt ? 205 : 160}, 224) scale(0.95)">${stripSvgWrap(svgHero(state.hero.classId, state.hero.raceId, state.hero.equip))}</g>`;
+  SceneEngine.render({ sceneId: 'iron_seam', title: 'THE RUSTED IRON SEAM', bgSvg, fgSvg, hotspots });
 }

@@ -1,5 +1,30 @@
 // Master PNG Toggle: set to true when final calibrated PNG batches are ready
-const ENABLE_PNG_ART = false;
+const ENABLE_PNG_ART = false;       // Legacy global toggle (kept false for missing enemy/tile PNGs)
+const ENABLE_BG_ART = true;         // Enable the 18 finished hand-inked panoramic WebP backgrounds
+const BG_ART_EXT = 'webp';
+const ENABLE_PNG_SPRITES = false;   // Flip true once assets/art/enemies/*.png & secrets/*.png exist
+const ENABLE_PNG_TILES = false;     // Flip true once assets/art/tiles/*.png exist
+
+const AVAILABLE_DISTRICT_ART = new Set(['cellblocks', 'crypts', 'foundry', 'sluices', 'square']);
+const AVAILABLE_SCENE_ART = new Set([
+  'auditor_boss', 'black_market', 'ch1_to_ch2_stairs', 'ch2_square_hub', 'drop_zone',
+  'guardroom', 'iron_seam', 'm2_step5', 'ogre_toll',
+  'paperwork', 'pipe_heist', 'reliquary', 'sanctuary', 'shrine'
+]);
+
+function getDistrictBgUrl(distId) {
+  if (!ENABLE_BG_ART || !distId || !AVAILABLE_DISTRICT_ART.has(distId)) return null;
+  return `assets/art/districts/${distId}.${BG_ART_EXT}`;
+}
+
+function getSceneBgUrl(sceneId) {
+  if (!ENABLE_BG_ART) return null;
+  if (sceneId && AVAILABLE_SCENE_ART.has(sceneId)) {
+    return `assets/art/scenes/${sceneId}.${BG_ART_EXT}`;
+  }
+  const dId = (typeof state !== 'undefined' && state?.currentDistrict) ? state.currentDistrict : 'sluices';
+  return getDistrictBgUrl(dId);
+}
 
 /* ============================================================================
    2. DISTINCT SVG STAT ICONS (BOLD OPEN EYE FOR WIS) & ARTWORK
@@ -404,7 +429,7 @@ function svgEnemy(sprite) {
     </g></svg>`
   };
   const raw = map[sprite] || map.ogre;
-  if (!ENABLE_PNG_ART) return raw;
+  if (!ENABLE_PNG_SPRITES) return raw;
   const inner = stripSvgWrap(raw);
   return `<svg viewBox="-45 -45 90 90"><g class="svg-fb">${inner}</g><g transform="scale(-1,1)"><image href="assets/art/enemies/${sprite}.png" x="-44" y="-44" width="88" height="88" preserveAspectRatio="xMidYMid meet" onload="this.parentNode.parentNode.querySelector('.svg-fb')?.remove()" onerror="this.parentNode.remove()"/></g></svg>`;
 }
@@ -450,7 +475,7 @@ function svgIcon(k) {
    ============================================================================ */
 // PNG-Ready Asset Hook: renders optional PNG cleanly over SVG fallback (auto-removes if PNG missing)
 function pngSvgLayer(assetPath, x, y, w, h, svgFallback) {
-  if (!ENABLE_PNG_ART) return `<g>${svgFallback}</g>`;
+  if (!ENABLE_PNG_SPRITES) return `<g>${svgFallback}</g>`;
   return `<g><g class="svg-fb">${svgFallback}</g><image href="${assetPath}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid meet" onload="this.parentNode.querySelector('.svg-fb')?.remove()" onerror="this.remove()"/></g>`;
 }
 
@@ -731,9 +756,10 @@ function renderDistrictBackdropSvg(distId, theme = null) {
 
 function renderStageBg() {
   const distId = state?.currentDistrict || 'sluices';
+  const bgUrl = getDistrictBgUrl(distId);
   document.getElementById('stage-bg-svg').innerHTML = `
     <g class="svg-fb">${renderDistrictBackdropSvg(distId)}</g>
-    ${ENABLE_PNG_ART ? `<image href="assets/art/districts/${distId}.png" x="0" y="0" width="960" height="360" preserveAspectRatio="xMidYMid slice" opacity="0.72" onload="this.parentNode.querySelector('.svg-fb')?.remove()" onerror="this.remove()"/><rect width="960" height="360" fill="rgba(8,12,18,0.28)"/>` : ''}
+    ${bgUrl ? `<image href="${bgUrl}" x="0" y="0" width="960" height="360" preserveAspectRatio="xMidYMid slice" opacity="0.90" onload="this.parentNode.querySelector('.svg-fb')?.remove()" onerror="this.remove()"/><rect width="960" height="360" fill="rgba(6,10,16,0.24)"/>` : ''}
   `;
 }
 
@@ -991,7 +1017,7 @@ function renderVisualIntersection(picked, opts = {}) {
 
   layer.innerHTML = `<svg viewBox="0 0 960 360" preserveAspectRatio="xMidYMid meet" width="100%" height="100%" style="overflow:visible;">
     <g class="svg-fb">${renderDistrictBackdropSvg(curDist.id, opts.theme || null)}</g>
-    ${ENABLE_PNG_ART ? `<image href="assets/art/districts/${curDist.id}.png" x="0" y="0" width="960" height="360" preserveAspectRatio="xMidYMid slice" opacity="0.82" onload="this.parentNode.querySelector('.svg-fb')?.remove()" onerror="this.remove()"/>` : ''}
+    ${getDistrictBgUrl(curDist.id) ? `<image href="${getDistrictBgUrl(curDist.id)}" x="0" y="0" width="960" height="360" preserveAspectRatio="xMidYMid slice" opacity="0.92" onload="this.parentNode.querySelector('.svg-fb')?.remove()" onerror="this.remove()"/><rect width="960" height="360" fill="rgba(6,10,16,0.16)"/>` : ''}
     <rect x="345" y="8" width="270" height="24" rx="4" fill="rgba(14,19,27,0.92)" stroke="${curDist.accent}" stroke-width="1.6"/>
     <text x="480" y="24" text-anchor="middle" fill="${curDist.accent}" font-family="Cinzel,serif" font-size="11.5" font-weight="700">${layoutTitle}</text>
     ${arches}
@@ -1075,7 +1101,7 @@ function svgTerrainPlate(tId) {
       <path d="M28 42 Q42 18 56 42 M66 42 Q80 12 94 42 M104 42 Q118 18 132 42" fill="#f97316" opacity="0.82" stroke="#fde047" stroke-width="1.4"/>
     </svg>`;
   }
-  return `<div class="terrain-plate">${svg}${ENABLE_PNG_ART ? `<img src="${def.png}" class="terrain-plate-png" alt="" onload="this.previousElementSibling?.remove()" onerror="this.remove()"/>` : ''}</div>`;
+  return `<div class="terrain-plate">${svg}${ENABLE_PNG_TILES ? `<img src="${def.png}" class="terrain-plate-png" alt="" onload="this.previousElementSibling?.remove()" onerror="this.remove()"/>` : ''}</div>`;
 }
 
 /* ==================== M8.6 MACRO VERTICAL CROSS-SECTION (MONARCH -> STARVED GARDENER) ==================== */

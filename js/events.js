@@ -358,8 +358,7 @@ const EVENTS = [
     run: () => {
       const raidFn = () => { state.flags.heist_done = true; SceneEngine.clear(); startCombat('heist_guards'); };
       renderActivityScene('pipe_heist', 'The Smugglers\' Heist',
-        `<rect x="520" y="190" width="130" height="94" rx="4" fill="#4f3520" stroke="#e0a84b" stroke-width="3"/>
-         <g transform="translate(465, 224) scale(1.1)">${stripSvgWrap(svgEnemy('brute'))}</g>
+        `<g transform="translate(465, 224) scale(1.1)">${stripSvgWrap(svgEnemy('brute'))}</g>
          <g transform="translate(715, 228) scale(1.0)">${stripSvgWrap(svgEnemy('sniper'))}</g>`,
         [{ id: 'raid_crate', x: 585, y: 225, label: '⚔ Raid Contraband Cache', labelX: 585, labelY: 304, color: '#dc4c4c', ttTitle: 'Seized Syndicate Cache', ttBody: 'Defeat the guards to claim Rocco\'s Sawed-Off Brass Barrel!', onClick: raidFn, svg: `<circle cx="585" cy="236" r="24" fill="rgba(224,168,75,0.22)" stroke="#e0a84b" stroke-width="2"/>` }]);
       setEventUI('The Smugglers\' Heist', 'Chain 1 Finale', 'Two guards protect a seized contraband cache containing Rocco\'s Sawed-Off Brass Barrel!',
@@ -580,7 +579,7 @@ const EVENTS = [
       const fightFn = () => { DialogueEngine.clear(); SceneEngine.clear(); startCombat('ogre_toll'); };
       const talkOgre = () => DialogueEngine.start('ogre_toll', { speakerX: 560, speakerY: 132 });
       renderActivityScene('ogre_toll', 'The Soup-Spoon Toll',
-        `<g transform="translate(745, 224) scale(1.0)">${stripSvgWrap(svgEnemy('sniper'))}</g>`,
+        `<g transform="translate(705, 148) scale(0.95)">${stripSvgWrap(svgEnemy('sniper'))}</g>`,
         [{
           id: 'ogre_npc', x: 560, y: 205, label: '⚔ Fight Ogre Now', labelX: 560, labelY: 294, color: '#dc4c4c',
           ttTitle: 'Soup-Spoon Ogre', ttBody: 'Click to attack immediately, or talk below.',
@@ -789,7 +788,7 @@ const EVENTS = [
       const doLeave = () => { state.inSanctuary = false; SceneEngine.clear(); presentPathways('You unbolt the iron door and re-enter The Old Cellblocks.'); };
       const doStash = () => SceneEngine.openStashPanel(renderDock, renderScene);
       const renderScene = () => renderActivityScene('guardroom', 'Hidden Guardroom',
-        `<rect x="340" y="138" width="240" height="148" rx="6" fill="#182230" stroke="#475569" stroke-width="3"/>`,
+        ``,
         [
           { id: 'gr_bunk', x: 425, y: 220, label: '🛏 Quick Rest', labelX: 425, labelY: 286, color: '#45b572', ttTitle: 'Guard Bunk', ttBody: 'Restore HP & MN (-1 Satiety).', onClick: doRest, svg: `<rect x="370" y="216" width="110" height="36" rx="4" fill="#4a3828" stroke="#0b1017" stroke-width="2.5"/><rect x="378" y="206" width="32" height="14" rx="3" fill="#cbd5e1"/>` },
           { id: 'gr_stone', x: 540, y: 215, label: '🗡 Grindstone', labelX: 540, labelY: 286, color: '#e0a84b', ttTitle: 'Iron Grindstone', ttBody: 'Spend 1 Raw Iron or 8 Scraps for +2 attack dmg next combat.', onClick: doSharp, svg: `<circle cx="540" cy="218" r="24" fill="#64748b" stroke="#0b1017" stroke-width="2.5"/><circle cx="540" cy="218" r="6" fill="#e0a84b"/>` },
@@ -1040,17 +1039,17 @@ const EVENTS = [
       const doLeave = () => { state.inSanctuary = false; SceneEngine.clear(); presentPathways('You stride out into the echoing corridors of The Buried Streets.'); };
       const openGort = () => openGortForgeModal(() => EVENTS.find(e => e.id === 'ch2_square_hub').run());
       const openMarrow = () => openMarrowBrewModal(() => EVENTS.find(e => e.id === 'ch2_square_hub').run());
-      const openPindle = () => DialogueEngine.start('ch2_pindle', { speakerX: 705, speakerY: 148, onDone: () => EVENTS.find(e => e.id === 'ch2_square_hub').run() });
+      const openPindle = () => DialogueEngine.start('ch2_pindle', { speakerX: 780, speakerY: 148, onDone: () => EVENTS.find(e => e.id === 'ch2_square_hub').run() });
       const openPindleShop = () => openPindleShopModal(() => EVENTS.find(e => e.id === 'ch2_square_hub').run());
 
       renderActivityScene('ch2_square_hub', 'The Sunken Square — Ch. II Hub',
-        `<ellipse cx="380" cy="250" rx="110" ry="30" fill="#f97316" opacity="0.14"/>
-         <ellipse cx="550" cy="252" rx="90" ry="26" fill="#45b572" opacity="0.14"/>
-         <circle cx="705" cy="240" r="68" fill="#a774e8" opacity="0.10"/>`,
+        `<ellipse cx="285" cy="252" rx="72" ry="20" fill="#f97316" opacity="0.14"/>
+         <ellipse cx="480" cy="254" rx="72" ry="20" fill="#45b572" opacity="0.14"/>
+         <circle cx="780" cy="256" r="62" fill="#a774e8" opacity="0.10"/>`,
         [
-          { id: 'c2_gort', x: 380, y: 210, label: '⚒ Gort\'s Forge', labelX: 380, labelY: 292, color: '#f97316', ttTitle: 'Gort the Stubborn Blacksmith', ttBody: 'Forge +1 (Raw Iron) & +2 Masterwork (Sun-Brass) gear upgrades!', onClick: openGort, svg: `<rect x="348" y="218" width="64" height="36" rx="4" fill="#475569" stroke="#f97316" stroke-width="2.4"/><circle cx="380" cy="186" r="16" fill="#c48a7b" stroke="#0b1017" stroke-width="2.2"/><path d="M366 196 Q380 214 394 196" fill="#6b4c33" stroke="#0b1017" stroke-width="2"/>` },
-          { id: 'c2_marrow', x: 545, y: 214, label: '🧪 Marrow\'s Kettle', labelX: 545, labelY: 292, color: '#45b572', ttTitle: 'Marrow the Moss-Witch', ttBody: 'Brew Monster Parts + Moss into Ch. II Belt Tonics!', onClick: openMarrow, svg: `<ellipse cx="545" cy="242" rx="28" ry="18" fill="#1e293b" stroke="#45b572" stroke-width="2.5"/><ellipse cx="545" cy="228" rx="22" ry="6" fill="#45b572"/><circle cx="545" cy="188" r="14" fill="#d9b296" stroke="#0b1017" stroke-width="2.2"/><polygon points="525,180 545,152 565,180" fill="#2e233b" stroke="#a774e8" stroke-width="2"/>` },
-          { id: 'c2_pindle', x: 705, y: 210, label: '✨ Magister Pindle', labelX: 705, labelY: 292, color: '#a774e8', ttTitle: 'Magister Pindle (Guild Wizard)', ttBody: 'Learn resonance or browse Guild Staff & Provision Sash!', onClick: openPindle, svg: `<path d="M685 262 L693 196 Q705 186 717 196 L725 262 Z" fill="#2b2142" stroke="#e0a84b" stroke-width="2.2"/><circle cx="705" cy="182" r="13" fill="#eed2bd" stroke="#0b1017" stroke-width="2"/><polygon points="688,172 705,144 722,172" fill="#3b2663" stroke="#e0a84b" stroke-width="2"/>` }
+          { id: 'c2_gort', x: 285, y: 210, label: '⚒ Gort\'s Forge', labelX: 285, labelY: 292, color: '#f97316', ttTitle: 'Gort the Stubborn Blacksmith', ttBody: 'Forge +1 (Raw Iron) & +2 Masterwork (Sun-Brass) gear upgrades!', onClick: openGort, svg: `<rect x="253" y="218" width="64" height="36" rx="4" fill="#475569" stroke="#f97316" stroke-width="2.4"/><circle cx="285" cy="186" r="16" fill="#c48a7b" stroke="#0b1017" stroke-width="2.2"/><path d="M271 196 Q285 214 299 196" fill="#6b4c33" stroke="#0b1017" stroke-width="2"/>` },
+          { id: 'c2_marrow', x: 480, y: 214, label: '🧪 Marrow\'s Kettle', labelX: 480, labelY: 292, color: '#45b572', ttTitle: 'Marrow the Moss-Witch', ttBody: 'Brew Monster Parts + Moss into Ch. II Belt Tonics!', onClick: openMarrow, svg: `<ellipse cx="480" cy="242" rx="28" ry="18" fill="#1e293b" stroke="#45b572" stroke-width="2.5"/><ellipse cx="480" cy="228" rx="22" ry="6" fill="#45b572"/><circle cx="480" cy="188" r="14" fill="#d9b296" stroke="#0b1017" stroke-width="2.2"/><polygon points="460,180 480,152 500,180" fill="#2e233b" stroke="#a774e8" stroke-width="2"/>` },
+          { id: 'c2_pindle', x: 780, y: 210, label: '✨ Magister Pindle', labelX: 780, labelY: 292, color: '#a774e8', ttTitle: 'Magister Pindle (Guild Wizard)', ttBody: 'Learn resonance or browse Guild Staff & Provision Sash!', onClick: openPindle, svg: `<path d="M760 262 L768 196 Q780 186 792 196 L800 262 Z" fill="#2b2142" stroke="#e0a84b" stroke-width="2.2"/><circle cx="780" cy="182" r="13" fill="#eed2bd" stroke="#0b1017" stroke-width="2"/><polygon points="763,172 780,144 797,172" fill="#3b2663" stroke="#e0a84b" stroke-width="2"/>` }
         ]);
       setEventUI('The Sunken Square', 'Chapter II Main Sanctuary',
         'Ancient brass lanterns illuminate a sunken pre-Empire plaza. Click <strong>Gort</strong> to forge +1/+2 gear, <strong>Marrow</strong> to brew monster parts &amp; moss, or <strong>Magister Pindle</strong> for Guild gear &amp; trade-off relics.',
@@ -1845,8 +1844,8 @@ const CHAIN_DEFS = {
             }
           };
           renderActivityScene('m2_step5', 'The Singing Alcove (5/5)',
-            `<ellipse cx="560" cy="274" rx="150" ry="18" fill="#38bdf8" opacity="0.24"/>`,
-            [{ id: 'm2_bell', x: 560, y: 202, label: '🔔 Claim Singing Chime', labelX: 560, labelY: 288, color: '#38bdf8', ttTitle: 'The Singing Chime', ttBody: 'Main Quest Key Item + Brother Gregory joins camp!', onClick: claimChime, svg: `<circle cx="560" cy="204" r="28" fill="#14293d" stroke="#38bdf8" stroke-width="3"/><path d="M548 214 L554 190 Q560 182 566 190 L572 214 Z" fill="#e0a84b" stroke="#0b1017" stroke-width="2"/>` }]
+            `<ellipse cx="480" cy="278" rx="130" ry="14" fill="#38bdf8" opacity="0.20"/>`,
+            [{ id: 'm2_bell', x: 480, y: 170, label: '🔔 Claim Singing Chime', labelX: 480, labelY: 256, color: '#38bdf8', ttTitle: 'The Singing Chime', ttBody: 'Main Quest Key Item + Brother Gregory joins camp!', onClick: claimChime, svg: `<circle cx="480" cy="170" r="26" fill="rgba(20,41,61,0.55)" stroke="#38bdf8" stroke-width="2.5"/><path d="M468 181 L474 157 Q480 149 486 157 L492 181 Z" fill="#e0a84b" stroke="#0b1017" stroke-width="2"/>` }]
           );
           setEventUI('The Singing Alcove (Step 5/5)', 'Main Chain Finale',
             'Set inside a four-hundred-year-old acoustic arch hangs Gregory\'s <strong>🔔 Singing Chime</strong> — resonating softly with the glowing blue veins beneath your boots.',
@@ -1902,8 +1901,7 @@ const CHAIN_DEFS = {
         run: () => {
           const raidFn = () => { SceneEngine.clear(); startCombat('heist_guards', { openerNote: '🐀 Climax: Claim Rocco\'s Brass Barrel! (Spare the Rat for Bonus!)' }); };
           renderActivityScene('pipe_heist', 'The Contraband Cache (3/3)',
-            `<rect x="520" y="190" width="130" height="94" rx="4" fill="#4f3520" stroke="#e0a84b" stroke-width="3"/>
-             <g transform="translate(465, 224) scale(1.1)">${stripSvgWrap(svgEnemy('brute'))}</g>
+            `<g transform="translate(465, 224) scale(1.1)">${stripSvgWrap(svgEnemy('brute'))}</g>
              <g transform="translate(715, 228) scale(1.0)">${stripSvgWrap(svgEnemy('sniper'))}</g>`,
             [{ id: 's1_boss', x: 585, y: 225, label: '⚔ Raid Contraband Cache', labelX: 585, labelY: 304, color: '#dc4c4c', ttTitle: 'Seized Syndicate Cache', ttBody: 'Guaranteed Rocco\'s Brass Barrel +1 Bond! (Spare Rat: Vial Refill & +10 Scraps!)', onClick: raidFn, svg: `<circle cx="585" cy="236" r="24" fill="rgba(224,168,75,0.22)" stroke="#e0a84b" stroke-width="2"/>` }]
           );
@@ -2398,8 +2396,17 @@ function enterChapterTwo() {
   saveCampaign(true);
   updateHUD();
   AudioEngine.sfx.victory();
-  EVENTS.find(e => e.id === 'ch2_square_hub').run();
-  showChapterHungerShift(2, 'The air below smells faintly of warm yeast and wet brass. Your stomach tightens a notch — as if the Vaults themselves are borrowing your appetite.');
+  const enterHub = () => {
+    SceneEngine.clear();
+    EVENTS.find(e => e.id === 'ch2_square_hub').run();
+    showChapterHungerShift(2, 'The air below smells faintly of warm yeast and wet brass. Your stomach tightens a notch — as if the Vaults themselves are borrowing your appetite.');
+  };
+  renderActivityScene('ch1_to_ch2_stairs', 'The Unsealed Threshold → Ch. II', '', [
+    { id: 'c2_arch', x: 604, y: 180, label: '⬇ Enter The Buried Streets', labelX: 604, labelY: 274, color: '#fde047', ttTitle: 'Chapter II: The Buried Streets', ttBody: 'Step beneath the unsealed bronze arch toward the warm brass streetlamps!', onClick: enterHub, svg: `<ellipse cx="604" cy="186" rx="56" ry="74" fill="rgba(253,224,71,0.10)" stroke="#fde047" stroke-width="2" stroke-dasharray="6 4"/>` }
+  ]);
+  setEventUI('The Unsealed Threshold', 'Chapter I Complete → Chapter II',
+    'The massive bronze doors stand open behind glowing cyan cracks. Ahead, wide stone stairs open onto golden streetlamps illuminating <strong>Chapter II: The Buried Streets</strong>.',
+    [{ text: '⬇ Step Into The Buried Streets →', fn: enterHub }]);
 }
 
 function openGortForgeModal(onCloseRefresh) {
