@@ -61,6 +61,9 @@ function migrateState(s) {
   if (s.hero?.baseStats && 'luck' in s.hero.baseStats) delete s.hero.baseStats.luck;
   if (s.hero && !Array.isArray(s.hero.perks)) s.hero.perks = [];
   if (typeof s.chapter !== 'number') s.chapter = 1;
+  if (!Array.isArray(s.unlockedDistricts) || !s.unlockedDistricts.length) s.unlockedDistricts = ['sluices'];
+  if (!s.chainData || typeof s.chainData !== 'object') s.chainData = {};
+  if (!('activeChain' in s)) s.activeChain = null;
   return s;
 }
 function showToast(msg) {
@@ -260,6 +263,106 @@ function getDistrictProgress() {
     out[dId] = { seen, total, pct: Math.min(100, Math.round((seen / total) * 100)) };
   });
   return out;
+}
+
+/* ==================== M8.7.2 STORY-FIRST RELAY, SIDEQUESTS & EVIDENCE ENGINE ==================== */
+function upsertQuest(id, title, desc, kind = 'side', done = false) {
+  if (!state) return;
+  state.quests = state.quests || [];
+  const ex = state.quests.find(q => q.id === id);
+  if (ex) {
+    ex.title = title;
+    ex.desc = desc;
+    ex.kind = kind || ex.kind || 'side';
+    if (done) ex.done = true;
+  } else {
+    state.quests.push({ id, title, desc, kind, done });
+    if (kind === 'side') showToast(`📜 New Sidequest: ${title}`);
+  }
+}
+
+function completeQuest(id, doneDesc = null) {
+  if (!state?.quests) return;
+  const q = state.quests.find(x => x.id === id);
+  if (q && !q.done) {
+    q.done = true;
+    if (doneDesc) q.desc = doneDesc;
+    showToast(`✅ Quest Complete: ${q.title}!`);
+  }
+}
+
+function isDistrictUnlocked(distId) {
+  if (distId === 'sluices') return true;
+  return !!(state?.unlockedDistricts && state.unlockedDistricts.includes(distId));
+}
+
+function getMainQuestStatus() {
+  if (!state) return { stage: 0, pill: '📜 The Way Down', title: 'The Way Down', body: '', targetDistrict: 'cellblocks', gateOpen: false };
+  const f = state.flags || {};
+  if (f.ch1_cleared) {
+    return {
+      stage: 4, pill: '🏆 Ch. I Cleared', title: 'The Way Down (Complete)',
+      body: 'The Blind Warden\'s Gate stands unsealed, opening the stairs to Chapter II: The Buried Streets.',
+      targetDistrict: null, gateOpen: true
+    };
+  }
+  if (f.has_brass_seal && f.has_singing_chime) {
+    return {
+      stage: 3, pill: '⚔ Warden\'s Gate Ready!', title: 'Confront The Blind Warden',
+      body: 'You hold both Gregory\'s Warden\'s Brass Seal and Singing Chime! Step through The Blind Warden\'s Gate at any crossroads (or gather optional Evidence for boss leverage).',
+      targetDistrict: null, gateOpen: true
+    };
+  }
+  if (f.has_singing_chime && !f.has_brass_seal) {
+    return {
+      stage: 2,
+      pill: isDistrictUnlocked('cellblocks') ? '🔑 Cellblocks: Sealed Vault' : '🪧 Cross → Cellblocks',
+      title: 'Retrieve the Confiscated Brass Seal',
+      body: isDistrictUnlocked('cellblocks')
+        ? 'You already hold Gregory\'s Singing Chime! Complete The Confiscated Seal chain in The Old Cellblocks to reclaim his Brass Seal.'
+        : 'You stumbled onto Brother Gregory early and got his Singing Chime! Brave The Iron Sluice-Gate border crossing into The Old Cellblocks to reclaim his Brass Seal.',
+      targetDistrict: 'cellblocks', gateOpen: false
+    };
+  }
+  if (f.has_brass_seal && !f.has_singing_chime) {
+    return {
+      stage: 2,
+      pill: isDistrictUnlocked('crypts') ? '📜 Crypts: Find Gregory' : '🪧 Cross → Crypts',
+      title: 'Find Brother Gregory in The Sunken Crypts',
+      body: isDistrictUnlocked('crypts')
+        ? 'You recovered the Warden\'s Brass Seal! Find Brother Gregory in The Sunken Crypts to complete The Barrel Monk\'s Chime.'
+        : 'You recovered the Warden\'s Brass Seal! Brave The Singing Culvert border crossing into The Sunken Crypts to find Brother Gregory.',
+      targetDistrict: 'crypts', gateOpen: false
+    };
+  }
+  if (isDistrictUnlocked('cellblocks')) {
+    return {
+      stage: 1, pill: '📜 Cellblocks: Track Gregory', title: 'Track Gregory at The Gatekeeper\'s Toll',
+      body: 'You crossed into The Old Cellblocks! Follow The Confiscated Seal chain starting at The Gatekeeper\'s Toll to recover Gregory\'s Brass Seal.',
+      targetDistrict: 'cellblocks', gateOpen: false
+    };
+  }
+  return {
+    stage: 0, pill: '🪧 Cross → Cellblocks', title: 'Cross The Iron Sluice-Gate to Cellblocks',
+    body: 'Old Mags says Brother Gregory marched into The Old Cellblocks with a brass seal and a pickle barrel. Look for the Iron Sluice-Gate signpost in Kitchen Sluices to cross the border!',
+    targetDistrict: 'cellblocks', gateOpen: false
+  };
+}
+
+function syncMainQuestEntry() {
+  if (!state) return;
+  const qs = getMainQuestStatus();
+  upsertQuest('main', `Main: ${qs.title}`, qs.body, 'main', qs.stage >= 4);
+}
+
+function getWardenEvidence() {
+  const disc = state?.discoveredLeads || [];
+  const has = ids => ids.some(id => disc.includes(id));
+  return {
+    kitchen: has(['lead_larder', 'lead_dumbwaiter']),
+    cellblocks: has(['lead_form42b', 'lead_seal', 'lead_cell_tally']),
+    crypts: has(['lead_root', 'lead_incense_manifest', 'lead_rubbing', 'lead_weast_chime'])
+  };
 }
 function isRingItem(it) {
   return !!it && (it.slot === 'ring' || it.slot === 'ring1' || it.slot === 'ring2');
@@ -589,6 +692,7 @@ window.allocStat = (s, pts) => {
 
 function triggerStrike(reason) {
   setDockMode('explore');
+  if (state) state.activeChain = null;
   state.strikes++;
   if (state.strikes >= state.maxStrikes) {
     if (state.difficulty !== 'standard') {
@@ -632,7 +736,14 @@ function setDockMode(mode) {
 function updateHUD() {
   if (!state) return;
   const h = state.hero, totMoss = Object.values(state.mossBag).reduce((s, v) => s + v, 0);
-  document.getElementById('hud-leads').textContent = `🔍 ${state.leads}/5`;
+  const mq = getMainQuestStatus();
+  const hl = document.getElementById('hud-leads');
+  if (hl) {
+    hl.textContent = mq.pill;
+    hl.style.color = mq.gateOpen ? 'var(--emerald)' : 'var(--gold)';
+    hl.dataset.ttTitle = mq.title;
+    hl.dataset.ttBody = `${mq.body} (Click to open Journal)`;
+  }
   document.getElementById('hud-hp-fill').style.width = `${(h.hp/h.maxHp)*100}%`;
   document.getElementById('hud-hp-val').textContent = `${h.hp}/${h.maxHp}`;
   document.getElementById('hud-mn-fill').style.width = `${(h.mn/h.maxMn)*100}%`;
@@ -853,9 +964,9 @@ function showLootShowcase(opts = {}) {
   }
   if (opts.leadAwarded) {
     spoilsTiles.push(`<div class="ls-spoil-tile moss">
-      <div class="ls-spoil-ico">🔍</div>
-      <div class="ls-spoil-val">${state.leads}/5</div>
-      <div class="ls-spoil-lbl">New Lead!</div>
+      <div class="ls-spoil-ico">📜</div>
+      <div class="ls-spoil-val">${opts.keyItemLabel || 'PROOF'}</div>
+      <div class="ls-spoil-lbl">${opts.keyItemSub || 'Boss Leverage!'}</div>
     </div>`);
   }
   mats.forEach(m => {

@@ -309,7 +309,8 @@ function startNewRun() {
     sparedCount: 0, shatterKills: 0,
     currentDistrict: 'sluices', districtSteps: 0, roomsSinceCamp: 0, lastRoomHadTrap: false,
     secretsFound: [], campSharpFights: 0,
-    quests: [{ id: 'main', title: 'The Unfathomable Truth', desc: 'Gather 5 Leads in Chapter I to unlock The Blind Warden\'s gate.', done: false }],
+    unlockedDistricts: ['sluices'], activeChain: null, chainData: {},
+    quests: [{ id: 'main', kind: 'main', title: 'Main: Cross The Iron Sluice-Gate to Cellblocks', desc: 'Old Mags says Brother Gregory marched into The Old Cellblocks with a brass seal and a pickle barrel. Look for the Iron Sluice-Gate signpost in Kitchen Sluices to cross the border!', done: false }],
     understanding: 'I was dropped down the Fat Monarch\'s chute into a damp, glowing pit. I have no idea how deep this goes.',
     inSanctuary: false, currentPathways: [], combat: null
   };
@@ -924,9 +925,11 @@ function openJournal(tab = 'story') {
   const achs = loadAch();
   let html = '';
   if (tab === 'story') {
+    if (typeof syncMainQuestEntry === 'function') syncMainQuestEntry();
+    const evMap = getWardenEvidence();
     const bondedCount = Object.values(state.companions).filter(c => c.bonded).length;
-    const evolved = state.leads >= 4 ? 'The capital was built atop an ancient sunken world where something vast sleeps—and the glowing moss is its living breath.'
-      : (state.leads >= 2 ? 'Old charters, humming stone, and glowing blue moss all point to a buried world far older than the Fat Monarch\'s palace.' : state.understanding);
+    const evolved = state.discoveredLeads.length >= 4 ? 'The capital was built atop an ancient sunken world where something vast sleeps—and the glowing moss is its living breath.'
+      : (state.discoveredLeads.length >= 2 ? 'Old charters, humming stone, and glowing blue moss all point to a buried world far older than the Fat Monarch\'s palace.' : state.understanding);
     const reflHtml = (state.reflections?.length)
       ? `<h4 class="display" style="color:var(--moss); margin:10px 0 6px;">Personal Reflections (${state.reflections.length})</h4>` +
         state.reflections.slice(-5).reverse().map(r => `<div class="panel-2" style="padding:6px 9px; margin-bottom:5px; font-size:12px;"><strong style="color:var(--gold);">💭 ${r.label}:</strong> <em>${r.text}</em></div>`).join('')
@@ -934,34 +937,47 @@ function openJournal(tab = 'story') {
     const dilHtml = state.dilemmas?.scent_in_moss
       ? `<div class="panel-2" style="padding:7px 10px; margin-bottom:8px; border-color:var(--violet);"><strong style="color:var(--violet);">★ Dilemma I (${state.dilemmas.scent_in_moss.choice.toUpperCase()}):</strong> <span style="font-size:12px;">${state.dilemmas.scent_in_moss.summary}</span></div>`
       : '';
+    const mainQ = state.quests.filter(q => q.id === 'main' || q.kind === 'main');
+    const sideQ = state.quests.filter(q => q.id !== 'main' && q.kind !== 'main');
+
     html = `<div class="panel-2" style="padding:9px 11px; margin-bottom:10px; border-color:var(--moss);">
-        <div class="display" style="font-size:11.5px; color:var(--moss); margin-bottom:3px;">VAULT UNDERSTANDING (Leads: ${state.leads}/5 • Allies: ${bondedCount}/2)</div>
+        <div class="display" style="font-size:11.5px; color:var(--moss); margin-bottom:3px;">VAULT UNDERSTANDING • ALLIES ${bondedCount}/2 • KEY ITEMS: 🔑 Seal ${state.flags?.has_brass_seal ? '✓' : '—'} | 🔔 Chime ${state.flags?.has_singing_chime ? '✓' : '—'}</div>
         <p style="font-style:italic;">"${evolved}"</p>
       </div>
       ${dilHtml}
       ${typeof renderVaultCrossSection === 'function' ? renderVaultCrossSection() : ''}
-            <div class="panel-2" style="padding:8px 10px; margin-bottom:10px; border-color:var(--border-hi);">
-        <div class="display" style="font-size:11px; color:var(--gold); margin-bottom:6px;">🗺 CHAPTER I DISTRICT COVERAGE &amp; SECRETS (${(state.secretsFound?.length || 0) + (state.flags?.dumbwaiter_found ? 1 : 0)}/4 Secrets Found)</div>
+      <div class="panel-2" style="padding:8px 10px; margin-bottom:10px; border-color:var(--border-hi);">
+        <div class="display" style="font-size:11px; color:var(--gold); margin-bottom:6px;">🗺 CHAPTER I DISTRICTS &amp; SECRETS (${(state.secretsFound?.length || 0) + (state.flags?.dumbwaiter_found ? 1 : 0)}/4 Secrets Found)</div>
         <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:7px;">
           ${Object.values(CH1_DISTRICTS).map(d => {
             const p = getDistrictProgress()[d.id] || { seen: 0, total: 1, pct: 0 };
             const isHere = state.currentDistrict === d.id;
-            return `<div style="background:#0f1722; border:1px solid ${isHere ? d.accent : 'var(--border)'}; border-radius:6px; padding:6px 8px;">
+            const unl = isDistrictUnlocked(d.id);
+            return `<div style="background:#0f1722; border:1px solid ${isHere ? d.accent : 'var(--border)'}; border-radius:6px; padding:6px 8px; opacity:${unl ? 1 : 0.72};">
               <div style="display:flex; justify-content:space-between; font-size:11px; font-weight:700; color:${d.accent};">
-                <span>${isHere ? '📍 ' : ''}${d.shortName}</span><span>${p.pct}%</span>
+                <span>${isHere ? '📍 ' : (unl ? '' : '🔒 ')}${d.shortName}</span><span>${unl ? p.pct + '%' : 'Locked'}</span>
               </div>
-              <div class="mini-bar" style="margin-top:4px; height:6px;"><div style="background:${d.accent}; width:${p.pct}%;"></div></div>
-              <div style="font-size:10px; color:var(--muted); margin-top:3px;">${p.seen}/${p.total} locations visited</div>
+              <div class="mini-bar" style="margin-top:4px; height:6px;"><div style="background:${d.accent}; width:${unl ? p.pct : 0}%;"></div></div>
+              <div style="font-size:10px; color:var(--muted); margin-top:3px;">${d.combatRuleTitle}</div>
             </div>`;
           }).join('')}
         </div>
       </div>
-      <h4 class="display" style="color:var(--gold); margin-bottom:6px;">Quests</h4>` +
-      state.quests.map(q => `<div class="panel-2" style="padding:7px 9px; margin-bottom:6px;"><strong>${q.done?'✅ ':'📜 '}${q.title}</strong><div style="font-size:12px; color:var(--muted);">${q.desc}</div></div>`).join('') +
-      `<h4 class="display" style="color:var(--violet); margin:10px 0 6px;">Discovered Lead Artifacts (${state.discoveredLeads.length}/${LEAD_ARTIFACTS.length} • Need 5 for Boss)</h4>` +
+      <h4 class="display" style="color:var(--gold); margin-bottom:6px;">Main Quest: The Way Down</h4>` +
+      mainQ.map(q => `<div class="panel-2" style="padding:8px 10px; margin-bottom:8px; border-color:var(--gold);"><strong>${q.done ? '✅ ' : '★ '}${q.title}</strong><div style="font-size:12px; color:var(--text); margin-top:2px;">${q.desc}</div></div>`).join('') +
+      `<h4 class="display" style="color:var(--moss); margin:8px 0 6px;">Optional Sidequests (${sideQ.length})</h4>` +
+      (sideQ.length
+        ? sideQ.map(q => `<div class="panel-2" style="padding:7px 9px; margin-bottom:6px; border-color:${q.done ? 'var(--emerald)' : 'var(--border-hi)'};"><strong>${q.done ? '✅ ' : '📜 '}${q.title}</strong><div style="font-size:12px; color:var(--muted);">${q.desc}</div></div>`).join('')
+        : '<p style="color:var(--muted); font-size:12px; margin-bottom:8px;">Talk to Rocco, Chef Barnaby, or meditate at The Weeping Shrine to uncover optional sidequests.</p>') +
+      `<h4 class="display" style="color:var(--violet); margin:10px 0 6px;">Optional Evidence &amp; Boss Leverage (${state.discoveredLeads.length}/${LEAD_ARTIFACTS.length})</h4>
+      <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;">
+        <span class="pill" style="border-color:${evMap.kitchen ? 'var(--gold)' : 'var(--border)'}; color:${evMap.kitchen ? 'var(--gold)' : 'var(--muted)'};">🥐 Kitchen Proof ${evMap.kitchen ? '✓' : '—'}</span>
+        <span class="pill" style="border-color:${evMap.cellblocks ? '#cbd5e1' : 'var(--border)'}; color:${evMap.cellblocks ? '#f8fafc' : 'var(--muted)'};">📜 Cellblock Proof ${evMap.cellblocks ? '✓' : '—'}</span>
+        <span class="pill" style="border-color:${evMap.crypts ? 'var(--moss)' : 'var(--border)'}; color:${evMap.crypts ? 'var(--moss)' : 'var(--muted)'};">🌿 Crypt Proof ${evMap.crypts ? '✓' : '—'}</span>
+      </div>` +
       (state.discoveredLeads.length ? `<div style="display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:8px;">
-        ${state.discoveredLeads.map(id => { const a = LEAD_ARTIFACTS.find(x => x.id === id); return `<div class="panel-2" style="padding:8px; display:flex; gap:8px; align-items:center;"><div style="width:48px; height:48px; flex-shrink:0;">${a.svg}</div><div><strong style="color:var(--gold); font-size:12px;">${a.title}</strong><div style="font-size:11px; color:var(--muted);">${a.insight}</div></div></div>`; }).join('')}
-      </div>` : '<p style="color:var(--muted);">No Lead artifacts discovered yet.</p>') + reflHtml;
+        ${state.discoveredLeads.map(id => { const a = LEAD_ARTIFACTS.find(x => x.id === id); return a ? `<div class="panel-2" style="padding:8px; display:flex; gap:8px; align-items:center;"><div style="width:48px; height:48px; flex-shrink:0;">${a.svg}</div><div><strong style="color:var(--gold); font-size:12px;">${a.title}</strong><div style="font-size:11px; color:var(--muted);">${a.insight}</div></div></div>` : ''; }).join('')}
+      </div>` : '<p style="color:var(--muted); font-size:12px;">Optional Evidence unlocks devastating dialogue leverage against The Blind Warden.</p>') + reflHtml;
   } else if (tab === 'hero') {
     const h = state.hero;
     const cls = CLASSES[h.classId];
@@ -1024,7 +1040,7 @@ function openJournal(tab = 'story') {
     html = `<div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:8px;"><button class="btn btn-moss" onclick="saveCampaign()">💾 Save</button><button class="btn btn-gold" onclick="copySave('j-s')">📋 Copy JSON</button><button class="btn btn-crimson" onclick="closeModal(); switchScreen('title');">🏠 Title</button></div><textarea class="save-json" id="j-s">${JSON.stringify(state)}</textarea><button class="btn btn-sm" style="margin-top:6px;" onclick="loadSave('j-s')">Load JSON</button>`;
   }
   openModal('JOURNAL', [
-    { label: 'Story & Leads', active: tab === 'story', fn: () => openJournal('story') },
+    { label: 'Story & Quests', active: tab === 'story', fn: () => openJournal('story') },
     { label: 'Hero & Passives', active: tab === 'hero', fn: () => openJournal('hero') },
     { label: 'Moss Guide', active: tab === 'moss', fn: () => openJournal('moss') },
     { label: 'Combat Deck', active: tab === 'deck', fn: () => openJournal('deck') },

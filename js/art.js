@@ -332,55 +332,55 @@ function pngSvgLayer(assetPath, x, y, w, h, svgFallback) {
 
 const LEAD_ARTIFACTS = [
   {
-    id: 'lead_form42b', title: 'The Four-Hundred-Year Writ',
+    id: 'lead_form42b', thread: 'cellblocks', title: 'The Four-Hundred-Year Writ',
     summary: 'A waterlogged stone-stamped charter predating the Fat Monarch\'s dynasty by four centuries.',
     insight: 'The Vaults were never built as a dungeon—they are the buried upper halls of a much older city.',
     svg: `<svg viewBox="0 0 120 120"><rect x="22" y="14" width="76" height="92" rx="4" fill="#e8dcc4" stroke="#0b1017" stroke-width="3"/><line x1="34" y1="34" x2="86" y2="34" stroke="#526478" stroke-width="3"/><line x1="34" y1="48" x2="78" y2="48" stroke="#526478" stroke-width="3"/><line x1="34" y1="62" x2="82" y2="62" stroke="#526478" stroke-width="3"/><circle cx="74" cy="82" r="16" fill="#dc4c4c" opacity="0.85" stroke="#591c1c" stroke-width="2.5"/><text x="74" y="86" text-anchor="middle" fill="#fff" font-size="9" font-weight="800">IV</text></svg>`
   },
   {
-    id: 'lead_larder', title: 'Old Palace Foundation Map',
+    id: 'lead_larder', thread: 'kitchen', title: 'Old Palace Foundation Map',
     summary: 'An ink drawing showing the Inner Ring\'s throne room and waste chutes built directly over buried streets.',
     insight: 'The Fat Monarch treats an ancient offering shaft like his personal garbage chute.',
     svg: `<svg viewBox="0 0 120 120"><rect x="14" y="20" width="92" height="80" rx="4" fill="#15324a" stroke="#38bdf8" stroke-width="2.5"/><path d="M28 36 H92 M28 56 H64 V84 M64 56 H92 V74" stroke="#7cd8fc" stroke-width="3" fill="none"/><circle cx="64" cy="84" r="7" fill="#e0a84b"/></svg>`
   },
   {
-    id: 'lead_root', title: 'Pulsing Blue Moss',
+    id: 'lead_root', thread: 'crypts', title: 'Pulsing Blue Moss',
     summary: 'Glowing blue filaments beating in a slow, steady 4-beat cadence—smelling faintly of cathedral smoke.',
     insight: 'The blue moss isn\'t ordinary mold—it breathes, and carries the exact sharp scent of the Church\'s sacred incense.',
     svg: `<svg viewBox="0 0 120 120"><path d="M60 18 C60 44 34 52 28 96 M60 18 C60 46 86 54 92 96 M60 36 V100" stroke="#38bdf8" stroke-width="4.5" stroke-linecap="round" fill="none"/><circle cx="60" cy="24" r="10" fill="#7cd8fc" opacity="0.85"/><circle cx="34" cy="76" r="5" fill="#38bdf8"/><circle cx="86" cy="76" r="5" fill="#38bdf8"/></svg>`
   },
   {
-    id: 'lead_seal', title: 'The Warden\'s Brass Seal',
+    id: 'lead_seal', thread: 'cellblocks', title: 'The Warden\'s Brass Seal',
     summary: 'A heavy seal etched with blindfolded scales, older than the Empire itself.',
     insight: 'A Blind Warden guards the lower gate—not for the Fat Monarch, but to keep the deeper Vaults sealed.',
     svg: `<svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="40" fill="#5e4414" stroke="#e0a84b" stroke-width="4"/><circle cx="60" cy="60" r="28" fill="none" stroke="#e0a84b" stroke-width="2" stroke-dasharray="4 3"/><path d="M40 52 H80 M60 38 V80" stroke="#fde047" stroke-width="3"/><path d="M52 24 L64 62 L76 92" stroke="#0b1017" stroke-width="3" fill="none"/></svg>`
   },
   {
-    id: 'lead_rubbing', title: 'The Singing Stone',
+    id: 'lead_rubbing', thread: 'crypts', title: 'The Singing Stone',
     summary: 'Charcoal rubbings of ancient carvings that hum softly whenever you hold them near your ear.',
     insight: 'Something vast and dreaming sleeps far beneath the capital, and the glowing moss is its living breath.',
     svg: `<svg viewBox="0 0 120 120"><rect x="20" y="16" width="80" height="88" rx="4" fill="#232c38" stroke="#a774e8" stroke-width="2.5"/><polygon points="60,28 84,60 60,92 36,60" fill="none" stroke="#a774e8" stroke-width="3"/><circle cx="60" cy="60" r="11" fill="#38bdf8" opacity="0.8"/></svg>`
   },
   {
-    id: 'lead_dumbwaiter', title: 'The Chef\'s Dumbwaiter Note',
+    id: 'lead_dumbwaiter', thread: 'kitchen', title: 'The Chef\'s Dumbwaiter Note',
     summary: 'A grease-stained kitchen slip complaining that whole pastry carts keep vanishing—and something tugs the cables from below.',
     insight: 'The palace kitchens aren\'t merely wasteful; the throne room is unconsciously feeding whatever lives beneath the foundation.',
     svg: `<svg viewBox="0 0 120 120"><rect x="20" y="18" width="80" height="84" rx="4" fill="#f5ebd6" stroke="#87502c" stroke-width="3"/><line x1="34" y1="38" x2="86" y2="38" stroke="#7c2d12" stroke-width="3"/><line x1="34" y1="54" x2="78" y2="54" stroke="#7c2d12" stroke-width="2.5"/><path d="M40 76 Q60 66 80 76" fill="none" stroke="#e0a84b" stroke-width="4"/><circle cx="60" cy="84" r="7" fill="#38bdf8"/></svg>`
   },
   {
-    id: 'lead_cell_tally', title: 'The Iron Seam Carving',
+    id: 'lead_cell_tally', thread: 'cellblocks', title: 'The Iron Seam Carving',
     summary: 'Chiseled behind a vein of Raw Iron: a dry-fit mason\'s mark and a warning about "blind wardens starving the root."',
     insight: 'The Blind Wardens were built by the sunken city to choke off the blue moss\'s signal—until the seals cracked from above.',
     svg: `<svg viewBox="0 0 120 120"><polygon points="24,96 36,24 88,20 98,96" fill="#475569" stroke="#0b1017" stroke-width="3"/><path d="M44 40 L76 40 M60 40 L60 80 M46 60 L74 60" stroke="#e0a84b" stroke-width="4" stroke-linecap="round"/><circle cx="60" cy="40" r="6" fill="#38bdf8"/></svg>`
   },
   {
-    id: 'lead_incense_manifest', title: 'Church Harvester Manifest',
+    id: 'lead_incense_manifest', thread: 'crypts', title: 'Church Harvester Manifest',
     summary: 'A cracked brass shipping tag stamped with the High Cathedral\'s seal—listing monthly quotas of "Deep Blue Altar Moss."',
     insight: 'The Church didn\'t invent its mind-altering sacred smoke; its harvesters have been scraping leaks in the Vaults for decades.',
     svg: `<svg viewBox="0 0 120 120"><rect x="24" y="24" width="72" height="72" rx="6" fill="#2e233b" stroke="#a774e8" stroke-width="3"/><circle cx="60" cy="52" r="14" fill="#38bdf8" opacity="0.8"/><path d="M44 82 H76" stroke="#e0a84b" stroke-width="4" stroke-linecap="round"/></svg>`
   },
   {
-    id: 'lead_weast_chime', title: 'The Five-Pronged Tuning Fork',
+    id: 'lead_weast_chime', thread: 'crypts', title: 'The Five-Pronged Tuning Fork',
     summary: 'An impossible brass instrument whose fifth prong points at an angle your eyes struggle to follow—humming in steady 4/4 time.',
     insight: 'Whatever lies at the bottom of the Vaults isn\'t just deep underground; it leans sideways into The Weast.',
     svg: `<svg viewBox="0 0 120 120"><line x1="60" y1="98" x2="60" y2="54" stroke="#e0a84b" stroke-width="5" stroke-linecap="round"/><path d="M42 22 V50 Q60 62 78 50 V22" fill="none" stroke="#e0a84b" stroke-width="4.5" stroke-linecap="round"/><line x1="60" y1="20" x2="60" y2="54" stroke="#38bdf8" stroke-width="3"/><circle cx="60" cy="20" r="4" fill="#c084fc"/></svg>`
@@ -543,7 +543,7 @@ function stripSvgWrap(svgStr) {
   return svgStr.slice(openEnd + 1, closeStart);
 }
 
-function renderVisualIntersection(picked) {
+function renderVisualIntersection(picked, opts = {}) {
   const layer = document.getElementById('intersection-layer');
   if (!picked || !picked.length) { layer.classList.remove('active'); layer.innerHTML = ''; return; }
   if (typeof SceneEngine !== 'undefined') SceneEngine.clear();
@@ -691,6 +691,26 @@ function renderVisualIntersection(picked) {
         <circle cx="${cx}" cy="${cy+28}" r="28" fill="#e0a84b" opacity="0.16"/>
         <polygon points="${cx},${cy-4} ${cx+9},${cy+18} ${cx+32},${cy+20} ${cx+14},${cy+34} ${cx+20},${cy+56} ${cx},${cy+44} ${cx-20},${cy+56} ${cx-14},${cy+34} ${cx-32},${cy+20} ${cx-9},${cy+18}" fill="#e0a84b" stroke="#0b1017" stroke-width="2"/>`;
     }
+    if (cue === 'signpost') {
+      const dc = (typeof CH1_DISTRICTS !== 'undefined' && CH1_DISTRICTS[ev_target_dist]) ? CH1_DISTRICTS[ev_target_dist] : { accent: '#e0a84b' };
+      return `
+        <rect x="${cx-4}" y="${cy+12}" width="8" height="54" fill="#5e3a24" stroke="#0b1017" stroke-width="2"/>
+        <polygon points="${cx-40},${cy+6} ${cx+30},${cy+6} ${cx+44},${cy+18} ${cx+30},${cy+30} ${cx-40},${cy+30}" fill="#233041" stroke="${dc.accent}" stroke-width="2.4"/>
+        <line x1="${cx-26}" y1="${cy+18}" x2="${cx+22}" y2="${cy+18}" stroke="${dc.accent}" stroke-width="2.5" stroke-dasharray="5 3"/>
+        <circle cx="${cx-30}" cy="${cy+18}" r="3.5" fill="#fde047"/>`;
+    }
+    if (cue === 'bivouac') {
+      return `
+        <ellipse cx="${cx}" cy="${cy+60}" rx="42" ry="12" fill="#45b572" opacity="0.2"/>
+        <rect x="${cx-28}" y="${cy+38}" width="56" height="24" rx="4" fill="#2c3a4b" stroke="#45b572" stroke-width="2.2"/>
+        <circle cx="${cx}" cy="${cy+24}" r="10" fill="#fde047" opacity="0.28"/>
+        <rect x="${cx-5}" y="${cy+18}" width="10" height="14" rx="2" fill="#e0a84b" stroke="#0b1017" stroke-width="1.6"/>`;
+    }
+    if (cue === 'bailout') {
+      return `
+        <rect x="${cx-32}" y="${cy+6}" width="64" height="60" rx="4" fill="#111824" stroke="#94a3b8" stroke-width="2.5" stroke-dasharray="5 3"/>
+        <path d="M${cx+16} ${cy+36} L${cx-16} ${cy+36} M${cx-6} ${cy+26} L${cx-18} ${cy+36} L${cx-6} ${cy+46}" stroke="#94a3b8" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
+    }
     if (cue === 'reliquary') {
       return `
         <line x1="${cx}" y1="${cy-18}" x2="${cx}" y2="${cy+20}" stroke="#e0a84b" stroke-width="2.5" stroke-dasharray="3 2"/>
@@ -704,10 +724,13 @@ function renderVisualIntersection(picked) {
       <circle cx="${cx+22}" cy="${cy+56}" r="4.5" fill="#a774e8" opacity="0.8"/>`;
   };
 
-  const curDist = (typeof CH1_DISTRICTS !== 'undefined' && state?.currentDistrict && CH1_DISTRICTS[state.currentDistrict])
+  const baseDist = (typeof CH1_DISTRICTS !== 'undefined' && state?.currentDistrict && CH1_DISTRICTS[state.currentDistrict])
     ? CH1_DISTRICTS[state.currentDistrict]
     : { id: 'sluices', name: 'THE VAULTS', accent: '#e0a84b', bgFill: '#0d131c', wallLine: '#182230', floorFill: '#151f2d' };
-  let layoutTitle = picked.length === 1 ? 'SEALED VAULT GATE' : `${curDist.name.toUpperCase()}`;
+  const curDist = opts.theme ? { ...baseDist, ...opts.theme } : baseDist;
+  let layoutTitle = opts.title
+    ? opts.title.toUpperCase()
+    : (picked.length === 1 ? (picked[0].id === 'auditor_boss' ? 'SEALED VAULT GATE' : `${curDist.name.toUpperCase()} • CORRIDOR`) : `${curDist.name.toUpperCase()}`);
   const slots = picked.length === 1 ? [{ x: 480, w: 230, arr: '▲' }]
     : (picked.length === 2 ? [{ x: 270, w: 220, arr: '◄' }, { x: 690, w: 220, arr: '►' }]
     : [{ x: 185, w: 200, arr: '◄' }, { x: 480, w: 210, arr: '▲' }, { x: 775, w: 200, arr: '►' }]);
@@ -721,11 +744,18 @@ function renderVisualIntersection(picked) {
     const trapSpotted = ev._trap && canSpotTrap(ev._trap);
 
     const isCross = !!ev._isCrossover;
-    const crossDist = isCross && typeof CH1_DISTRICTS !== 'undefined' && CH1_DISTRICTS[ev._targetDistrict] ? CH1_DISTRICTS[ev._targetDistrict] : null;
-    const strokeCol = isCross && crossDist ? crossDist.accent : (showCat ? catColors[ev.cat] : '#3a4f69');
-    const labelTop = isCross && crossDist
-      ? `⇄ ${crossDist.shortName}`
-      : (showExact ? (showInsight ? `★ ${ev.title}` : ev.title) : (showCat ? catNames[ev.cat] : `PATH ${s.arr}`));
+    const isBorder = !!ev._isBorderSign;
+    const isChain = !!ev._isChainStep;
+    const isBail = !!ev._isBailout;
+    const crossDist = (isCross || isBorder) && typeof CH1_DISTRICTS !== 'undefined' && CH1_DISTRICTS[ev._targetDistrict] ? CH1_DISTRICTS[ev._targetDistrict] : null;
+    const strokeCol = isBail ? '#94a3b8'
+      : (isChain ? (ev._accent || '#e0a84b')
+      : ((isCross || isBorder) && crossDist ? crossDist.accent : (showCat ? catColors[ev.cat] : '#3a4f69')));
+    const labelTop = isBail ? '► EXIT TRAIL'
+      : (isChain ? ev.title
+      : (isBorder && crossDist ? `🪧 → ${crossDist.shortName}`
+      : (isCross && crossDist ? `⇄ ${crossDist.shortName}`
+      : (showExact ? (showInsight ? `★ ${ev.title}` : ev.title) : (showCat ? catNames[ev.cat] : `PATH ${s.arr}`)))));
     const ttTitle = showExact ? ev.title : (showCat ? `${catNames[ev.cat]} Corridor` : `Uncharted Path ${s.arr}`);
     const ttSub = showInsight
       ? `★ WIS Insight (WIS ${intel.effWis} vs Secrecy ${intel.secrecy} • +10 XP)`
@@ -854,7 +884,9 @@ function renderVaultCrossSection() {
   const cPct = prog.cellblocks?.pct || 0;
   const rPct = prog.crypts?.pct || 0;
   const leads = Math.min(9, state.discoveredLeads?.length || 0);
-  const gardenerReveal = Math.min(1, leads / 5);
+  const keyItems = (state.flags?.has_brass_seal ? 1 : 0) + (state.flags?.has_singing_chime ? 1 : 0);
+  const gardenerReveal = Math.min(1, (leads + keyItems * 2) / 6);
+  const unl = state.unlockedDistricts || ['sluices'];
   const hasSecret = !!state.flags?.dumbwaiter_found;
   const ch1Done = !!state.flags?.ch1_cleared;
   const curD = state.currentDistrict || 'sluices';
@@ -864,7 +896,7 @@ function renderVaultCrossSection() {
     <div class="cross-section-box">
       <div class="cs-head">
         <span class="display" style="color:var(--gold); font-size:11px;">🏔 VERTICAL VAULTS CROSS-SECTION</span>
-        <span style="font-size:10.5px; color:var(--muted);">Leads: ${state.leads}/5 • Strata Revealed: ${Math.round(gardenerReveal * 100)}%</span>
+        <span style="font-size:10.5px; color:var(--muted);">🔑 Seal: ${state.flags?.has_brass_seal ? '✓' : '—'} • 🔔 Chime: ${state.flags?.has_singing_chime ? '✓' : '—'} • Evidence: ${leads}</span>
       </div>
       <svg viewBox="0 0 540 215" width="100%" style="display:block; border-radius:6px; border:1px solid var(--border); background:#080c12;">
         <rect x="0" y="0" width="540" height="44" fill="#231814"/>
@@ -888,11 +920,11 @@ function renderVaultCrossSection() {
 
         <rect x="215" y="68" width="110" height="40" rx="5" fill="#151e2b" stroke="${curD === 'cellblocks' ? '#fde047' : '#94a3b8'}" stroke-width="${curD === 'cellblocks' ? 2.4 : 1.4}" opacity="${0.45 + (cPct / 180)}"/>
         <text x="270" y="85" text-anchor="middle" fill="#cbd5e1" font-family="Inter,sans-serif" font-size="9" font-weight="800">Old Cellblocks</text>
-        <text x="270" y="99" text-anchor="middle" fill="#94a3b8" font-family="Inter,sans-serif" font-size="8.5">${cPct}% Explored</text>
+        <text x="270" y="99" text-anchor="middle" fill="#94a3b8" font-family="Inter,sans-serif" font-size="8.5">${unl.includes('cellblocks') ? cPct + '% Explored' : '🔒 Border Locked'}</text>
 
         <rect x="365" y="68" width="110" height="40" rx="5" fill="#111d2e" stroke="${curD === 'crypts' ? '#fde047' : '#38bdf8'}" stroke-width="${curD === 'crypts' ? 2.4 : 1.4}" opacity="${0.45 + (rPct / 180)}"/>
         <text x="420" y="85" text-anchor="middle" fill="#38bdf8" font-family="Inter,sans-serif" font-size="9" font-weight="800">Sunken Crypts</text>
-        <text x="420" y="99" text-anchor="middle" fill="#bae6fd" font-family="Inter,sans-serif" font-size="8.5">${rPct}% Explored</text>
+        <text x="420" y="99" text-anchor="middle" fill="#bae6fd" font-family="Inter,sans-serif" font-size="8.5">${unl.includes('crypts') ? rPct + '% Explored' : '🔒 Border Locked'}</text>
 
         ${hasSecret ? `
           <path d="M72 44 L72 78 L92 78" fill="none" stroke="#dc4c4c" stroke-width="2" stroke-dasharray="3 2"/>

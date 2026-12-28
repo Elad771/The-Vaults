@@ -588,11 +588,12 @@ function startCombat(encId, opts = {}) {
   const defaultEnemyTiles = enc.units.length === 1 ? [3] : [3, 5];
   const enemyTiles = enc.enemyTiles || defaultEnemyTiles;
 
-  const distId = state?.currentDistrict || 'sluices';
+  const distId = opts.forceDistrictRule || state?.currentDistrict || 'sluices';
   const distObj = typeof CH1_DISTRICTS !== 'undefined' ? CH1_DISTRICTS[distId] : null;
   const distDmgMult = (!enc.isTutorial && !enc.isBoss && distObj?.dmgMult) ? distObj.dmgMult : 1.0;
   const diffDmgB = (!enc.isTutorial) ? (getDiffCfg().enemyDmgBonus || 0) : 0;
-  const enemies = enc.units.map((uKey, idx) => {
+  const unitList = (opts.soloBoss && enc.isBoss) ? enc.units.filter(u => ENEMY_TEMPLATES[u]?.isBoss) : enc.units;
+  const enemies = unitList.map((uKey, idx) => {
     const t = ENEMY_TEMPLATES[uKey];
     state.enemyEncounters[uKey] = (state.enemyEncounters[uKey] || 0) + 1;
     const mnDrop = opts.enemyMnPenalty || 0;
@@ -601,7 +602,7 @@ function startCombat(encId, opts = {}) {
     const buffs = [];
     if (opts.startRattled) buffs.push({ id: 'rattled', name: 'Rattled', icon: '🐸', kind: 'violet', turns: 2, val: 0 });
     if (startMn <= 0) buffs.push({ id: 'demoralized', name: 'Demoralized', icon: '💧', kind: 'moss', turns: 99, val: 0 });
-    const tile = enemyTiles[idx] || Math.min(5, heroTile + idx + 1);
+    const tile = (opts.soloBoss && enc.isBoss) ? 4 : (enemyTiles[idx] || Math.min(5, heroTile + idx + 1));
     return {
       uid: 'e_' + idx, tKey: uKey, ...t,
       hp: t.maxHp, mn: startMn, block: openBlk,
@@ -619,9 +620,10 @@ function startCombat(encId, opts = {}) {
     encId, enc, enemies, resolving: false, turnLocked: false, actingUid: null, pendingAnims: [],
     heroTile, heroFacing: nearest && nearest.tile < heroTile ? 'left' : 'right', braced: false,
     targetUid: nearest ? nearest.uid : null,
-    turn: 1, ap: 3, maxAp: 3, block: 0, sidestep: getStartingSidesteps(), flankReady: false, swapSidestepUsed: false,
+    turn: 1, ap: 3, maxAp: 3, block: 0, sidestep: getStartingSidesteps() + (opts.startSidestep || 0), flankReady: false, swapSidestepUsed: false,
     openingBlock: (opts.startBlock || 0) + (hasPerk('deep_reserves') ? 4 : 0),
-    terrain: rollEncounterTerrain(enc, heroTile), wardenSound: enc.isBoss ? 1 : 0, freeStrideUsed: false,
+    terrain: (() => { const tr = rollEncounterTerrain(enc, heroTile); if (opts.addGreaseTile) tr[2] = 'grease'; return tr; })(),
+    wardenSound: enc.isBoss ? (opts.bossSoundZero ? 0 : 1) : 0, freeStrideUsed: false,
     anchorCd: 0, usedAnchors: { class: false, guard: false, moss: false, flee: false },
     orcSurgeUsed: false, orcSurgeTurns: 0, bonusNextDmg: 0, auditedTurns: 0,
     heldUids: [], districtRule: (!enc.isTutorial && !enc.isBoss) ? distId : null, sparedEnemies: [], shatterBonusXp: 0, shatterBonusScraps: 0, deck: shuffle(buildDeck()), hand: [], discard: [], log: []
@@ -1078,8 +1080,10 @@ window.attemptFlee = () => {
   setDockMode('explore');
   AudioEngine.startMusic('explore');
   updateHUD();
+  const fledChain = !!state.activeChain;
+  if (fledChain) state.activeChain = null;
   showToast(`🏃 Escaped ${title}! (-1 Satiety, 0 Strikes)`);
-  presentPathways(`You slipped cleanly out of the corridor and escaped <strong>${title}</strong> (-1 Satiety, no loot gained).`);
+  presentPathways(`You slipped cleanly out of the corridor and escaped <strong>${title}</strong> (-1 Satiety, no loot gained).${fledChain ? ' <em>(Left the active trail — any Bivouac checkpoint &amp; committed choices remain saved!)</em>' : ''}`);
 };
 
 function displaceEnemy(e, dir, kind = 'push') {
@@ -1984,7 +1988,7 @@ function checkCombatEnd() {
   clearCombatOverlays();
   setDockMode('explore');
   AudioEngine.startMusic('explore'); AudioEngine.sfx.victory();
-  if (state.hallucinate > 0) { state.hallucinate--; awardNextLead(); }
+  if (state.hallucinate > 0) { state.hallucinate--; gainXP(20); showToast('🌀 Neon Spore Vision: +20 Bonus XP!'); }
 
   if (enc.isTutorial) {
     const tutScraps = enc.scraps + bonusScraps;
@@ -2017,6 +2021,7 @@ function checkCombatEnd() {
     state.materials.sun_brass += 1;
     state.scraps += enc.scraps + bonusScraps;
     state.flags.ch1_cleared = true;
+    if (typeof syncMainQuestEntry === 'function') syncMainQuestEntry();
     if (bossSpared) state.flags.spared_warden = true;
     gainXP(enc.xp + bonusXp);
     const showCh1Summary = (opt) => {
@@ -2035,7 +2040,7 @@ function checkCombatEnd() {
           <p>${wardenLine} (+2 Raw Iron, +1 Sun-Brass, +${enc.scraps + bonusScraps} Scraps)</p>
           <div class="ch1-sum-grid">
             <div><span class="ch1-lbl">Hero:</span> Lv ${state.hero.level} ${CLASSES[state.hero.classId].name} (${RACES[state.hero.raceId].name})</div>
-            <div><span class="ch1-lbl">Leads &amp; Spared:</span> ${state.leads}/5 Leads • ${state.sparedCount || 0} Spared</div>
+            <div><span class="ch1-lbl">Evidence &amp; Spared:</span> ${state.discoveredLeads.length} Proofs • ${state.sparedCount || 0} Spared</div>
             <div><span class="ch1-lbl">Allies:</span> ${bondedNames.length ? bondedNames.join(', ') : 'Solo'}</div>
             <div><span class="ch1-lbl">Scraps:</span> ${state.scraps} Carried • ${state.stashedScraps} Banked</div>
           </div>
@@ -2100,14 +2105,34 @@ function checkCombatEnd() {
   if (cls === 'true_priest' && sparedNames.length > 0) extraBadges.push(`🕊 Mercy's Grace (+${bonusXp} XP, +${bonusScraps} 🪙)`);
   if (cls === 'anti_priest' && bonusXp > 0) extraBadges.push(`💥 Zealot's Torment (+${bonusXp} XP, +${bonusScraps} 🪙)`);
 
+  if (c.encId === 'heist_guards' && typeof completeQuest === 'function') {
+    completeQuest('side_rocco', 'Raided the contraband cache and claimed Rocco\'s Sawed-Off Brass Barrel!');
+  }
+  if (c.encId === 'reliquary_boss') {
+    if (typeof completeQuest === 'function') completeQuest('side_reliquary', 'Cleared the Soot-Stained Reliquary and uncovered the Church\'s cellar incense!');
+    if (!state.discoveredLeads.includes('lead_incense_manifest')) awardNextLead('lead_incense_manifest');
+  }
+  if (c.encId === 'm2_harvester_check') {
+    if (!state.discoveredLeads.includes('lead_incense_manifest')) awardNextLead('lead_incense_manifest');
+    extraBadges.push('🌿 Crypt Proof Recovered!');
+  }
   gainXP(totalXp);
 
+  const inChain = !!state.activeChain;
   const dropTxt = lootedItems.length ? ` Looted: <strong>${ITEMS[lootedItems[0]].name}</strong>!` : '';
   const spareTxt = sparedNames.length ? ` <em>(Spared: ${sparedNames.join(', ')})</em>` : '';
   const harvTxt = harvestList.length ? ' Use the <strong>Harvest</strong> buttons above to extract monster parts!' : '';
   setEventUI(`Victory: ${enc.title}`, sparedNames.length ? '🕊 Mercy Shown' : 'Spoils Claimed',
     `Gained <strong>${totalXp} XP</strong> & <strong>${totalScraps} Scraps</strong>.${dropTxt}${spareTxt}${harvTxt}`,
-    [{ text: '🚪 Continue Exploring →', fn: () => { if (typeof pendingHarvestMats !== 'undefined') pendingHarvestMats = []; hideLootShowcase(); presentPathways('You scan the corridors ahead.'); } }]);
+    [{
+      text: inChain ? '▲ Press Deeper Along Trail →' : '🚪 Continue Exploring →',
+      fn: () => {
+        if (typeof pendingHarvestMats !== 'undefined') pendingHarvestMats = [];
+        hideLootShowcase();
+        if (state.activeChain && typeof advanceActiveChain === 'function') advanceActiveChain();
+        else presentPathways('You scan the corridors ahead.');
+      }
+    }]);
 
   if (typeof showLootShowcase === 'function') {
     showLootShowcase({

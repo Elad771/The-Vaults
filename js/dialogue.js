@@ -231,7 +231,7 @@ const DIALOGUE_TREES = {
               exitAction: () => {
                 state.tutorialDone = true;
                 SceneEngine.clear();
-                presentPathways('Old Mags shrugs and points down the corridor. "Don\'t say I didn\'t warn you about the Blind Warden."');
+                presentPathways('Old Mags shrugs and taps a wall sign. "Chute\'s greased—only way out is down past The Blind Warden. Track down Brother Gregory through the <strong>Iron Sluice-Gate</strong> into <strong>The Old Cellblocks</strong>."');
               }
             }
           ]
@@ -241,56 +241,69 @@ const DIALOGUE_TREES = {
   },
 
   // 0B. OLD MAGS AT THE EXILES' CAMP
-  old_mags_camp: () => ({
-    speaker: 'Old Mags',
-    tag: 'Keeper of The Exiles\' Camp',
-    start: 'hub',
-    nodes: {
-      hub: {
-        text: `"Still breathing—already beats half the newcomers His Chubbiness drops down the chute. Need advice, or just warming your boots?"`,
-        choices: [
-          { text: '🔍 "How do we get deeper into the Vaults?"', next: 'warden_tip' },
-          { text: '⚒ "What\'s past the Blind Warden\'s gate?"', next: 'ch2_hook' },
-          {
-            showIf: () => state.leads >= 2,
-            text: '👁 "These carvings are centuries older than the palace. What IS this place?"',
-            next: 'old_city_hint'
-          },
-          { text: '🚪 "Just checking in, Mags."', next: 'END' }
-        ]
-      },
-      warden_tip: {
-        beats: [
-          {
-            text: `"Gather <strong>5 Leads</strong> from the upper halls to map the lower gate. Behind it waits <strong>The Blind Warden</strong>."`,
-            replies: ['💬 "Any tips before I face it?"', '💬 "Got it—five Leads."']
-          }
-        ],
-        text: `"Bank your Scraps in the Stash Chest, cure any trap wounds or moss sickness by the campfire, and never walk in hungry."`,
-        choices: [{ text: '← Back', next: 'hub' }]
-      },
-      ch2_hook: {
-        beats: [
-          {
-            text: `"Buried streets older than the Empire. Word is a stubborn blacksmith named <strong>Gort</strong> set up a forge down there."`,
-            replies: ['💬 "A blacksmith down here? Anyone else?"']
-          }
-        ],
-        text: `"A strange <strong>Moss-Witch</strong>, too—brews tonics from monster parts. Hang onto any <strong>Raw Iron</strong> or creature parts you gather up here."`,
-        choices: [{ text: '← Back', next: 'hub' }]
-      },
-      old_city_hint: {
-        beats: [
-          {
-            text: `"Quiet now... Most exiles think this is just a royal cellar. Truth is, the Inner Ring was built right over something nobody upstairs talks about."`,
-            replies: ['💬 "You mean the glowing moss?"', '💬 "And the Blind Warden guards it..."']
-          }
-        ],
-        text: `"Keep digging—and be careful chewing unknown moss off the walls. Some strains bite back if you don't know how to peel 'em."`,
-        choices: [{ text: '← Back', next: 'hub' }]
+  old_mags_camp: () => {
+    const mq = getMainQuestStatus();
+    const ev = getWardenEvidence();
+    return {
+      speaker: 'Old Mags',
+      tag: 'Keeper of The Exiles\' Camp',
+      start: 'hub',
+      nodes: {
+        hub: {
+          text: `"Still breathing—already beats the last three court musicians His Chubbiness dropped down here. Need directions, or just warming your boots?"`,
+          choices: [
+            { text: '📜 "Remind me how we actually get past The Blind Warden?"', next: 'relay_brief' },
+            { text: '🗺 "What\'s the deal with the border crossings & other Districts?"', next: 'district_tips' },
+            {
+              showIf: () => ev.kitchen || ev.cellblocks || ev.crypts,
+              text: '👁 "I found strange evidence down here—ancient writs, church crates, pastry slips..."',
+              next: 'evidence_chat'
+            },
+            { text: '⚒ "What waits past the Blind Warden\'s gate?"', next: 'ch2_hook' },
+            { text: '🚪 "Just checking in, Mags."', next: 'END' }
+          ]
+        },
+        relay_brief: {
+          beats: [
+            {
+              text: mq.gateOpen
+                ? `"You've got BOTH the <strong>Brass Seal</strong> and Gregory's <strong>Singing Chime</strong>! The Blind Warden's Gate is wide open whenever you're ready to rattle its blindfold."`
+                : `"The trapdoor upstairs is greased with duck fat—nobody climbs back out. Only way out is <strong>down</strong>, past <strong>The Blind Warden's Gate</strong>."`,
+              replies: [mq.gateOpen ? '💬 "Wish me luck, Mags."' : '💬 "So where do I start?"']
+            }
+          ],
+          text: mq.gateOpen
+            ? `"Shove any optional Evidence you've dug up right in its face—nothing rattles a 400-year-old sentinel like bureaucratic humiliation."`
+            : `"A jumpy monk named <strong>Brother Gregory</strong> marched through <strong>The Iron Sluice-Gate</strong> into <strong>The Old Cellblocks</strong> carrying a brass seal and a pickle barrel. Break through the border crossing, track him down, and don't forget rations!"`,
+          choices: [{ text: '← Back', next: 'hub' }]
+        },
+        district_tips: {
+          text: `"First trip into a new District is a proper <strong>Border-Crossing Journey</strong>—once you clear it, a direct shortcut unlocks (costs Satiety, so pack <strong>Oily Wall-Moss</strong> or Rocco's <strong>Expedition Pack</strong>!). Cellblocks foes start with <strong>+4 Block</strong> & <strong>Spikes</strong>; Crypts hum in <strong>4/4 time</strong> with <strong>Glowing Moss</strong>!"`,
+          choices: [{ text: '← Back', next: 'hub' }]
+        },
+        evidence_chat: {
+          beats: [
+            {
+              text: `"Ha! So you noticed! The Fat Monarch dumps whole pastry carts onto a sunken city, and the Church scrapes its glowing moss for altar smoke."`,
+              replies: ['💬 "Will The Blind Warden even care?"']
+            }
+          ],
+          text: `"That blindfolded relic has guarded a seal for four centuries without realizing the ceiling is leaking strudels! Bring every <strong>Proof</strong> you find to the Gate."`,
+          choices: [{ text: '← Back', next: 'hub' }]
+        },
+        ch2_hook: {
+          beats: [
+            {
+              text: `"<strong>The Buried Streets</strong>—a whole sunken city older than the Empire. Word is a stubborn blacksmith named <strong>Gort</strong> runs a forge down there."`,
+              replies: ['💬 "A blacksmith underground? Anyone else?"']
+            }
+          ],
+          text: `"An exiled surface Guild wizard with a revoked license, plus a <strong>Moss-Witch</strong> who brews monster parts. Hang onto your <strong>Raw Iron</strong>, <strong>Sun-Brass</strong>, and creature parts!"`,
+          choices: [{ text: '← Back', next: 'hub' }]
+        }
       }
-    }
-  }),
+    };
+  },
 
   // 1. RAT MARKET FENCE (Crisp Beats + Haggling & Lore)
   rat_fence: () => ({
@@ -338,7 +351,7 @@ const DIALOGUE_TREES = {
         choices: [
           {
             text: '🗺 Take the Heist Map (+20 XP • Unlocks The Smugglers\' Heist)',
-            effect: () => { state.flags.heist_unlocked = true; gainXP(20); showToast('Unlocked: The Smugglers\' Heist!'); },
+            effect: () => { state.flags.heist_unlocked = true; if (typeof upsertQuest === 'function') upsertQuest('side_rocco', 'Rocco\'s Brass Heist', 'Raid The Smugglers\' Heist in The Kitchen Sluices to recover Rocco\'s Sawed-Off Brass Barrel!', 'side'); gainXP(20); showToast('Unlocked: The Smugglers\' Heist!'); },
             next: 'heist_done'
           },
           { text: '🤔 "Why did the Pit Guards even care about a rat\'s blunderbuss?"', next: 'heist_joke' }
@@ -390,89 +403,102 @@ const DIALOGUE_TREES = {
   }),
 
   // 2. ROYAL JAILER (The Gatekeeper's Toll)
-  paperwork_scribe: () => ({
-    speaker: 'Royal Jailer',
-    tag: 'The Gatekeeper\'s Toll',
-    start: 'halt',
-    nodes: {
-      halt: {
-        beats: [
-          {
-            text: `"HALT! Nobody crosses the Lower Gate without a stamped <strong>Royal Transit Writ</strong>!"`,
-            replies: ['💬 "You\'re seriously asking an exile for a pass?"', '💬 "Who\'s even checking down here?"']
-          }
-        ],
-        text: `"Look, I've been sitting at this damp desk for nine years. Show me a writ—or don't make me wake the Pit Guard."`,
-        choices: [
-          {
-            statGate: { stat: 'wis', rating: 3, label: 'spot old charter' },
-            text: '👁 "Wait—that charter on your desk is four hundred years old. The Fat Monarch\'s dynasty didn\'t even write it."',
-            nextSuccess: 'clause_win',
-            nextFail: 'clause_fail'
-          },
-          {
-            statGate: { stat: 'cha', rating: 4, label: 'bluff' },
-            text: '💬 "Relax—I\'m carrying fresh dinner down for the Blind Warden. Want to explain why it arrived cold?"',
-            nextSuccess: 'bluff_win',
-            nextFail: 'bluff_fail'
-          },
-          {
-            showIf: () => state.hero.classId === 'rogue',
-            classTag: 'ROGUE',
-            text: '🗝 Pretend to check your pockets while swiping the Sealed Vault Key off his belt [DEX 3+]',
-            exitAction: () => statCheck('dex', 3, () => {
-              state.flags.filed_42b = true; state.scraps += 10; AudioEngine.sfx.coin(); gainXP(35);
-              SceneEngine.clear(); presentPathways('Swiped the Sealed Vault Key and 10 Scraps while he blinked!');
-            }, () => { state.flags.filed_42b = true; SceneEngine.clear(); startCombat('clerk_blockade'); })
-          },
-          {
-            showIf: () => state.hero.classId === 'bard',
-            classTag: 'BARD',
-            text: '🐸 Belt out a booming three-part Royal Gatekeeper Anthem [CHA 3+]',
-            exitAction: () => statCheck('cha', 3, () => {
-              state.flags.filed_42b = true; AudioEngine.sfx.frog(); gainXP(35);
-              SceneEngine.clear(); awardNextLead();
-              presentPathways('Moved to tears by the first applause in nine years, the Jailer hands you the Sealed Vault Key!');
-            }, () => { state.flags.filed_42b = true; SceneEngine.clear(); startCombat('clerk_blockade'); })
-          },
-          {
-            text: '⚔ Flip the desk straight into the Pit Guard!',
-            exitAction: () => { state.flags.filed_42b = true; SceneEngine.clear(); startCombat('clerk_blockade'); }
-          }
-        ]
-      },
-      clause_win: {
-        beats: [
-          {
-            text: `"W-wait... four hundred years?! Let me squint at this wax seal—oh dear."`,
-            replies: ['💬 "You\'ve been guarding a pre-Empire door."']
-          }
-        ],
-        text: `"I've been sitting at a forgotten gate for a king who doesn't remember my name! Take the spare key to the <strong>Sealed Vault</strong> and pretend we never met!"`,
-        choices: [
-          {
-            text: '🔍 Take the old Charter & Key (Lead + Unlocks The Sealed Vault!)',
-            exitAction: () => {
-              state.flags.filed_42b = true; gainXP(35); SceneEngine.clear(); awardNextLead();
-              presentPathways('The Jailer hands over the old charter and points toward The Sealed Vault.');
+  paperwork_scribe: () => {
+    const metEarly = !!state.flags.has_singing_chime;
+    const commitM1 = (choiceId, msg, xp = 30, awardCharter = false) => {
+      state.flags.filed_42b = true;
+      const cd = getChainData('m1_seal');
+      cd.committedChoice = choiceId;
+      if (!cd.seenSteps.includes(0)) cd.seenSteps.push(0);
+      gainXP(xp);
+      SceneEngine.clear();
+      if (awardCharter && !state.discoveredLeads.includes('lead_form42b')) awardNextLead('lead_form42b');
+      if (typeof syncMainQuestEntry === 'function') syncMainQuestEntry();
+      showToast(msg);
+      advanceActiveChain();
+    };
+    return {
+      speaker: 'Royal Jailer',
+      tag: 'Main Chain 1/5 • The Gatekeeper\'s Toll',
+      start: 'halt',
+      nodes: {
+        halt: {
+          beats: [
+            {
+              text: `"HALT! Nobody marches past this turnkey desk without a notarized <strong>Form 42-B Transit Writ</strong>!"`,
+              replies: [
+                metEarly ? '💬 "Hand over Brother Gregory\'s Brass Seal, desk-jockey."' : '💬 "Did a jittery monk in a pickle barrel come through here?"',
+                '💬 "You\'re seriously checking paperwork in a sewer?"'
+              ]
+            },
+            {
+              text: `"Oh, THAT monk! Tried to pay his corridor toll with a lukewarm turnip and three Latin verbs! I chased him straight toward <strong>The Sunken Crypts</strong> and locked his shiny <strong>Brass Seal</strong> inside <strong>The Sealed Vault</strong> down this wing!"`,
+              replies: ['💬 "Give me the hall-pass before I flip this desk."', '💬 "Who even signed your orders down here?"']
             }
-          }
-        ]
-      },
-      clause_fail: {
-        text: `"Old charter, new charter—my orders are to keep the gate shut! Guard—seize this troublemaker!"`,
-        choices: [{ text: '⚔ Draw weapon!', exitAction: () => { state.flags.filed_42b = true; SceneEngine.clear(); startCombat('clerk_blockade'); } }]
-      },
-      bluff_win: {
-        text: `"Cold dinner for the Blind Warden?! I am NOT getting blamed for that! Here—take the <strong>Sealed Vault</strong> shortcut key and run!"`,
-        choices: [{ text: '🔑 Pocket the Sealed Vault Key & move on (+30 XP)', exitAction: () => { state.flags.filed_42b = true; gainXP(30); SceneEngine.clear(); presentPathways('Waved straight past with the key to The Sealed Vault!'); } }]
-      },
-      bluff_fail: {
-        text: `"Nice try—the Blind Warden hasn't eaten a meal in two hundred years! Guard, grab them!"`,
-        choices: [{ text: '⚔ Defend yourself!', exitAction: () => { state.flags.filed_42b = true; SceneEngine.clear(); startCombat('clerk_blockade'); } }]
+          ],
+          text: `"Nine years behind this damp desk waiting for a promotion. Convince me to stamp a hall-pass—or face the full Cellblock Shift!" <em>(Your choice locks permanently for this chain!)</em>`,
+          choices: [
+            {
+              statGate: { stat: 'wis', rating: 3, label: 'expose 400-year charter' },
+              text: '👁 "Wait—that charter pinned to your desk is four hundred years old. The Fat Monarch\'s dynasty didn\'t even write it."',
+              nextSuccess: 'clause_win',
+              nextFail: 'clause_fail'
+            },
+            {
+              statGate: { stat: 'cha', rating: 4, label: 'Warden dinner bluff' },
+              text: '💬 "Relax—I\'m delivering warm duck gravy to The Blind Warden. Want to sign the form explaining why it arrived congealed?"',
+              nextSuccess: 'bluff_win',
+              nextFail: 'bluff_fail'
+            },
+            {
+              showIf: () => state.hero.classId === 'rogue',
+              classTag: 'ROGUE',
+              text: '🗝 Swipe the stamped Hall-Pass & 10 Scraps off his belt while blinking innocently [DEX 3+]',
+              exitAction: () => statCheck('dex', 3, () => {
+                state.scraps += 10; AudioEngine.sfx.coin();
+                commitM1('rogue', '🗝 Swiped his Hall-Pass & 10 Scraps! Fewer guards ahead!', 35, true);
+              }, () => commitM1('fight', 'Alarm sounded! Full Cellblock Shift ahead!', 10, false))
+            },
+            {
+              showIf: () => state.hero.classId === 'bard',
+              classTag: 'BARD',
+              text: '🐸 Belt out a booming three-part Royal Gatekeeper Appreciation Anthem [CHA 3+]',
+              exitAction: () => statCheck('cha', 3, () => {
+                AudioEngine.sfx.frog();
+                commitM1('bard', '🐸 Moved to tears! He stamps your Hall-Pass & hands over his old charter!', 35, true);
+              }, () => commitM1('fight', 'He hated the chorus! Full Cellblock Shift ahead!', 10, false))
+            },
+            {
+              text: '⚔ "Enough paperwork!" Flip his desk & charge straight down the cellblock!',
+              exitAction: () => commitM1('fight', '⚔ Desk flipped! Full Cellblock Shift alerted ahead!', 15, false)
+            }
+          ]
+        },
+        clause_win: {
+          beats: [
+            {
+              text: `"W-wait... four hundred years?! Signed by a king who predates soup spoons?! Nine years of damp ankles for unpaid overtime?!"`,
+              replies: ['💬 "Stamp my hall-pass and take the afternoon off."']
+            }
+          ],
+          text: `"Fine! Take my <strong>Hall-Pass</strong>, take this cursed charter, and tell that barrel-monk he can keep his turnip! Half the shift won't even bother stopping you!"`,
+          choices: [{ text: '🔑 Take Hall-Pass & 400-Yr Charter → Proceed down the Cellblock!', exitAction: () => commitM1('outsmart', '📜 Hall-Pass & 400-Yr Charter secured! Lighter guard patrol ahead!', 35, true) }]
+        },
+        clause_fail: {
+          text: `"Nobody disrespects Form 42-B on my shift! Full patrol—block the Vault corridor!"`,
+          choices: [{ text: '⚔ Push down the corridor anyway!', exitAction: () => commitM1('fight', '⚔ Full Cellblock Shift alerted ahead!', 10, false) }]
+        },
+        bluff_win: {
+          text: `"Congealed duck gravy?! Do you know the paperwork for a poultry incident?! Take a stamped <strong>Hall-Pass</strong> and run!"`,
+          choices: [{ text: '🔑 Grab Hall-Pass → Proceed down the Cellblock!', exitAction: () => commitM1('bluff', '🔑 Hall-Pass stamped! Lighter guard patrol ahead!', 30, false) }]
+        },
+        bluff_fail: {
+          text: `"Nice try—The Blind Warden hasn't eaten solid food in two centuries! Full shift, grab them!"`,
+          choices: [{ text: '⚔ Push down the corridor!', exitAction: () => commitM1('fight', '⚔ Full Cellblock Shift alerted ahead!', 10, false) }]
+        }
       }
-    }
-  }),
+    };
+  },
 
   // 3. SOUP-SPOON OGRE
   ogre_toll: () => ({
@@ -549,50 +575,113 @@ const DIALOGUE_TREES = {
   }),
 
   // 4. THE BLIND WARDEN (Chapter I Boss)
-  auditor_boss: () => ({
-    speaker: 'The Blind Warden',
-    tag: 'Chapter I Boss • The Lower Gate',
-    start: 'summons',
-    nodes: {
-      summons: {
-        beats: [
-          {
-            text: `"TRESPASSER. FIVE RELICS OF THE OLD CITY HUM IN YOUR HANDS."`,
-            replies: ['💬 "Who are you? Do you serve the Fat Monarch?"', '💬 "What are you guarding behind this gate?"']
-          }
-        ],
-        text: `"NONE OF THE SURFACE FOLK MAY DESCEND PAST THIS ARCH. THE SLEEPER BELOW MUST NOT BE DISTURBED."`,
-        choices: [
-          {
-            statGate: { stat: 'wis', rating: 4, label: 'expose the truth' },
-            text: '👁 "You\'re already failing. The Church harvests its glowing moss upstairs, and the Fat Monarch dumps his refuse straight onto your seal!"',
-            nextSuccess: 'wis_rattle',
-            nextFail: 'boss_dismiss'
-          },
-          {
-            statGate: { stat: 'cha', rating: 4, label: 'challenge its oath' },
-            text: '💬 "How can a blindfolded Warden guard a gate when you don\'t even know who sits on the throne above you?"',
-            nextSuccess: 'cha_stall',
-            nextFail: 'boss_dismiss'
-          },
-          { text: '⚔ "Step aside—I\'m going down." (Begin Boss Fight)', exitAction: () => { SceneEngine.clear(); startCombat('auditor_boss'); } },
-          { text: '🚪 Step back from the singing stone arch to prepare', exitAction: () => { SceneEngine.clear(); presentPathways('You step back from the humming stone arch.'); } }
-        ]
-      },
-      wis_rattle: {
-        text: `"WHAT?! THE SURFACE PRIESTS HARVEST THE BREATH OF THE DEEP?! NO... THE SEAL IS CRACKING FROM ABOVE! MY SCALES—THEY ARE SHAKING!"`,
-        choices: [{ text: '⚔ Strike while the Warden is shaken! (Enemies start -8 Manergy!)', exitAction: () => { SceneEngine.clear(); startCombat('auditor_boss', { enemyMnPenalty: 8, openerNote: 'WIS Truth Exposed: Enemies start -8 Manergy!' }); } }]
-      },
-      cha_stall: {
-        text: `"A NEW DYNASTY?! FOUR CENTURIES ALREADY?! ...HOLD, GUARD—WAIT—MY BLINDFOLD WAS NEVER MEANT TO BE REMOVED, YET—"`,
-        choices: [{ text: '⚔ Seize the opening! (Start with +7 Block & Foes Rattled 2T!)', exitAction: () => { SceneEngine.clear(); startCombat('auditor_boss', { startBlock: 7, startRattled: true, openerNote: 'CHA Doubt Sown: +7 Block & Foes Rattled!' }); } }]
-      },
-      boss_dismiss: {
-        text: `"WORDS MEAN NOTHING TO STONE. TURN BACK OR BE SEALED FOREVER."`,
-        choices: [{ text: '⚔ Confront The Blind Warden!', exitAction: () => { SceneEngine.clear(); startCombat('auditor_boss'); } }]
+  auditor_boss: () => {
+    const ev = getWardenEvidence();
+    const used = state.flags.wardenProofs || {};
+    state.flags.wardenProofs = used;
+
+    const buildBossOpts = (extra = {}) => {
+      const opts = { ...extra };
+      const notes = [];
+      if (used.kitchen) { opts.startRattled = true; opts.addGreaseTile = true; notes.push('🥐 Kitchen Proof: Foes Rattled & Tile 2 Grease!'); }
+      if (used.cellblocks) { opts.soloBoss = true; opts.bossSoundZero = true; notes.push('📜 Cellblock Proof: Guard quit (1v1) & Sound 0/3!'); }
+      if (used.crypts) { opts.enemyMnPenalty = (opts.enemyMnPenalty || 0) + 12; notes.push('🌿 Crypt Proof: Warden starts -12 MN!'); }
+      if (extra.openerNote) notes.push(extra.openerNote);
+      if (notes.length) opts.openerNote = notes.join(' | ');
+      return opts;
+    };
+
+    const launchBoss = (extra = {}) => {
+      SceneEngine.clear();
+      startCombat('auditor_boss', buildBossOpts(extra));
+    };
+
+    const proofCount = (used.kitchen ? 1 : 0) + (used.cellblocks ? 1 : 0) + (used.crypts ? 1 : 0);
+
+    return {
+      speaker: 'The Blind Warden',
+      tag: `Chapter I Climax • Active Proofs: ${proofCount}`,
+      start: 'summons',
+      nodes: {
+        summons: {
+          beats: [
+            {
+              text: `"HALT, TRESPASSER. A FOUR-HUNDRED-YEAR BRASS SEAL... AND A SINGING CHIME SMELLING STRONGLY OF PICKLE BRINE?"`,
+              replies: ['💬 "Brother Gregory sends his regards. Open the Gate."', '💬 "Who are you? Do you work for the Fat Monarch?"']
+            }
+          ],
+          text: `"I SERVE NO SURFACE GLUTTON. NONE MAY DESCEND PAST THIS ARCH—THE STARVED ONE BELOW MUST STAY SEALED!"${proofCount ? `<br><br><em style="color:var(--gold);">★ ${proofCount} Evidence Proof(s) already rattled the Warden!</em>` : ''}`,
+          choices: [
+            ...(ev.kitchen && !used.kitchen ? [{
+              arcTag: 'KITCHEN PROOF',
+              text: '🥐 Slap the Royal Kitchen Note onto its scales: "The Fat Monarch dumps 300 gooseberry strudels a week straight onto your seal!"',
+              effect: () => { used.kitchen = true; gainXP(25); },
+              next: 'proof_kitchen'
+            }] : []),
+            ...(ev.cellblocks && !used.cellblocks ? [{
+              arcTag: 'CELLBLOCK PROOF',
+              text: '📜 Read the 400-Year Builder Charter aloud: "Your charter expired four centuries ago—and your Pit Guard isn\'t even on payroll!"',
+              effect: () => { used.cellblocks = true; gainXP(25); },
+              next: 'proof_cellblocks'
+            }] : []),
+            ...(ev.crypts && !used.crypts ? [{
+              arcTag: 'CRYPT PROOF',
+              text: '🌿 Present the Church Harvester Manifest: "Surface inquisitors have been scraping your glowing moss and selling it as altar incense!"',
+              effect: () => { used.crypts = true; gainXP(25); },
+              next: 'proof_crypts'
+            }] : []),
+            {
+              statGate: { stat: 'wis', rating: 4, label: 'spot acoustic flaw' },
+              text: '👁 "Your blindfold forces you to hunt by sound—staying quiet turns your seal against you!"',
+              nextSuccess: 'wis_rattle',
+              nextFail: 'boss_dismiss'
+            },
+            {
+              statGate: { stat: 'cha', rating: 4, label: 'challenge its oath' },
+              text: '💬 "Four centuries in the dark, and you never once checked if the ceiling was leaking?"',
+              nextSuccess: 'cha_stall',
+              nextFail: 'boss_dismiss'
+            },
+            { text: `⚔ "Step aside—I'm going down." (Begin Boss Fight${proofCount ? ` with ${proofCount} Proof Bonus!` : ''})`, exitAction: () => launchBoss() },
+            { text: '🚪 Step back to prepare or gather more Evidence', exitAction: () => { SceneEngine.clear(); presentPathways('You step back from the humming brass arch.'); } }
+          ]
+        },
+        proof_kitchen: {
+          text: `"GOOSEBERRY STRUDELS?! ON A CONTAINMENT SEAL?! MY SCALES ARE STICKY WITH ROYAL GRAVY! THIS IS AN ABOMINATION!" <em>(All foes start Rattled 2T & Tile 2 spawns a Grease Slick!)</em>`,
+          choices: [
+            { text: '📜 Present another Proof or press the advantage →', next: 'summons' },
+            { text: '⚔ Strike while the Warden sputters!', exitAction: () => launchBoss() }
+          ]
+        },
+        proof_cellblocks: {
+          text: `"EXPIRED?! IMPOSSIBLE!" Behind the Warden, the Pit Guard squints at the charter, mutters "Four hundred years without dental? I'm out," and walks straight off the corridor! <em>(1-on-1 Boss Duel & Sound Lock starts at 0/3 Quiet!)</em>`,
+          choices: [
+            { text: '📜 Present another Proof or press the advantage →', next: 'summons' },
+            { text: '⚔ Duel The Blind Warden 1-on-1!', exitAction: () => launchBoss() }
+          ]
+        },
+        proof_crypts: {
+          text: `"THE SURFACE CLERGY ARE BOTTLING THE BREATH OF THE DEEP?! NO... THE SEALS ARE CRACKING FROM ABOVE! MY RESOLVE—SHATTERING..." <em>(The Blind Warden starts at -12 Manergy — primed for Spare or Shatter!)</em>`,
+          choices: [
+            { text: '📜 Present another Proof or press the advantage →', next: 'summons' },
+            { text: '⚔ Confront the shaken Warden!', exitAction: () => launchBoss() }
+          ]
+        },
+        wis_rattle: {
+          text: `"CLEVER MORTAL... YOU HEAR THE SILENCE BETWEEN THE STONES. YET DUTY DEMANDS BLOOD!"`,
+          choices: [{ text: '⚔ Begin Fight (Enemies start -6 Manergy & Sound Lock 0/3!)', exitAction: () => launchBoss({ enemyMnPenalty: 6, bossSoundZero: true, openerNote: 'WIS Quiet Opening: -6 MN & Sound 0/3!' }) }]
+        },
+        cha_stall: {
+          text: `"A NEW DYNASTY?! FOUR CENTURIES ALREADY?! ...HOLD—MY BLINDFOLD WAS NEVER MEANT TO SLIP, YET—"`,
+          choices: [{ text: '⚔ Seize the opening! (+7 Opening Block & Foes Rattled 2T!)', exitAction: () => launchBoss({ startBlock: 7, startRattled: true, openerNote: 'CHA Doubt Sown: +7 Block & Foes Rattled!' }) }]
+        },
+        boss_dismiss: {
+          text: `"WORDS MEAN NOTHING TO STONE. TURN BACK OR BE SEALED FOREVER."`,
+          choices: [{ text: '⚔ Confront The Blind Warden!', exitAction: () => launchBoss() }]
+        }
       }
-    }
-  }),
+    };
+  },
 
   // 5. ROCCO'S MULTI-VISIT COMPANION STORY ARC (Split into Punchy Exchanges!)
   ted_arc: (ctx) => {
@@ -601,69 +690,91 @@ const DIALOGUE_TREES = {
     const isCamp = !!ctx.inCamp;
 
     if (stage === 0) {
+      const hasSeal = !!state.flags.has_brass_seal;
+      const commitM2 = (choiceId, msg, extraFn = null) => {
+        state.flags.met_gregory = true;
+        const cd = getChainData('m2_chime');
+        cd.committedChoice = choiceId;
+        if (!cd.seenSteps.includes(0)) cd.seenSteps.push(0);
+        g.arcStage = 1;
+        bondComp('gregory', 1);
+        if (extraFn) extraFn();
+        if (typeof syncMainQuestEntry === 'function') syncMainQuestEntry();
+        if (typeof updateHUD === 'function') updateHUD();
+        SceneEngine.clear();
+        showToast(msg);
+        if (state.activeChain?.id === 'm2_chime') advanceActiveChain();
+        else presentPathways('Brother Gregory rolls his barrel excitedly behind you.');
+      };
       return {
-        speaker: 'Rocco',
-        tag: `Companion Arc 1/3 • Bond ${t.bond}/2`,
-        start: 'standoff',
+        speaker: 'Brother Gregory',
+        tag: `Main Chain 1/5 • The Confused Confessional`,
+        start: 'barrel',
         nodes: {
-          standoff: {
+          barrel: {
             beats: [
               {
-                text: `"Easy there, tall-stuff. One more step and this blunderbuss turns your kneecaps into confetti."`,
-                replies: ['💬 "Whoa—a rat with a brass blunderbuss?"', '💬 "Easy, I\'m not a royal guard!"']
+                text: `"Oh! Blessings upon your—uh—remarkably damp boots! Don't mind the pickle barrel; monastic canon considers any oak cylinder over three feet tall a <strong>mobile cloister</strong>."`,
+                replies: [
+                  hasSeal ? '💬 "Old Mags sent me—and I got your Brass Seal back from the Jailer!"' : '💬 "Old Mags sent me looking for you! You know how to open the Warden\'s Gate?"',
+                  '💬 "Are you hiding in vinegar because of the Royal Jailer?"'
+                ]
+              },
+              {
+                text: hasSeal
+                  ? `"WAIT—you actually pried my <strong>Warden's Brass Seal</strong> away from that Form-42-B menace?! Then help me escort my barrel down this catacomb—I hid my <strong>🔔 Singing Chime</strong> in the resonant alcove ahead!"`
+                  : `"Strictly speaking, it is <em>dill-scented contemplation</em>! That goblin in <strong>The Old Cellblocks</strong> took my Brass Seal, but I stashed my <strong>🔔 Singing Chime</strong> right down this humming catacomb! Escort me there and it's yours!"`,
+                replies: ['💬 "Let\'s go grab that Chime, Gregory."', '💬 "Wait—why is the stone humming?"']
               }
             ],
-            text: `"Nobody gave Rocco a fair share of soup upstairs, so I'm not feeling charitable down here. State your business."`,
-            choices: [
-              { text: '🤔 "Wait—the Fat Monarch threw you down the chute over soup?"', next: 'gravy_story' },
-              {
-                text: '🌿 Hold out 1 Blue Moss peacefully (+1 Bond)',
-                disabled: state.mossBag.blue < 1,
-                effect: () => { state.mossBag.blue--; state.flags.spared_gun_rat = true; t.arcStage = 1; bondComp('ted', 1); gainXP(25); },
-                next: 'moss_accept'
-              },
-              {
-                statGate: { stat: 'cha', rating: 3, label: 'banter' },
-                text: '💬 "Between us, his roast duck was dry anyway. What else is he hoarding up there?"',
-                onSuccess: () => { state.flags.spared_gun_rat = true; t.arcStage = 1; bondComp('ted', 1); gainXP(25); },
-                nextSuccess: 'banter_win',
-                onFail: () => damageHero(4),
-                nextFail: 'banter_fail'
-              },
-              { text: '🚪 Back away slowly', next: 'END' }
-            ]
-          },
-          gravy_story: {
-            text: `"I chewed <em>one</em> tiny hole into the Royal Larder! Suddenly it's 'treason' and 'call the guards.' If you've got moss or decent manners, maybe we don't shoot each other."`,
+            text: `"Just settle one urgent theological question before we walk: if blue wall-moss glows in the dark, does eating it break a vow of fasting?" <em>(Your choice locks permanently!)</em>`,
             choices: [
               {
-                text: '🌿 Toss him 1 Blue Moss (+1 Bond • Unlocks The Rat Market)',
-                disabled: state.mossBag.blue < 1,
-                effect: () => { state.mossBag.blue--; state.flags.spared_gun_rat = true; t.arcStage = 1; bondComp('ted', 1); gainXP(25); },
-                next: 'moss_accept'
+                statGate: { stat: 'wis', rating: 3, label: 'theological ruling' },
+                text: '👁 "If it grows on stone rather than soil, monastic canon classifies it as mineral—fasting intact."',
+                onSuccess: () => gainXP(25),
+                nextSuccess: 'debate_win',
+                nextFail: 'debate_fail'
               },
               {
-                statGate: { stat: 'cha', rating: 3, label: 'win him over' },
-                text: '💬 "Anyone brave enough to raid the Royal Larder is a friend of mine."',
-                onSuccess: () => { state.flags.spared_gun_rat = true; t.arcStage = 1; bondComp('ted', 1); gainXP(25); },
-                nextSuccess: 'banter_win',
-                onFail: () => damageHero(4),
-                nextFail: 'banter_fail'
+                text: '🌿 Offer him 1 Blue Moss to "inspect spiritually" (+1 extra Bond at Alcove)',
+                disabled: state.mossBag.blue < 1,
+                effect: () => { state.mossBag.blue--; gainXP(25); },
+                next: 'moss_gift'
               },
-              { text: '🚪 Leave him be for now', next: 'END' }
+              ...(isPriest ? [{
+                classTag: 'PRIEST',
+                text: state.hero.classId === 'true_priest'
+                  ? '✝ "Mercy comes before fasting, brother. Eat, survive, and lead the way."'
+                  : '🔥 "The high clergy burned brighter things than moss. Eat it and march for G-O-D."',
+                effect: () => gainXP(25),
+                next: 'priest_kin'
+              }] : []),
+              {
+                text: '🔔 "Skip the sermon—let\'s march down the catacomb!"',
+                next: 'quick_march'
+              }
             ]
           },
-          moss_accept: {
-            text: `"Huh. Fresh blue stuff, too. Alright, boss—tell the boys behind the iron grate that Rocco sent you; they'll open <strong>The Rat Market</strong>."`,
-            choices: [{ text: '🤝 "See you around, Rocco." (Continue)', next: 'END' }]
+          debate_win: {
+            text: `"A <em>mineral</em>! Brilliant! Lead on—I'll roll right behind you and shield you if the moss-crawlers jump us!"`,
+            choices: [{ text: '▲ Escort Gregory into the Humming Catacomb →', exitAction: () => commitM2('mineral', '✝ Gregory delighted! (+1 extra Bond at Alcove)') }]
           },
-          banter_win: {
-            text: `"Ha! Finally someone with taste. Tell the boys behind the iron grate that Rocco cleared your name—they'll open <strong>The Rat Market</strong> for you."`,
-            choices: [{ text: '🤝 "Appreciate it, Rocco." (Continue)', next: 'END' }]
+          debate_fail: {
+            text: `"Hmm... that sounds suspiciously like turnip-based heresy. Still, I'd rather not face those crawlers alone—lead on!"`,
+            choices: [{ text: '▲ Escort Gregory into the Humming Catacomb →', exitAction: () => commitM2('quick', '✝ Gregory rolls cautiously behind you.') }]
           },
-          banter_fail: {
-            text: `"Don't butter me up, surface-slick!" <em>(BOOM! A warning blast grazes your boot for -4 HP.)</em>`,
-            choices: [{ text: '🏃 Retreat down the hall', next: 'END' }]
+          moss_gift: {
+            text: `"<em>(crunch)</em> Tastes like minty chalk and high-altar smoke! Lead on—I've got your back!"`,
+            choices: [{ text: '▲ Escort Gregory into the Humming Catacomb →', exitAction: () => commitM2('moss', '🌿 Gregory cheered up! (+1 extra Bond at Alcove)') }]
+          },
+          priest_kin: {
+            text: `"You wear the collar! After what the high clergy became, walking the dark beside a true soul... lead on, friend!"`,
+            choices: [{ text: '▲ Escort Gregory into the Humming Catacomb →', exitAction: () => commitM2('priest', '✝ Kindred spirit! (+1 extra Bond at Alcove)') }]
+          },
+          quick_march: {
+            text: `"Fair enough! Keep your ears peeled—the Church harvesters patrol right past the next niche!"`,
+            choices: [{ text: '▲ Escort Gregory into the Humming Catacomb →', exitAction: () => commitM2('quick', '✝ Heading down the Humming Catacomb!') }]
           }
         }
       };
@@ -922,7 +1033,7 @@ const DIALOGUE_TREES = {
               {
                 arcTag: 'FELLOWSHIP',
                 text: '✝ "To true fellowship—and to uncovering what sleeps beneath the palace."',
-                effect: () => { g.arcStage = 3; healHero(8, 8); gainXP(35); if (state.leads < 5) awardNextLead(); },
+                effect: () => { g.arcStage = 3; healHero(8, 8); gainXP(35); awardNextLead('lead_rubbing'); },
                 next: 'fellow_end'
               }
             ]
