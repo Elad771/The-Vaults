@@ -2336,6 +2336,7 @@ function renderCombatUI() {
   const legEl = document.getElementById('combat-corridor-legend');
   if (legEl) {
     const activeD = (typeof getDistrictById === 'function' && getDistrictById(c.districtRule || state.currentDistrict)) || null;
+    const sw = document.getElementById('stage-wrap'); if (sw) sw.dataset.district = c.districtRule || state.currentDistrict || 'sluices';
     const tBadges = Object.entries(c.terrain || {}).map(([tN, tK]) => {
       const td = typeof TERRAIN_TYPES !== 'undefined' ? TERRAIN_TYPES[tK] : null;
       if (!td) return '';
@@ -2426,27 +2427,25 @@ function renderCombatUI() {
 
       unitHtml = `
         <div class="enemy-unit enemy-stage-actor ${isT ? 'targeted' : ''} ${isAct ? 'acting-enemy' : ''} ${en.mn <= 0 ? 'demoralized-unit' : ''} ${en.isBoss ? 'is-boss-actor' : ''}" data-uid="${en.uid}" onclick="event.stopPropagation(); selectEnemy('${en.uid}')">
-          <div class="enemy-head-plate">
-            <div class="enemy-ap-row" data-tt-title="Enemy AP (${plan.ap} AP)" data-tt-body="${apStateTip}">
-              <span class="e-ap-lbl ${plan.mnState}">⚡${plan.ap}</span>
-              <span class="intent-badge ${intCls}" data-tt-title="Upcoming Turn (Range ${rSpan})" data-tt-body="${intBody}">${intTxt}</span>
-            </div>
-            ${spareBtnHtml}
-          </div>
-          <div class="enemy-sprite-stage ${enemyFaceCls}">
-            ${isT ? '<span class="target-ring-floor"></span>' : ''}
-            ${svgEnemy(en.sprite)}
-          </div>
-          <div class="enemy-foot-plate">
+          <div class="enemy-above-plate">
             <div class="efp-top">
               <span class="enemy-name">${isT ? '🎯 ' : ''}${en.name}</span>
               <span class="dist-chip" data-tt-title="Distance &amp; Enemy Range" data-tt-body="Dist ${dFromHero} away. Attacks at ${rSpan}.">D${dFromHero}•${rSpan}</span>
+            </div>
+            <div class="enemy-ap-row" data-tt-title="Enemy AP (${plan.ap} AP)" data-tt-body="${apStateTip}">
+              <span class="e-ap-lbl ${plan.mnState}">⚡${plan.ap}</span>
+              <span class="intent-badge ${intCls}" data-tt-title="Upcoming Turn (Range ${rSpan})" data-tt-body="${intBody}">${intTxt}</span>
             </div>
             <div class="efp-bars">
               <div class="efp-bar-row"><div class="efp-bar"><div style="background:var(--crimson); width:${(en.hp/en.maxHp)*100}%;"></div></div><span class="efp-num">${en.hp}</span></div>
               <div class="efp-bar-row"><div class="efp-bar"><div style="background:var(--moss); width:${en.maxMn ? (en.mn/en.maxMn)*100 : 0}%;"></div></div><span class="efp-num mn">${en.mn}</span></div>
             </div>
             ${(en.block > 0 || en.buffs.length) ? `<div class="buff-tray efp-buffs">${en.block > 0 ? `<span class="buff-pill good">🛡${en.block}</span>` : ''}${en.buffs.map(b => `<span class="buff-pill ${b.kind}" data-tt-title="${b.name}" data-tt-body="${b.turns < 90 ? b.turns + 'T left' : 'Active'}">${b.icon}</span>`).join('')}</div>` : ''}
+            ${spareBtnHtml}
+          </div>
+          <div class="enemy-sprite-stage ${enemyFaceCls}">
+            ${isT ? '<span class="target-ring-floor"></span>' : ''}
+            ${svgEnemy(en.sprite)}
           </div>
         </div>
       `;

@@ -784,10 +784,10 @@ function renderTrapScene(trap, mode, actions) {
 // 5. GENERIC INTERACTIVE ACTIVITY SCENE BUILDER
 function renderActivityScene(sceneId, title, bgExtra, hotspots, showHero = true) {
   const heroMarkup = showHero
-    ? `<g transform="translate(165, 250) scale(1.04)">${stripSvgWrap(svgHero(state.hero.classId, state.hero.raceId, state.hero.equip))}</g>`
+    ? `<g transform="translate(170, 272) scale(1.08)">${stripSvgWrap(svgHero(state.hero.classId, state.hero.raceId, state.hero.equip))}</g>`
     : '';
   const compMarkup = (showHero && state.activeCompanion && state.companions[state.activeCompanion]?.bonded)
-    ? `<g transform="translate(252, 262) scale(0.80)">${stripSvgWrap(svgCompanion(state.activeCompanion))}</g>`
+    ? `<g transform="translate(256, 280) scale(0.82)">${stripSvgWrap(svgCompanion(state.activeCompanion))}</g>`
     : '';
   const bgSvg = `${basePipeRoomBg()}`;
   const fgSvg = `${bgExtra || ''}${heroMarkup}${compMarkup}`;

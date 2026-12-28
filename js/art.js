@@ -433,9 +433,9 @@ function svgEnemy(sprite) {
   const inner = stripSvgWrap(raw);
   const flipSet = new Set(['ogre', 'crawler', 'brute', 'spitter', 'sniper', 'clerk', 'zealot']);
   const imgG = flipSet.has(sprite)
-    ? `<g transform="scale(-1,1)"><image href="assets/art/enemies/${sprite}.webp" x="-44" y="-44" width="88" height="88" preserveAspectRatio="xMidYMid meet" onload="this.parentNode.parentNode.querySelector('.svg-fb')?.remove()" onerror="this.parentNode.remove()"/></g>`
-    : `<image href="assets/art/enemies/${sprite}.webp" x="-44" y="-44" width="88" height="88" preserveAspectRatio="xMidYMid meet" onload="this.parentNode.querySelector('.svg-fb')?.remove()" onerror="this.remove()"/>`;
-  return `<svg viewBox="-45 -45 90 90"><ellipse cx="0" cy="40" rx="28" ry="6.5" fill="rgba(4,7,12,0.62)"/><g class="svg-fb">${inner}</g><g class="webp-actor">${imgG}</g></svg>`;
+    ? `<g transform="scale(-1,1)"><image href="assets/art/enemies/${sprite}.webp" x="-44" y="-44" width="88" height="88" preserveAspectRatio="xMidYMax meet" onload="this.closest('svg')?.querySelector('.svg-fb')?.remove()" onerror="this.parentNode.remove()"/></g>`
+    : `<image href="assets/art/enemies/${sprite}.webp" x="-44" y="-44" width="88" height="88" preserveAspectRatio="xMidYMax meet" onload="this.closest('svg')?.querySelector('.svg-fb')?.remove()" onerror="this.remove()"/>`;
+  return `<svg viewBox="-45 -45 90 90"><ellipse cx="0" cy="42" rx="30" ry="7" fill="rgba(4,7,12,0.72)"/><g class="svg-fb">${inner}</g><g class="webp-actor">${imgG}</g></svg>`;
 }
 
 function svgIcon(k) {

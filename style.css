@@ -1967,3 +1967,63 @@
     .enemy-stage-actor.is-boss-actor .enemy-sprite-stage { width: 92px; height: 92px; }
     .terrain-plate { height: 56px !important; }
   }
+
+  /* ==================== MILESTONE 9.3.3: GROUNDED COMBAT, ABOVE-HEAD PLATES & AMBIENT BLEND ==================== */
+  /* District-matched ambient lighting so studio-lit WebP sprites sit naturally inside the dungeon */
+  .webp-actor {
+    filter: brightness(0.84) contrast(1.08) sepia(0.14) saturate(0.92) drop-shadow(0 6px 8px rgba(0, 0, 0, 0.72));
+  }
+  #stage-wrap[data-district="crypts"] .webp-actor,
+  #stage-wrap[data-district="cellblocks"] .webp-actor {
+    filter: brightness(0.82) contrast(1.08) saturate(0.88) hue-rotate(-6deg) drop-shadow(0 6px 8px rgba(0, 0, 0, 0.75));
+  }
+  #stage-wrap[data-district="foundry"] .webp-actor {
+    filter: brightness(0.86) contrast(1.10) sepia(0.22) saturate(1.05) drop-shadow(0 6px 8px rgba(0, 0, 0, 0.75));
+  }
+
+  /* Push thought bubble below combat HUD when combat is active */
+  .combat-arena.active ~ .stage-topleft-stack,
+  #stage-wrap:has(.combat-arena.active) .stage-topleft-stack {
+    top: 92px;
+  }
+
+  /* Monster Above-Head Info Plate -> Feet sit directly on flagstones & terrain plates! */
+  .enemy-above-plate {
+    width: 100%; max-width: 162px;
+    background: rgba(11, 16, 25, 0.88);
+    backdrop-filter: blur(3px);
+    border: 1px solid var(--border-hi);
+    border-radius: 6px; padding: 3px 6px 4px;
+    display: flex; flex-direction: column; gap: 2px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.72);
+    z-index: 5; margin-bottom: -4px;
+  }
+  .enemy-stage-actor.targeted .enemy-above-plate {
+    border-color: var(--gold);
+    box-shadow: 0 0 0 1.5px rgba(224, 168, 75, 0.45), 0 4px 14px rgba(0, 0, 0, 0.8);
+  }
+  .enemy-above-plate .enemy-ap-row {
+    background: transparent; border: none; padding: 0; box-shadow: none;
+  }
+  .enemy-sprite-stage {
+    width: 124px !important; height: 124px !important;
+    margin: 0 0 -2px !important;
+  }
+  .enemy-stage-actor.is-boss-actor .enemy-sprite-stage {
+    width: 146px !important; height: 146px !important;
+  }
+
+  /* Better-integrated floor terrain plates: recessed into the flagstones */
+  .terrain-plate {
+    left: 6% !important; right: 6% !important; bottom: 10px !important; height: 64px !important;
+    opacity: 0.90 !important;
+    filter: brightness(0.84) contrast(1.06) drop-shadow(0 3px 6px rgba(0, 0, 0, 0.75));
+  }
+  .lane-tile::before {
+    bottom: 14px !important; height: 18px !important;
+    border-color: rgba(148, 163, 184, 0.10) !important;
+  }
+  .terrain-chip {
+    bottom: 16px !important; left: 50% !important; transform: translateX(-50%);
+    opacity: 0.92;
+  }
