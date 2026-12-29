@@ -297,6 +297,25 @@ const TitleMusic = (() => {
     }
   }
 
+  let inCourt = false;
+
+  function isOpeningScreenActive() {
+    const onTitle = document.getElementById('screen-title')?.classList.contains('active');
+    const onCreate = document.getElementById('screen-create')?.classList.contains('active');
+    return !!(onTitle || onCreate);
+  }
+
+  function shouldPlayHere() {
+    const onTitle = document.getElementById('screen-title')?.classList.contains('active');
+    const onCreate = document.getElementById('screen-create')?.classList.contains('active');
+    return !!(onTitle || (onCreate && !inCourt));
+  }
+
+  function syncOpeningCornerVisibility() {
+    const corner = document.getElementById('opening-settings-corner');
+    if (corner) corner.style.display = isOpeningScreenActive() ? 'inline-flex' : 'none';
+  }
+
   function updateHintUi() {
     const hint = document.getElementById('title-audio-hint');
     if (!hint) return;
@@ -306,14 +325,13 @@ const TitleMusic = (() => {
   }
 
   function start() {
-    const onTitle = document.getElementById('screen-title')?.classList.contains('active');
-    if (!onTitle) return;
+    if (!shouldPlayHere()) return;
     const c = ensureCtx();
     if (!c) return;
     if (c.state === 'suspended') {
       c.resume().then(() => {
         pendingUnlock = false;
-        beginLoop();
+        if (shouldPlayHere()) beginLoop();
         updateHintUi();
       }).catch(() => {
         pendingUnlock = true;
@@ -348,9 +366,16 @@ const TitleMusic = (() => {
     updateHintUi();
   }
 
+  function onCreationView() {
+    inCourt = false;
+    syncOpeningCornerVisibility();
+    if (!muted && !playing) start();
+  }
+
   function setMuted(isMuted) {
     muted = !!isMuted;
     applyGain(0.2);
+    if (!muted && shouldPlayHere() && !playing) start();
     syncSettingsUI();
     updateHintUi();
   }
@@ -360,6 +385,12 @@ const TitleMusic = (() => {
     if (!Number.isNaN(nv)) volume = nv;
     applyGain(0.12);
     syncSettingsUI();
+  }
+
+  function readGameMusicMuted() {
+    const gmBtn = document.getElementById('btn-music-toggle');
+    if (typeof AudioEngine !== 'undefined' && typeof AudioEngine.musicMuted === 'boolean') return AudioEngine.musicMuted;
+    return !!(gmBtn && (gmBtn.textContent.includes('🔇') || gmBtn.classList.contains('muted')));
   }
 
   function syncSettingsUI() {
@@ -384,64 +415,72 @@ const TitleMusic = (() => {
       gmBtn.dataset._tmInit = '1';
       gmBtn.addEventListener('click', () => {
         setTimeout(() => {
-          const off = gmBtn.textContent.includes('🔇') || gmBtn.classList.contains('muted') || (typeof AudioEngine !== 'undefined' && AudioEngine.musicMuted);
-          setMuted(!!off);
-        }, 20);
+          const gMuted = readGameMusicMuted();
+          if (gMuted !== muted) setMuted(gMuted);
+        }, 25);
       });
     }
   }
 
   function init() {
-    // Sync initial volume from existing slider
     const gVol = document.getElementById('vol-slider');
     if (gVol) {
       volume = Number(gVol.value) || 0.55;
       gVol.addEventListener('input', () => setVolume(gVol.value));
     }
 
-    // Wrap AudioEngine.startMusic so TitleMusic never overlaps game/court music
+    // Wrap AudioEngine.startMusic so TitleMusic fades out cleanly when Court / Explore / Battle starts
     if (typeof AudioEngine !== 'undefined' && typeof AudioEngine.startMusic === 'function' && !AudioEngine._tmWrapped) {
       const origStart = AudioEngine.startMusic.bind(AudioEngine);
       AudioEngine.startMusic = function(track) {
-        if (track && track !== 'title') stop();
+        if (track === 'court') { inCourt = true; stop(); }
+        else if (track && track !== 'title') { inCourt = false; stop(); }
         return origStart(track);
       };
       AudioEngine._tmWrapped = true;
     }
 
-    // Observe #screen-title active class so TitleMusic automatically starts & stops cleanly!
-    const titleEl = document.getElementById('screen-title');
-    if (titleEl && typeof MutationObserver !== 'undefined') {
-      const obs = new MutationObserver(() => {
-        if (titleEl.classList.contains('active')) {
-          stepIdx = 0;
-          start();
-        } else {
-          stop();
-          closeAllSettingsPopovers();
-        }
+    // Observe all 3 screens so TitleMusic continues seamlessly from Title -> Creation -> Backstories,
+    // stops cleanly in Game, and keeps the top-right Settings button visible across all opening screens!
+    const handleScreenChange = () => {
+      const onTitle = document.getElementById('screen-title')?.classList.contains('active');
+      const onGame = document.getElementById('screen-game')?.classList.contains('active');
+      if (onTitle) {
+        inCourt = false;
+        if (!playing && !muted) start();
+      } else if (onGame) {
+        inCourt = false;
+        stop();
+        closeAllSettingsPopovers();
+      }
+      syncOpeningCornerVisibility();
+      updateHintUi();
+    };
+
+    if (typeof MutationObserver !== 'undefined') {
+      ['screen-title', 'screen-create', 'screen-game'].forEach(sid => {
+        const el = document.getElementById(sid);
+        if (!el) return;
+        const obs = new MutationObserver(handleScreenChange);
+        obs.observe(el, { attributes: true, attributeFilter: ['class'] });
       });
-      obs.observe(titleEl, { attributes: true, attributeFilter: ['class'] });
     }
 
-    // Unlock Web Audio smoothly on first user gesture on Title Screen
     const unlockOnce = () => {
-      if (document.getElementById('screen-title')?.classList.contains('active') && !muted) {
+      if (shouldPlayHere() && !muted && (!ctx || ctx.state !== 'running' || !playing)) {
         start();
       }
     };
     window.addEventListener('pointerdown', unlockOnce, { passive: true });
     window.addEventListener('keydown', unlockOnce, { passive: true });
 
-    // Wire Title Settings popover audio controls directly to existing in-game controls
     const tmBtn = document.getElementById('btn-title-music');
     if (tmBtn) {
       tmBtn.addEventListener('click', () => {
+        const nextMuted = !muted;
+        setMuted(nextMuted);
         const gmBtn = document.getElementById('btn-music-toggle');
-        if (gmBtn) gmBtn.click();
-        else setMuted(!muted);
-        setMuted(!muted);
-        if (!muted) start();
+        if (gmBtn && readGameMusicMuted() !== nextMuted) gmBtn.click();
       });
     }
     const tsBtn = document.getElementById('btn-title-sfx');
@@ -463,11 +502,12 @@ const TitleMusic = (() => {
       });
     }
 
+    syncOpeningCornerVisibility();
     syncSettingsUI();
-    if (titleEl?.classList.contains('active')) start();
+    if (shouldPlayHere()) start();
   }
 
-  return { init, start, stop, setMuted, setVolume, isPlaying: () => playing };
+  return { init, start, stop, onCreationView, setMuted, setVolume, isPlaying: () => playing };
 })();
 
 function closeAllSettingsPopovers() {

@@ -208,7 +208,7 @@ const SceneEngine = (() => {
 
     const sceneBgUrl = typeof getSceneBgUrl === 'function' ? getSceneBgUrl(sceneId) : null;
     layer.innerHTML = `
-      ${sceneBgUrl ? `<img class="stage-bg-cover" src="${sceneBgUrl}" alt="" onerror="this.remove()">` : ''}
+      ${sceneBgUrl ? `<img class="stage-bg-cover art-fade ${(typeof ArtPreloader !== 'undefined' && ArtPreloader.isReady(sceneBgUrl)) ? 'is-ready' : ''}" src="${sceneBgUrl}" decoding="async" fetchpriority="high" alt="" onload="this.classList.add('is-ready')" onerror="this.remove()">` : ''}
       <svg viewBox="0 0 960 360" preserveAspectRatio="xMidYMid meet" width="100%" height="100%" class="scene-svg" style="position:relative; z-index:2; overflow:visible;">
         ${sceneBgUrl ? '' : `<g class="svg-fb">${bgSvg}</g>`}
         ${fgSvg}

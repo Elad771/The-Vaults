@@ -2584,3 +2584,25 @@
     .cc-choice-row { flex-direction: column; align-items: flex-start; gap: 6px; padding: 11px 12px; }
     .ccr-mods { justify-content: flex-start; }
   }
+
+  /* ==================== MILESTONE 9.3.7: SHARED OPENING SETTINGS & ZERO-FLASH ART FADE ==================== */
+  .opening-settings-corner {
+    position: fixed;
+    top: max(12px, env(safe-area-inset-top));
+    right: max(14px, env(safe-area-inset-right));
+    z-index: 95;
+  }
+  @media (max-width: 1140px) {
+    #screen-create { padding-top: 48px !important; }
+  }
+
+  .art-fade {
+    opacity: 0;
+    transition: opacity 0.18s ease-out;
+  }
+  .art-fade.is-ready {
+    opacity: 1 !important;
+  }
+  .stage-bg-cover.art-fade.is-ready {
+    opacity: 0.94 !important;
+  }

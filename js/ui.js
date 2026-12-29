@@ -117,6 +117,8 @@ const RACE_CARDS_UI = {
 
 function showCreate() {
   switchScreen('create');
+  if (typeof ArtPreloader !== 'undefined') ArtPreloader.preloadClassOpening(draft.classId);
+  if (typeof TitleMusic !== 'undefined' && typeof TitleMusic.onCreationView === 'function') TitleMusic.onCreationView();
   const st = previewStats();
   const pClsId = draft.classId === 'priest' ? 'true_priest' : draft.classId;
   const pCls = CLASSES[pClsId] || CLASSES.knight;
@@ -326,6 +328,7 @@ window.showPrologue = (classKey, frameIdx = 0) => {
   }).join('');
 
   const artKey = `${classKey}_${frameIdx + 1}`;
+  if (typeof ArtPreloader !== 'undefined') ArtPreloader.preloadClassOpening(classKey);
   const useWebp = (typeof ENABLE_BG_ART !== 'undefined' && ENABLE_BG_ART);
 
   document.getElementById('create-content').innerHTML = `
@@ -335,8 +338,8 @@ window.showPrologue = (classKey, frameIdx = 0) => {
     </div>
     <div class="prologue-card">
       <div class="prologue-art">
-        <div class="prologue-svg-fb">${f.svg}</div>
-        ${useWebp ? `<img class="prologue-png-overlay" src="assets/art/prologue/${artKey}.webp" alt="" onload="this.previousElementSibling?.remove()" onerror="this.remove()">` : ''}
+        <div class="prologue-svg-fb"${useWebp ? ' style="display:none"' : ''}>${f.svg}</div>
+        ${useWebp ? `<img class="prologue-png-overlay art-fade ${(typeof ArtPreloader !== 'undefined' && ArtPreloader.isReady(`assets/art/prologue/${artKey}.webp`)) ? 'is-ready' : ''}" src="assets/art/prologue/${artKey}.webp" decoding="async" fetchpriority="high" alt="" onload="this.classList.add('is-ready')" onerror="this.previousElementSibling?.setAttribute('style',''); this.remove()">` : ''}
       </div>
       <div class="prologue-caption">${f.caption}</div>
     </div>
@@ -352,6 +355,7 @@ window.showPrologue = (classKey, frameIdx = 0) => {
 
 window.showTrial = (finalClassId) => {
   AudioEngine.sfx.click(); AudioEngine.startMusic('court');
+  if (typeof ArtPreloader !== 'undefined') ArtPreloader.preloadNow(['assets/art/scenes/drop_zone.webp', 'assets/art/districts/sluices.webp', 'assets/art/enemies/crawler.webp']);
   draft.finalClassId = finalClassId;
   const cls = CLASSES[finalClassId], race = RACES[draft.raceId];
   const eq = { mainHand: cls.starterWeapon, offHand: cls.starterOffhand };
@@ -370,7 +374,7 @@ window.showTrial = (finalClassId) => {
             <rect x="0" y="0" width="800" height="288"/>
           </clipPath>
         </defs>
-        <g class="svg-fb">
+        <g class="svg-fb"${useCourtArt ? ' style="display:none"' : ''}>
           <rect x="0" y="0" width="800" height="325" fill="#151b26"/>
           <rect x="0" y="240" width="800" height="85" fill="#26201c"/>
           <rect x="530" y="60" width="160" height="180" rx="5" fill="#3b2226" stroke="#0b1017" stroke-width="3"/>
@@ -383,7 +387,7 @@ window.showTrial = (finalClassId) => {
           </g>
           <rect id="trapdoor" x="180" y="240" width="130" height="11" fill="#e0a84b" stroke="#0b1017" stroke-width="2.5"/>
         </g>
-        ${useCourtArt ? `<image href="assets/art/scenes/court.webp" x="0" y="0" width="800" height="325" preserveAspectRatio="xMidYMid slice" onload="this.closest('svg')?.querySelector('.svg-fb')?.remove()" onerror="this.remove()"/>` : ''}
+        ${useCourtArt ? `<image href="assets/art/scenes/court.webp" x="0" y="0" width="800" height="325" preserveAspectRatio="xMidYMid slice" onerror="this.closest('svg')?.querySelector('.svg-fb')?.setAttribute('style',''); this.remove()"/>` : ''}
         <polygon id="court-pit-open" points="198,255 276,255 262,292 174,292" fill="#05080f" stroke="#5e4414" stroke-width="2" opacity="0"/>
         <ellipse id="court-hero-shadow" cx="232" cy="272" rx="28" ry="6.5" fill="rgba(4,7,12,0.68)"/>
         <g clip-path="url(#court-chute-clip)">

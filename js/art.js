@@ -7,10 +7,157 @@ const ENABLE_PNG_TILES = true;      // Enabled: 8 Ch. I & II floor terrain plate
 
 const AVAILABLE_DISTRICT_ART = new Set(['cellblocks', 'crypts', 'foundry', 'sluices', 'square']);
 const AVAILABLE_SCENE_ART = new Set([
-  'auditor_boss', 'black_market', 'ch1_to_ch2_stairs', 'ch2_square_hub', 'drop_zone',
+  'auditor_boss', 'black_market', 'ch1_to_ch2_stairs', 'ch2_square_hub', 'court', 'drop_zone',
   'guardroom', 'iron_seam', 'm2_step5', 'ogre_toll',
   'paperwork', 'pipe_heist', 'reliquary', 'sanctuary', 'shrine'
 ]);
+const AVAILABLE_ENEMY_ART = new Set(['auditor', 'brute', 'clerk', 'crawler', 'ogre', 'sniper', 'spitter', 'zealot']);
+const AVAILABLE_TILE_ART = new Set(['brass_vent', 'grease', 'high_ground', 'low_ground', 'moss_mn', 'scorched', 'spikes', 'vent_hp']);
+const AVAILABLE_PROLOGUE_ART = new Set([
+  'knight_1', 'knight_2', 'knight_3',
+  'rogue_1', 'rogue_2', 'rogue_3',
+  'bard_1', 'bard_2', 'bard_3',
+  'priest_1', 'priest_2', 'true_priest_3', 'anti_priest_3'
+]);
+
+const ArtPreloader = (() => {
+  const cache = new Map();
+  const ready = new Set();
+  const bgQueue = [];
+  let activeBg = 0;
+  let bgStarted = false;
+
+  function loadOne(url, highPriority = false) {
+    if (!url) return;
+    if (cache.has(url)) return;
+    const img = new Image();
+    img.decoding = 'async';
+    if (highPriority && 'fetchPriority' in img) img.fetchPriority = 'high';
+    const done = () => {
+      ready.add(url);
+      if (typeof img.decode === 'function') img.decode().catch(() => {});
+    };
+    img.onload = done;
+    img.onerror = () => {};
+    img.src = url;
+    cache.set(url, img);
+    if (img.complete && img.naturalWidth > 0) done();
+  }
+
+  function pumpBg() {
+    while (activeBg < 3 && bgQueue.length > 0) {
+      const url = bgQueue.shift();
+      if (!url || cache.has(url)) continue;
+      activeBg++;
+      const img = new Image();
+      img.decoding = 'async';
+      const finish = (ok) => {
+        if (ok) {
+          ready.add(url);
+          if (typeof img.decode === 'function') img.decode().catch(() => {});
+        }
+        activeBg--;
+        setTimeout(pumpBg, 20);
+      };
+      img.onload = () => finish(true);
+      img.onerror = () => finish(false);
+      img.src = url;
+      cache.set(url, img);
+    }
+  }
+
+  function preloadNow(urls) {
+    (urls || []).forEach(u => loadOne(u, true));
+  }
+
+  function queueBg(urls) {
+    (urls || []).forEach(u => {
+      if (u && !cache.has(u) && !bgQueue.includes(u)) bgQueue.push(u);
+    });
+    pumpBg();
+  }
+
+  function preloadClassOpening(classKey) {
+    const urls = ['assets/art/scenes/court.webp', 'assets/art/scenes/drop_zone.webp'];
+    if (classKey === 'priest' || classKey === 'true_priest' || classKey === 'anti_priest') {
+      urls.unshift(
+        'assets/art/prologue/priest_1.webp',
+        'assets/art/prologue/priest_2.webp',
+        'assets/art/prologue/true_priest_3.webp',
+        'assets/art/prologue/anti_priest_3.webp'
+      );
+    } else if (classKey) {
+      urls.unshift(
+        `assets/art/prologue/${classKey}_1.webp`,
+        `assets/art/prologue/${classKey}_2.webp`,
+        `assets/art/prologue/${classKey}_3.webp`
+      );
+    }
+    preloadNow(urls);
+  }
+
+  function warmCoreAssets() {
+    if (bgStarted) return;
+    bgStarted = true;
+    const list = [
+      'assets/art/scenes/court.webp',
+      'assets/art/scenes/drop_zone.webp',
+      'assets/art/districts/sluices.webp',
+      'assets/art/scenes/sanctuary.webp',
+      'assets/art/enemies/crawler.webp',
+      'assets/art/enemies/ogre.webp',
+      'assets/art/enemies/sniper.webp',
+      'assets/art/enemies/brute.webp',
+      'assets/art/tiles/grease.webp',
+      'assets/art/tiles/vent_hp.webp',
+      'assets/art/tiles/spikes.webp',
+      'assets/art/tiles/high_ground.webp',
+      'assets/art/enemies/clerk.webp',
+      'assets/art/enemies/spitter.webp',
+      'assets/art/enemies/zealot.webp',
+      'assets/art/enemies/auditor.webp',
+      'assets/art/districts/cellblocks.webp',
+      'assets/art/districts/crypts.webp',
+      'assets/art/tiles/low_ground.webp',
+      'assets/art/tiles/moss_mn.webp',
+      'assets/art/secrets/loose_brick.webp',
+      'assets/art/secrets/royal_turnip.webp',
+      'assets/art/secrets/shrine_skull.webp',
+      'assets/art/secrets/gravy_boat.webp',
+      'assets/art/scenes/black_market.webp',
+      'assets/art/scenes/ogre_toll.webp',
+      'assets/art/scenes/pipe_heist.webp',
+      'assets/art/scenes/paperwork.webp',
+      'assets/art/scenes/guardroom.webp',
+      'assets/art/scenes/iron_seam.webp',
+      'assets/art/scenes/shrine.webp',
+      'assets/art/scenes/reliquary.webp',
+      'assets/art/scenes/m2_step5.webp',
+      'assets/art/scenes/auditor_boss.webp',
+      'assets/art/scenes/ch1_to_ch2_stairs.webp'
+    ];
+    queueBg(list);
+  }
+
+  function isReady(url) {
+    if (!url) return false;
+    if (ready.has(url)) return true;
+    const im = cache.get(url);
+    return !!(im && im.complete && im.naturalWidth > 0);
+  }
+
+  // Begin gentle background warm-up shortly after Title Screen paints
+  if (typeof window !== 'undefined') {
+    window.addEventListener('load', () => {
+      setTimeout(() => {
+        preloadClassOpening('knight');
+        warmCoreAssets();
+      }, 350);
+    });
+  }
+
+  return { preloadNow, queueBg, preloadClassOpening, warmCoreAssets, isReady };
+})();
 
 function getDistrictBgUrl(distId) {
   if (!ENABLE_BG_ART || !distId || !AVAILABLE_DISTRICT_ART.has(distId)) return null;
@@ -429,13 +576,15 @@ function svgEnemy(sprite) {
     </g></svg>`
   };
   const raw = map[sprite] || map.ogre;
-  if (!ENABLE_PNG_SPRITES) return raw;
+  if (!ENABLE_PNG_SPRITES || !AVAILABLE_ENEMY_ART.has(sprite)) return raw;
   const inner = stripSvgWrap(raw);
+  const url = `assets/art/enemies/${sprite}.webp`;
   const flipSet = new Set(['ogre', 'crawler', 'brute', 'spitter', 'sniper', 'clerk', 'zealot']);
+  const onErr = "this.closest('svg')?.querySelector('.svg-fb')?.setAttribute('style',''); this.remove();";
   const imgG = flipSet.has(sprite)
-    ? `<g transform="scale(-1,1)"><image href="assets/art/enemies/${sprite}.webp" x="-44" y="-44" width="88" height="88" preserveAspectRatio="xMidYMax meet" onload="this.closest('svg')?.querySelector('.svg-fb')?.remove()" onerror="this.parentNode.remove()"/></g>`
-    : `<image href="assets/art/enemies/${sprite}.webp" x="-44" y="-44" width="88" height="88" preserveAspectRatio="xMidYMax meet" onload="this.closest('svg')?.querySelector('.svg-fb')?.remove()" onerror="this.remove()"/>`;
-  return `<svg viewBox="-45 -45 90 90"><ellipse cx="0" cy="42" rx="30" ry="7" fill="rgba(4,7,12,0.72)"/><g class="svg-fb">${inner}</g><g class="webp-actor">${imgG}</g></svg>`;
+    ? `<g transform="scale(-1,1)"><image href="${url}" x="-44" y="-44" width="88" height="88" preserveAspectRatio="xMidYMax meet" onerror="${onErr}"/></g>`
+    : `<image href="${url}" x="-44" y="-44" width="88" height="88" preserveAspectRatio="xMidYMax meet" onerror="${onErr}"/>`;
+  return `<svg viewBox="-45 -45 90 90"><ellipse cx="0" cy="42" rx="30" ry="7" fill="rgba(4,7,12,0.72)"/><g class="svg-fb" style="display:none">${inner}</g><g class="webp-actor">${imgG}</g></svg>`;
 }
 
 function svgIcon(k) {
@@ -466,7 +615,7 @@ function svgIcon(k) {
     ore: `<svg viewBox="0 0 48 48"><polygon points="10,34 16,14 30,11 39,23 35,36 16,38" fill="#64748b" stroke="#0b1017" stroke-width="2.5"/><polygon points="18,22 28,16 33,24 24,31" fill="#cbd5e1" opacity="0.8"/><circle cx="29" cy="27" r="2.5" fill="#e0a84b"/></svg>`,
     part: `<svg viewBox="0 0 48 48"><path d="M14 34 Q12 16 24 11 Q36 16 34 34 Q24 39 14 34 Z" fill="#5e3a6e" stroke="#0b1017" stroke-width="2.5"/><path d="M19 26 Q24 18 29 26" fill="none" stroke="#38bdf8" stroke-width="3" stroke-linecap="round"/><circle cx="24" cy="30" r="3" fill="#a774e8"/></svg>`,
     sling: `<svg viewBox="0 0 48 48"><path d="M12 36 Q18 14 36 12" fill="none" stroke="#87502c" stroke-width="3.5" stroke-linecap="round"/><path d="M12 36 Q32 30 36 12" fill="none" stroke="#d4a373" stroke-width="2.5"/><ellipse cx="36" cy="12" rx="6" ry="4.5" fill="#64748b" stroke="#0b1017" stroke-width="2"/><circle cx="36" cy="12" r="2" fill="#fde047"/></svg>`,
-    gravy_boat: `<svg viewBox="0 0 48 48"><g class="svg-fb"><path d="M8 28 Q24 38 40 26 L44 18 Q24 23 6 18 Z" fill="#e0a84b" stroke="#0b1017" stroke-width="2"/><path d="M38 19 Q45 18 43 26 Q40 30 34 27" fill="none" stroke="#e0a84b" stroke-width="2.5"/><circle cx="24" cy="19" r="4.5" fill="#38bdf8"/></g>${ENABLE_PNG_SPRITES ? `<image href="assets/art/secrets/gravy_boat.webp" x="1" y="1" width="46" height="46" preserveAspectRatio="xMidYMid meet" onload="this.parentNode.querySelector('.svg-fb')?.remove()" onerror="this.remove()"/>` : ''}</svg>`,
+    gravy_boat: `<svg viewBox="0 0 48 48"><g class="svg-fb"${ENABLE_PNG_SPRITES ? ' style="display:none"' : ''}><path d="M8 28 Q24 38 40 26 L44 18 Q24 23 6 18 Z" fill="#e0a84b" stroke="#0b1017" stroke-width="2"/><path d="M38 19 Q45 18 43 26 Q40 30 34 27" fill="none" stroke="#e0a84b" stroke-width="2.5"/><circle cx="24" cy="19" r="4.5" fill="#38bdf8"/></g>${ENABLE_PNG_SPRITES ? `<image href="assets/art/secrets/gravy_boat.webp" x="1" y="1" width="46" height="46" preserveAspectRatio="xMidYMid meet" onerror="this.previousElementSibling?.setAttribute('style',''); this.remove()"/>` : ''}</svg>`,
     pack: `<svg viewBox="0 0 48 48"><rect x="11" y="14" width="26" height="24" rx="5" fill="#7c4a26" stroke="#0b1017" stroke-width="2.5"/><path d="M16 14 V10 Q24 6 32 10 V14" fill="none" stroke="#e0a84b" stroke-width="3"/><rect x="15" y="20" width="18" height="10" rx="2" fill="#5e361a" stroke="#e0a84b" stroke-width="1.8"/><circle cx="24" cy="25" r="2.2" fill="#fde047"/></svg>`,
     whistle: `<svg viewBox="0 0 48 48"><path d="M12 24 Q12 16 20 16 L36 16 L36 24 L26 24 Q24 34 17 34 Q12 34 12 24 Z" fill="#cbd5e1" stroke="#0b1017" stroke-width="2.5"/><circle cx="18" cy="25" r="3" fill="#0b1017"/><path d="M39 14 L43 10 M40 20 L45 20 M39 26 L43 30" stroke="#38bdf8" stroke-width="2.2" stroke-linecap="round"/></svg>`,
     bell: `<svg viewBox="0 0 48 48"><path d="M14 34 L18 16 Q24 9 30 16 L34 34 Z" fill="#e0a84b" stroke="#0b1017" stroke-width="2.5"/><line x1="11" y1="34" x2="37" y2="34" stroke="#fde047" stroke-width="3" stroke-linecap="round"/><circle cx="24" cy="38" r="3" fill="#38bdf8"/></svg>`
@@ -486,7 +635,7 @@ const AVAILABLE_SECRET_ART = new Set([
 ]);
 function pngSvgLayer(assetPath, x, y, w, h, svgFallback) {
   if (!ENABLE_PNG_SPRITES || !AVAILABLE_SECRET_ART.has(assetPath)) return `<g>${svgFallback}</g>`;
-  return `<g><g class="svg-fb">${svgFallback}</g><image href="${assetPath}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid meet" onload="this.parentNode.querySelector('.svg-fb')?.remove()" onerror="this.remove()"/></g>`;
+  return `<g><g class="svg-fb" style="display:none">${svgFallback}</g><image href="${assetPath}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid meet" onerror="this.previousElementSibling?.setAttribute('style',''); this.remove()"/></g>`;
 }
 
 const LEAD_ARTIFACTS = [
@@ -768,8 +917,9 @@ function renderStageBg() {
   const distId = state?.currentDistrict || 'sluices';
   const bgUrl = getDistrictBgUrl(distId);
   document.getElementById('stage-bg-svg').innerHTML = `
-    <g class="svg-fb">${renderDistrictBackdropSvg(distId)}</g>
-    ${bgUrl ? `<image href="${bgUrl}" x="0" y="0" width="960" height="360" preserveAspectRatio="xMidYMid slice" opacity="0.90" onload="this.parentNode.querySelector('.svg-fb')?.remove()" onerror="this.remove()"/><rect width="960" height="360" fill="rgba(6,10,16,0.24)"/>` : ''}
+    <rect width="960" height="360" fill="#0a0f16"/>
+    <g class="svg-fb"${bgUrl ? ' style="display:none"' : ''}>${renderDistrictBackdropSvg(distId)}</g>
+    ${bgUrl ? `<image href="${bgUrl}" x="0" y="0" width="960" height="360" preserveAspectRatio="xMidYMid slice" opacity="0.90" onerror="this.previousElementSibling?.setAttribute('style',''); this.remove()"/><rect width="960" height="360" fill="rgba(6,10,16,0.24)"/>` : ''}
   `;
 }
 
@@ -1111,7 +1261,11 @@ function svgTerrainPlate(tId) {
       <path d="M28 42 Q42 18 56 42 M66 42 Q80 12 94 42 M104 42 Q118 18 132 42" fill="#f97316" opacity="0.82" stroke="#fde047" stroke-width="1.4"/>
     </svg>`;
   }
-  return `<div class="terrain-plate">${svg}${ENABLE_PNG_TILES ? `<img src="${def.png.replace('.png', '.webp')}" class="terrain-plate-png" alt="" onload="this.previousElementSibling?.remove()" onerror="this.remove()"/>` : ''}</div>`;
+  const useWebpTile = ENABLE_PNG_TILES && AVAILABLE_TILE_ART.has(tId);
+  const tUrl = def.png.replace('.png', '.webp');
+  if (!useWebpTile) return `<div class="terrain-plate">${svg}</div>`;
+  const readyCls = ArtPreloader.isReady(tUrl) ? 'is-ready' : '';
+  return `<div class="terrain-plate"><span class="svg-fb" style="display:none">${svg}</span><img src="${tUrl}" class="terrain-plate-png art-fade ${readyCls}" decoding="async" alt="" onload="this.classList.add('is-ready')" onerror="this.previousElementSibling?.setAttribute('style',''); this.remove()"/></div>`;
 }
 
 /* ==================== M8.6 MACRO VERTICAL CROSS-SECTION (MONARCH -> STARVED GARDENER) ==================== */

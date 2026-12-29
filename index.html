@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>Oh No! The Fat Monarch Threw You to The Vaults! — M9.3.6 Cinematic Title, Soundtrack, Settings & Clean 2-Step Creation</title>
+<title>Oh No! The Fat Monarch Threw You to The Vaults! — M9.3.7 Seamless Creation Audio, Settings & Instant Preloaded Art</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -13,34 +13,34 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="assets/art/icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=m9_3_6">
+<link rel="stylesheet" href="style.css?v=m9_3_7">
 </head>
 <body>
+
+<!-- SHARED OPENING SETTINGS CORNER (Visible on Title, Character Creation, Backstories & Court) -->
+<div class="settings-wrap opening-settings-corner" id="opening-settings-corner">
+  <button type="button" class="btn btn-sm title-gear-btn" onclick="toggleSettingsPopover('title-settings-pop', event)" title="Settings, Audio &amp; Save">⚙ Settings</button>
+  <div id="title-settings-pop" class="settings-popover">
+    <div class="sp-head"><span>SETTINGS &amp; AUDIO</span><span class="title-ver-tag">v9.3.7</span></div>
+    <div class="sp-row-2">
+      <button type="button" class="btn btn-sm btn-moss" id="btn-title-music">🎵 Music: On</button>
+      <button type="button" class="btn btn-sm btn-moss" id="btn-title-sfx">🔊 SFX: On</button>
+    </div>
+    <label class="sp-vol-row">
+      <span>Volume</span>
+      <input type="range" id="title-vol-slider" min="0" max="1" step="0.05" value="0.55">
+    </label>
+    <div class="sp-divider"></div>
+    <button type="button" class="btn btn-sm sp-full-btn" id="btn-title-fs">⛶ Toggle Fullscreen</button>
+    <button type="button" class="btn btn-sm sp-full-btn" id="btn-title-import">💾 Save / Load JSON</button>
+    <button type="button" class="btn btn-sm sp-full-btn" id="btn-title-ach">🏆 Achievements</button>
+  </div>
+</div>
 
 <!-- ==================== TITLE SCREEN ==================== -->
 <div id="screen-title" class="screen active">
   <img class="title-bg-art" src="assets/art/title_bg.webp" alt="" onerror="this.remove()">
   <div class="title-bg-vignette"></div>
-
-  <!-- Top-Right Settings Gear (Hides Fullscreen, Mute, Volume, Save JSON & Achievements cleanly) -->
-  <div class="settings-wrap title-settings-corner">
-    <button type="button" class="btn btn-sm title-gear-btn" onclick="toggleSettingsPopover('title-settings-pop', event)" title="Settings, Audio &amp; Save">⚙ Settings</button>
-    <div id="title-settings-pop" class="settings-popover">
-      <div class="sp-head"><span>SETTINGS &amp; AUDIO</span><span class="title-ver-tag">v9.3.6</span></div>
-      <div class="sp-row-2">
-        <button type="button" class="btn btn-sm btn-moss" id="btn-title-music">🎵 Music: On</button>
-        <button type="button" class="btn btn-sm btn-moss" id="btn-title-sfx">🔊 SFX: On</button>
-      </div>
-      <label class="sp-vol-row">
-        <span>Volume</span>
-        <input type="range" id="title-vol-slider" min="0" max="1" step="0.05" value="0.55">
-      </label>
-      <div class="sp-divider"></div>
-      <button type="button" class="btn btn-sm sp-full-btn" id="btn-title-fs">⛶ Toggle Fullscreen</button>
-      <button type="button" class="btn btn-sm sp-full-btn" id="btn-title-import">💾 Save / Load JSON</button>
-      <button type="button" class="btn btn-sm sp-full-btn" id="btn-title-ach">🏆 Achievements</button>
-    </div>
-  </div>
 
   <!-- Frameless Floating Title Nestled in the Dark Vaulted Middle Band (Between Monarch & Gardener) -->
   <div class="title-center-crest">
@@ -260,17 +260,17 @@
 <div id="tooltip"></div>
 <div id="toast"></div>
 
-<script src="js/audio.js?v=m9_3_6"></script>
-<script src="js/art.js?v=m9_3_6"></script>
-<script src="js/data.js?v=m9_3_6"></script>
-<script src="js/state.js?v=m9_3_6"></script>
-<script src="js/combat.js?v=m9_3_6"></script>
-<script src="js/scenes.js?v=m9_3_6"></script>
-<script src="js/dialogue.js?v=m9_3_6"></script>
-<script src="js/reactions.js?v=m9_3_6"></script>
-<script src="js/events.js?v=m9_3_6"></script>
-<script src="js/ui.js?v=m9_3_6"></script>
-<script src="js/app.js?v=m9_3_6"></script>
-<script src="js/title_music.js?v=m9_3_6"></script>
+<script src="js/audio.js?v=m9_3_7"></script>
+<script src="js/art.js?v=m9_3_7"></script>
+<script src="js/data.js?v=m9_3_7"></script>
+<script src="js/state.js?v=m9_3_7"></script>
+<script src="js/combat.js?v=m9_3_7"></script>
+<script src="js/scenes.js?v=m9_3_7"></script>
+<script src="js/dialogue.js?v=m9_3_7"></script>
+<script src="js/reactions.js?v=m9_3_7"></script>
+<script src="js/events.js?v=m9_3_7"></script>
+<script src="js/ui.js?v=m9_3_7"></script>
+<script src="js/app.js?v=m9_3_7"></script>
+<script src="js/title_music.js?v=m9_3_7"></script>
 </body>
 </html>

@@ -2791,6 +2791,10 @@ function presentPathways(intro) {
   });
 
   state.currentPathways = pathwayEntries;
+  if (typeof ArtPreloader !== 'undefined' && typeof getSceneBgUrl === 'function') {
+    const nextUrls = pathwayEntries.map(pe => pe._targetDistrict ? getDistrictBgUrl(pe._targetDistrict) : getSceneBgUrl(pe.id)).filter(Boolean);
+    ArtPreloader.preloadNow(nextUrls);
+  }
   renderVisualIntersection(pathwayEntries);
 
   const arr = pathwayEntries.length === 1 ? ['▲'] : (pathwayEntries.length === 2 ? ['◄', '►'] : ['◄', '▲', '►']);
