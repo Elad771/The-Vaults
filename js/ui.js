@@ -11,6 +11,114 @@ function previewStats() {
   return st;
 }
 
+const TITLE_DIFF_META = {
+  standard: {
+    name: 'Easy', theme: 'easy', sat: 11, strikes: 3,
+    flavor: 'Ample rations and three collapses before the pit resets you. Best for taking in the Vaults at a steady pace.',
+    sub: 'Forgiving campfires • Generous recovery on Level-Up'
+  },
+  hardcore: {
+    name: 'Normal', theme: 'normal', sat: 9, strikes: 2,
+    flavor: 'Hunger tightens faster, guards hit harder, and campfires only mend one scar at a time. The intended exile.',
+    sub: 'Sharper tension • 2 collapses before your fate is sealed'
+  },
+  ironman: {
+    name: 'Hard', theme: 'hard', sat: 7, strikes: 1,
+    flavor: 'Seven notches of hunger and a single fatal fall. Starvation creeps close, afflictions linger, and no one pulls you back up.',
+    sub: 'Ironman • 1 collapse ends the campaign permanently'
+  }
+};
+
+function renderTitleDiffInfo(diffKey) {
+  const box = document.getElementById('diff-desc-box');
+  if (!box) return;
+  const d = TITLE_DIFF_META[diffKey] || TITLE_DIFF_META.standard;
+  const satPips = Array.from({ length: d.sat }, () => `<span class="td-sat-pip"></span>`).join('');
+  const strikeSkulls = Array.from({ length: 3 }, (_, i) => `<span class="td-skull ${i < d.strikes ? 'live' : 'spent'}">☠</span>`).join('');
+  box.className = `diff-desc-box theme-${d.theme}`;
+  box.innerHTML = `
+    <div class="ddb-meters">
+      <div class="ddb-meter" title="Starting Satiety (${d.sat})">
+        <span class="ddb-lbl">🍖 Satiety</span>
+        <span class="td-sat-track">${satPips}</span>
+        <strong class="ddb-num">${d.sat}</strong>
+      </div>
+      <div class="ddb-meter" title="Collapse Strikes Allowed (${d.strikes})">
+        <span class="ddb-lbl">☠ Strikes</span>
+        <span class="td-skull-row">${strikeSkulls}</span>
+        <strong class="ddb-num">${d.strikes}</strong>
+      </div>
+    </div>
+    <p class="ddb-flavor">${d.flavor}</p>
+    <div class="ddb-sub">${d.sub}</div>
+  `;
+}
+
+document.addEventListener('click', (e) => {
+  const pill = e.target.closest('#diff-selector .diff-pill');
+  if (pill && pill.dataset.diff) {
+    renderTitleDiffInfo(pill.dataset.diff);
+  }
+});
+document.addEventListener('DOMContentLoaded', () => {
+  const active = document.querySelector('#diff-selector .diff-pill.selected');
+  renderTitleDiffInfo(active?.dataset?.diff || selectedDiff || 'standard');
+});
+
+const CLASS_CARDS_UI = {
+  knight: {
+    icon: '⚔', name: 'Knight',
+    mods: [{ stat: 'Strength', val: '+2', pos: true }, { stat: 'Wisdom', val: '-1', pos: false }],
+    sig: { name: 'Challenge', desc: 'Mark one foe all fight for bonus Strength damage on every hit.' },
+    pas: { name: 'Code of Honor', desc: 'Exiles and companions trust you faster (+1 starting Bond).' }
+  },
+  priest: {
+    icon: '✝', name: 'Priest', badge: 'Solitary Fork',
+    mods: [{ stat: 'Wisdom', val: '+2', pos: true }, { stat: 'Dexterity', val: '-1', pos: false }],
+    sig: { name: 'Heal / Torture', desc: 'Chosen in Solitary: mend wounds with Wisdom, or burn enemy Manergy.' },
+    pas: { name: 'Mercy / Torment', desc: 'True Priest earns Spare blessings; Anti-Priest heals from Manergy Shatter.' }
+  },
+  rogue: {
+    icon: '🥧', name: 'Rogue',
+    mods: [{ stat: 'Dexterity', val: '+2', pos: true }, { stat: 'Strength', val: '-1', pos: false }],
+    sig: { name: 'Slice of Pie', desc: 'Strike any foe for Bleed damage and pickpocket 5 Scraps.' },
+    pas: { name: 'Slippery Fingers', desc: 'Start fights with +1 Sidestep, +25% Scraps, and stealth shortcuts.' }
+  },
+  bard: {
+    icon: '🐸', name: 'Bard',
+    mods: [{ stat: 'Charisma', val: '+2', pos: true }, { stat: 'Strength', val: '-1', pos: false }],
+    sig: { name: 'Sound of Frogs', desc: 'Drain Manergy from all foes (shattering past 0) and weaken attacks.' },
+    pas: { name: 'Face Reader', desc: 'Read enemy intents earlier (+2 Charisma) and earn 10% shop discounts.' }
+  }
+};
+
+const RACE_CARDS_UI = {
+  human: {
+    name: 'Human',
+    mods: [{ label: '+1 Chosen Stat', pos: true }],
+    combat: '+30% healing from eating Moss',
+    explore: 'Grit: pass 1 close check per camp'
+  },
+  dwarf: {
+    name: 'Dwarf',
+    mods: [{ label: '+1 Strength', pos: true }, { label: '+1 Wisdom', pos: true }, { label: '-1 Charisma', pos: false }],
+    combat: '15% less damage taken',
+    explore: '2× Moss harvest & +1 Raw Iron'
+  },
+  elf: {
+    name: 'Elf',
+    mods: [{ label: '+1 Dexterity', pos: true }, { label: '+1 Charisma', pos: true }, { label: '-15% Max HP', pos: false }],
+    combat: 'Stronger Spatial Crits (1.75×)',
+    explore: 'Senses hidden ambushes ahead'
+  },
+  orc: {
+    name: 'Orc',
+    mods: [{ label: '+1 Strength', pos: true }, { label: '+20% Max HP', pos: true }],
+    combat: 'Surge below 35% HP (+6 MN, +30% dmg)',
+    explore: 'Unlocks Intimidation options'
+  }
+};
+
 function showCreate() {
   switchScreen('create');
   const st = previewStats();
@@ -19,6 +127,65 @@ function showCreate() {
   const clsDisplayName = draft.classId === 'priest' ? 'Priest' : pCls.name;
   const eq = { mainHand: pCls.starterWeapon, offHand: pCls.starterOffhand };
   const step = draft.step || 'class';
+
+  const statRowsHtml = ['str','dex','wis','cha'].map(k => {
+    const val = st[k];
+    const pct = Math.min(100, Math.round((val / 6) * 100));
+    return `
+      <div class="stat-row" data-tt-title="${STAT_META[k].name}" data-tt-body="${STAT_META[k].desc}">
+        <span class="stat-name-lbl">${statIcon(k, 14)} ${STAT_META[k].name}</span>
+        <div class="stat-bar stat-bar-pips"><div style="width:${pct}%;"></div></div>
+        <strong class="stat-val-num">${val}</strong>
+      </div>`;
+  }).join('');
+
+  const abilityPreviewList = draft.classId === 'priest'
+    ? [
+        { role: 'SIGNATURE', name: '✚ Heal / 🔥 Torture', desc: 'Chosen in Solitary: restore Wisdom HP, or strike any foe & drain Manergy.' },
+        { role: 'PASSIVE', name: '🕊 Mercy / 💥 Torment', desc: 'True Priest gains Spare blessings; Anti-Priest heals from Manergy Shatter.' }
+      ]
+    : [
+        { role: 'SIGNATURE', name: pCls.abilityList[0]?.name || '', desc: pCls.abilityList[0]?.desc || '' },
+        { role: 'PASSIVE', name: pCls.abilityList[1]?.name || '', desc: pCls.abilityList[1]?.desc || '' }
+      ];
+
+  const classCardsHtml = ['knight', 'priest', 'rogue', 'bard'].map(cid => {
+    const c = CLASS_CARDS_UI[cid];
+    const modPills = c.mods.map(m => `<span class="mod-pill ${m.pos ? 'pos' : 'neg'}">${m.val} ${m.stat}</span>`).join('');
+    return `
+      <div class="opt-card struct-card ${draft.classId === cid ? 'selected' : ''}" onclick="setDraft('classId','${cid}')">
+        <div class="sc-head">
+          <h4>${c.icon} ${c.name} ${c.badge ? `<span class="sc-subbadge">${c.badge}</span>` : ''}</h4>
+          <div class="sc-mods">${modPills}</div>
+        </div>
+        <div class="sc-band sig">
+          <span class="sc-tag">SIGNATURE</span>
+          <div class="sc-copy"><strong>${c.sig.name}</strong> — ${c.sig.desc}</div>
+        </div>
+        <div class="sc-band pas">
+          <span class="sc-tag">PASSIVE</span>
+          <div class="sc-copy"><strong>${c.pas.name}</strong> — ${c.pas.desc}</div>
+        </div>
+      </div>`;
+  }).join('');
+
+  const raceCardsHtml = ['human', 'dwarf', 'elf', 'orc'].map(rid => {
+    const r = RACE_CARDS_UI[rid];
+    const modPills = r.mods.map(m => `<span class="mod-pill ${m.pos ? 'pos' : 'neg'}">${m.label}</span>`).join('');
+    return `
+      <div class="opt-card struct-race-card ${draft.raceId === rid ? 'selected' : ''}" onclick="setDraft('raceId','${rid}')">
+        <h4>${r.name}</h4>
+        <div class="sc-mods race-mods">${modPills}</div>
+        <div class="rc-band combat">
+          <span class="rc-tag">⚔ COMBAT</span>
+          <div class="rc-copy">${r.combat}</div>
+        </div>
+        <div class="rc-band explore">
+          <span class="rc-tag">🗺 EXPLORE</span>
+          <div class="rc-copy">${r.explore}</div>
+        </div>
+      </div>`;
+  }).join('');
 
   document.getElementById('create-content').innerHTML = `
     <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
@@ -35,69 +202,33 @@ function showCreate() {
       <div class="preview-card">
         <div class="preview-svg">${svgHero(pClsId, draft.raceId, eq)}</div>
         <div class="preview-stats-col">
-          <div class="display" style="color:var(--gold); font-size:13px; margin-bottom:2px;">${RACES[draft.raceId].name} ${clsDisplayName}</div>
-          ${['str','dex','wis','cha'].map(k => `
-            <div class="stat-row" data-tt-title="${STAT_META[k].name}" data-tt-body="${STAT_META[k].desc}">
-              <span style="width:62px; font-weight:700; display:inline-flex; align-items:center; gap:5px;">${statIcon(k, 14)} ${k.toUpperCase()}</span>
-              <div class="stat-bar"><div style="width:${Math.min(100, st[k]*16)}%;"></div></div>
-              <strong style="width:16px; text-align:right;">${st[k]}</strong>
-            </div>
-          `).join('')}
+          <div class="display preview-title">${RACES[draft.raceId].name} ${clsDisplayName}</div>
+          ${statRowsHtml}
         </div>
         <div class="ability-box">
-          <h5>CLASS ABILITIES</h5>
-          ${(draft.classId === 'priest'
-            ? [
-                { name: '✚ Heal / 🔥 Torture', desc: 'Chosen in Solitary: restore WIS-scaled HP, or strike any foe & drain Enemy Manergy.' },
-                { name: '🕊 Mercy\'s Grace / 💥 Zealot\'s Torment', desc: 'True Priest gains HP, MN, XP & Peace Offerings when Sparing; Anti-Priest heals from Shatter & gains Shatter kill bonuses.' }
-              ]
-            : pCls.abilityList
-          ).map(a => `<div class="ab-row"><strong>${a.name}</strong><span>${a.desc}</span></div>`).join('')}
+          <h5>CLASS PROFILE</h5>
+          ${abilityPreviewList.map(a => `
+            <div class="ab-row">
+              <div class="ab-head-line"><span class="ab-role-pill ${a.role === 'SIGNATURE' ? 'sig' : 'pas'}">${a.role}</span><strong>${a.name}</strong></div>
+              <span>${a.desc}</span>
+            </div>`).join('')}
         </div>
       </div>
 
       <div style="display:flex; flex-direction:column; gap:11px;">
         <div class="create-panel-step ${step === 'class' ? 'step-active' : ''}">
           <div class="create-section-lbl">Step 1 • Class (4 Archetypes)</div>
-          <div class="opt-grid-2">
-            <div class="opt-card ${draft.classId === 'knight' ? 'selected' : ''}" onclick="setDraft('classId','knight')">
-              <h4>⚔ Knight</h4>
-              <ul class="perk-list">${CLASSES.knight.perks.map(p => `<li>• ${p}</li>`).join('')}</ul>
-            </div>
-            <div class="opt-card ${draft.classId === 'priest' ? 'selected' : ''}" onclick="setDraft('classId','priest')">
-              <h4>✝ Priest (Solitary Fork)</h4>
-              <ul class="perk-list">
-                <li>• +2 WIS, -1 DEX</li>
-                <li>• True Priest: Heal &amp; Mercy's Grace (Spare)</li>
-                <li>• Anti-Priest: Torture &amp; Zealot's Torment (Shatter)</li>
-              </ul>
-            </div>
-            <div class="opt-card ${draft.classId === 'rogue' ? 'selected' : ''}" onclick="setDraft('classId','rogue')">
-              <h4>🥧 Rogue</h4>
-              <ul class="perk-list">${CLASSES.rogue.perks.map(p => `<li>• ${p}</li>`).join('')}</ul>
-            </div>
-            <div class="opt-card ${draft.classId === 'bard' ? 'selected' : ''}" onclick="setDraft('classId','bard')">
-              <h4>🐸 Bard</h4>
-              <ul class="perk-list">${CLASSES.bard.perks.map(p => `<li>• ${p}</li>`).join('')}</ul>
-            </div>
-          </div>
+          <div class="opt-grid-2">${classCardsHtml}</div>
         </div>
 
         <div class="create-panel-step ${step === 'race' ? 'step-active' : ''}">
           <div class="create-section-lbl">Step 2 • Race</div>
-          <div class="opt-grid-4">
-            ${Object.values(RACES).map(r => `
-              <div class="opt-card ${draft.raceId === r.id ? 'selected' : ''}" onclick="setDraft('raceId','${r.id}')">
-                <h4>${r.name}</h4>
-                <ul class="perk-list">${r.perks.map(p => `<li>• ${p}</li>`).join('')}</ul>
-              </div>
-            `).join('')}
-          </div>
+          <div class="opt-grid-4">${raceCardsHtml}</div>
 
           ${draft.raceId === 'human' ? `
-            <div class="panel-2" style="padding:7px 10px; margin-top:8px; display:flex; align-items:center; gap:7px; flex-wrap:wrap;">
+            <div class="panel-2 human-bonus-bar">
               <span style="color:var(--gold); font-weight:600;">Human Bonus (+1):</span>
-              ${['str','dex','wis','cha'].map(s => `<button class="btn btn-sm ${draft.humanBonus===s?'btn-moss':''}" onclick="setDraft('humanBonus','${s}')">${statIcon(s, 13)} ${s.toUpperCase()}</button>`).join('')}
+              ${['str','dex','wis','cha'].map(s => `<button class="btn btn-sm ${draft.humanBonus===s?'btn-moss':''}" onclick="setDraft('humanBonus','${s}')">${statIcon(s, 13)} ${STAT_META[s].name}</button>`).join('')}
             </div>
           ` : ''}
         </div>
@@ -127,13 +258,15 @@ window.showPriestFork = () => {
     </div>
     <p>The cell door swings open and daylight floods in. After everything you endured in the dark, what settles in your heart?</p>
     <div class="opt-grid-2">
-      <div class="opt-card" onclick="showPrologue('true_priest', 2)">
-        <h4>"I'm thankful it's all over." (True Priest)</h4>
-        <ul class="perk-list">${CLASSES.true_priest.perks.map(p => `<li>• ${p}</li>`).join('')}</ul>
+      <div class="opt-card struct-card" onclick="showPrologue('true_priest', 2)">
+        <div class="sc-head"><h4>"I'm thankful it's all over." <span class="sc-subbadge">True Priest</span></h4></div>
+        <div class="sc-band sig"><span class="sc-tag">SIGNATURE</span><div class="sc-copy"><strong>✚ Heal</strong> — ${CLASSES.true_priest.abilityList[0].desc}</div></div>
+        <div class="sc-band pas"><span class="sc-tag">PASSIVE</span><div class="sc-copy"><strong>🕊 Mercy's Grace</strong> — ${CLASSES.true_priest.abilityList[1].desc}</div></div>
       </div>
-      <div class="opt-card" onclick="showPrologue('anti_priest', 2)">
-        <h4>"I'm thankful God forgave my sins." (Anti-Priest)</h4>
-        <ul class="perk-list">${CLASSES.anti_priest.perks.map(p => `<li>• ${p}</li>`).join('')}</ul>
+      <div class="opt-card struct-card" onclick="showPrologue('anti_priest', 2)">
+        <div class="sc-head"><h4>"I'm thankful God forgave my sins." <span class="sc-subbadge">Anti-Priest</span></h4></div>
+        <div class="sc-band sig"><span class="sc-tag">SIGNATURE</span><div class="sc-copy"><strong>🔥 Torture</strong> — ${CLASSES.anti_priest.abilityList[0].desc}</div></div>
+        <div class="sc-band pas"><span class="sc-tag">PASSIVE</span><div class="sc-copy"><strong>💥 Zealot's Torment</strong> — ${CLASSES.anti_priest.abilityList[1].desc}</div></div>
       </div>
     </div>
   `;
@@ -148,26 +281,13 @@ window.showPrologue = (classKey, frameIdx = 0) => {
   const frames = (typeof PROLOGUE_FRAMES !== 'undefined' && PROLOGUE_FRAMES[classKey]) ? PROLOGUE_FRAMES[classKey] : null;
   if (!frames) { showTrial(isPreForkPriest ? 'true_priest' : classKey); return; }
 
-  // After Priest Frame 2 (II. Solitary Confinement), trigger the True/Anti Priest Confession Fork!
-  if (isPreForkPriest && frameIdx >= frames.length) {
-    showPriestFork();
-    return;
-  }
-  if (!isPreForkPriest && frameIdx >= frames.length) {
-    showTrial(classKey);
-    return;
-  }
-
-  // If clicking dot 0 or 1 on post-fork priest, bounce cleanly back to shared pre-fork Priest frames
-  if (isPostForkPriest && frameIdx < 2) {
-    showPrologue('priest', frameIdx);
-    return;
-  }
+  if (isPreForkPriest && frameIdx >= frames.length) { showPriestFork(); return; }
+  if (!isPreForkPriest && frameIdx >= frames.length) { showTrial(classKey); return; }
+  if (isPostForkPriest && frameIdx < 2) { showPrologue('priest', frameIdx); return; }
 
   const f = frames[frameIdx];
   if (!f) { showTrial(classKey); return; }
   const displayName = isPreForkPriest ? 'Priest' : (CLASSES[classKey]?.name || classKey);
-  const totalDots = 3;
   const isLast = !isPreForkPriest && frameIdx >= frames.length - 1;
 
   const skipBtn = isPreForkPriest
@@ -196,6 +316,9 @@ window.showPrologue = (classKey, frameIdx = 0) => {
     return `<button class="p-dot ${i === frameIdx ? 'active' : ''}" onclick="${jumpFn}" title="${canJump ? `Frame ${i + 1}` : 'The Confession'}"></button>`;
   }).join('');
 
+  const artKey = `${classKey}_${frameIdx + 1}`;
+  const useWebp = (typeof ENABLE_BG_ART !== 'undefined' && ENABLE_BG_ART);
+
   document.getElementById('create-content').innerHTML = `
     <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
       <h2 class="display" style="color:var(--gold); font-size:16px;">${displayName} Backstory — ${f.title}</h2>
@@ -203,8 +326,8 @@ window.showPrologue = (classKey, frameIdx = 0) => {
     </div>
     <div class="prologue-card">
       <div class="prologue-art">
-        ${f.svg}
-        ${(typeof ENABLE_PNG_ART !== 'undefined' && ENABLE_PNG_ART) ? `<img class="prologue-png-overlay" src="assets/art/prologue/${classKey}_${frameIdx + 1}.png" alt="" onerror="this.remove()">` : ''}
+        <div class="prologue-svg-fb">${f.svg}</div>
+        ${useWebp ? `<img class="prologue-png-overlay" src="assets/art/prologue/${artKey}.webp" alt="" onload="this.previousElementSibling?.remove()" onerror="this.remove()">` : ''}
       </div>
       <div class="prologue-caption">${f.caption}</div>
     </div>
@@ -223,27 +346,46 @@ window.showTrial = (finalClassId) => {
   draft.finalClassId = finalClassId;
   const cls = CLASSES[finalClassId], race = RACES[draft.raceId];
   const eq = { mainHand: cls.starterWeapon, offHand: cls.starterOffhand };
+  const useCourtArt = (typeof ENABLE_BG_ART !== 'undefined' && ENABLE_BG_ART);
+  const stripQ = (s) => String(s || '').replace(/^"+|"+$/g, '').trim();
 
   document.getElementById('create-content').innerHTML = `
-    <h2 class="display" style="color:var(--gold); font-size:17px;">The Court of His Round Highness</h2>
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+      <h2 class="display" style="color:var(--gold); font-size:17px;">The Court of His Round Highness</h2>
+      <button class="btn btn-sm" onclick="showCreate()">&larr; Detainee</button>
+    </div>
     <div class="trial-stage">
-      <svg viewBox="0 0 800 325" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" style="overflow:visible;">
-        <rect x="-800" y="-100" width="2400" height="525" fill="#151b26"/>
-        <rect x="-800" y="240" width="2400" height="200" fill="#26201c"/>
-        <rect x="530" y="60" width="160" height="180" rx="5" fill="#3b2226" stroke="#0b1017" stroke-width="3"/>
-        <ellipse cx="610" cy="182" rx="68" ry="56" fill="#9e2a2b" stroke="#0b1017" stroke-width="3"/>
-        <circle cx="610" cy="112" r="26" fill="#e0b494" stroke="#0b1017" stroke-width="3"/>
-        <polygon points="588,92 594,74 604,84 610,70 616,84 626,74 632,92" fill="#e0a84b" stroke="#0b1017" stroke-width="2"/>
-        <g id="chute-lever" transform="rotate(-25 465 240)">
-          <line x1="465" y1="240" x2="465" y2="175" stroke="#64748b" stroke-width="6" stroke-linecap="round"/>
-          <circle cx="465" cy="170" r="11" fill="#dc4c4c" stroke="#0b1017" stroke-width="2.5"/>
+      <svg viewBox="0 0 800 325" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">
+        <defs>
+          <clipPath id="court-chute-clip">
+            <rect x="0" y="0" width="800" height="288"/>
+          </clipPath>
+        </defs>
+        <g class="svg-fb">
+          <rect x="0" y="0" width="800" height="325" fill="#151b26"/>
+          <rect x="0" y="240" width="800" height="85" fill="#26201c"/>
+          <rect x="530" y="60" width="160" height="180" rx="5" fill="#3b2226" stroke="#0b1017" stroke-width="3"/>
+          <ellipse cx="610" cy="182" rx="68" ry="56" fill="#9e2a2b" stroke="#0b1017" stroke-width="3"/>
+          <circle cx="610" cy="112" r="26" fill="#e0b494" stroke="#0b1017" stroke-width="3"/>
+          <polygon points="588,92 594,74 604,84 610,70 616,84 626,74 632,92" fill="#e0a84b" stroke="#0b1017" stroke-width="2"/>
+          <g id="chute-lever" transform="rotate(-25 465 240)">
+            <line x1="465" y1="240" x2="465" y2="175" stroke="#64748b" stroke-width="6" stroke-linecap="round"/>
+            <circle cx="465" cy="170" r="11" fill="#dc4c4c" stroke="#0b1017" stroke-width="2.5"/>
+          </g>
+          <rect id="trapdoor" x="180" y="240" width="130" height="11" fill="#e0a84b" stroke="#0b1017" stroke-width="2.5"/>
         </g>
-        <rect id="trapdoor" x="180" y="240" width="130" height="11" fill="#e0a84b" stroke="#0b1017" stroke-width="2.5"/>
-        <rect x="190" y="251" width="110" height="74" fill="#080c12"/>
-        <g id="trial-hero" transform="translate(245, 185)">${svgHero(finalClassId, draft.raceId, eq).replace('<svg','<g').replace('</svg>','</g>')}</g>
+        ${useCourtArt ? `<image href="assets/art/scenes/court.webp" x="0" y="0" width="800" height="325" preserveAspectRatio="xMidYMid slice" onload="this.closest('svg')?.querySelector('.svg-fb')?.remove()" onerror="this.remove()"/>` : ''}
+        <polygon id="court-pit-open" points="198,255 276,255 262,292 174,292" fill="#05080f" stroke="#5e4414" stroke-width="2" opacity="0"/>
+        <ellipse id="court-hero-shadow" cx="232" cy="272" rx="28" ry="6.5" fill="rgba(4,7,12,0.68)"/>
+        <g clip-path="url(#court-chute-clip)">
+          <g id="trial-hero" transform="translate(232, 222) scale(1.02)">${svgHero(finalClassId, draft.raceId, eq).replace('<svg','<g').replace('</svg>','</g>')}</g>
+        </g>
       </svg>
     </div>
-    <div class="speech-box"><strong style="color:var(--gold);">The Fat Monarch:</strong> ${cls.trialLine} <span style="color:#f5bdbd;">${race.kicker}</span></div>
+    <div class="speech-box court-speech">
+      <strong style="color:var(--gold);">The Fat Monarch:</strong>
+      "${stripQ(cls.trialLine)} <span style="color:#f5bdbd;">${stripQ(race.kicker)}</span>"
+    </div>
     <div style="text-align:right;"><button class="btn btn-gold" id="btn-drop" style="font-size:14.5px; padding:8px 20px;" onclick="dropIntoVault()">⬇ Face Judgement</button></div>
   `;
 };
@@ -253,15 +395,19 @@ window.dropIntoVault = () => {
   AudioEngine.ensure(); AudioEngine.sfx.thud();
   document.getElementById('chute-lever')?.setAttribute('transform', 'rotate(35 465 240)');
   document.getElementById('trapdoor')?.setAttribute('transform', 'rotate(78 180 245)');
+  const pit = document.getElementById('court-pit-open');
+  if (pit) pit.setAttribute('opacity', '0.96');
+  const sh = document.getElementById('court-hero-shadow');
+  if (sh) sh.setAttribute('opacity', '0');
   setTimeout(() => {
     AudioEngine.sfx.whoosh();
-    let y = 185, rot = 0; const h = document.getElementById('trial-hero');
+    let y = 222, rot = 0; const h = document.getElementById('trial-hero');
     const iv = setInterval(() => {
-      y += 15; rot += 20;
-      if (h) h.setAttribute('transform', `translate(245, ${y}) rotate(${rot})`);
-      if (y > 390) { clearInterval(iv); startNewRun(); }
+      y += 14; rot += 18;
+      if (h) h.setAttribute('transform', `translate(232, ${y}) scale(1.02) rotate(${rot})`);
+      if (y > 350) { clearInterval(iv); startNewRun(); }
     }, 28);
-  }, 280);
+  }, 240);
 };
 
 function startNewRun() {

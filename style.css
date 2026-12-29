@@ -2027,3 +2027,221 @@
     bottom: 16px !important; left: 50% !important; transform: translateX(-50%);
     opacity: 0.92;
   }
+
+  /* ==================== MILESTONE 9.3.4: OPENING SCREENS OVERHAUL (SCREENS 1–4) ==================== */
+  /* 1. Full-Screen Atmospheric Title Screen */
+  #screen-title {
+    position: relative; padding: 0 !important; overflow: hidden;
+    background: #070a10 !important;
+    align-items: center; justify-content: flex-end;
+  }
+  .title-bg-art {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    object-fit: cover; object-position: center 36%;
+    z-index: 0; pointer-events: none;
+  }
+  .title-bg-vignette {
+    position: absolute; inset: 0; z-index: 1; pointer-events: none;
+    background:
+      radial-gradient(ellipse at 50% 24%, rgba(8, 11, 18, 0.08) 0%, rgba(7, 10, 16, 0.58) 72%, rgba(5, 7, 12, 0.90) 100%),
+      linear-gradient(180deg, rgba(7, 10, 16, 0.20) 0%, rgba(7, 10, 16, 0.14) 36%, rgba(6, 9, 15, 0.80) 68%, rgba(5, 7, 12, 0.97) 100%);
+  }
+  .title-shell {
+    position: relative; z-index: 2;
+    width: 100%; max-width: 680px;
+    padding: 16px 20px max(18px, env(safe-area-inset-bottom));
+    display: flex; flex-direction: column; align-items: center; gap: 12px;
+    text-align: center;
+  }
+  .title-hero-head {
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+  }
+  .title-eyebrow {
+    font-family: var(--font-display); font-size: 11px; font-weight: 700;
+    letter-spacing: 2.2px; color: #7dd3fc;
+    text-shadow: 0 2px 10px rgba(0,0,0,0.95);
+  }
+  #screen-title .title-h1 {
+    font-size: clamp(21px, 3vw, 31px);
+    color: #f6ca73;
+    text-shadow: 0 3px 16px rgba(0,0,0,0.95), 0 0 28px rgba(224,168,75,0.28);
+    line-height: 1.18;
+  }
+  .title-deck-card {
+    width: 100%;
+    background: rgba(10, 14, 22, 0.84);
+    backdrop-filter: blur(8px);
+    border: 1.5px solid rgba(224, 168, 75, 0.32);
+    border-radius: 10px;
+    padding: 13px 16px 11px;
+    box-shadow: 0 14px 40px rgba(0, 0, 0, 0.82);
+    display: flex; flex-direction: column; align-items: center; gap: 10px;
+  }
+
+  /* Darker, Hardcore Difficulty Selector & Thematic Description Card */
+  #screen-title .diff-row {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; width: 100%;
+  }
+  #screen-title .diff-pill {
+    font-family: var(--font-ui);
+    display: flex; flex-direction: column; align-items: center; gap: 3px;
+    padding: 8px 10px; border-radius: 7px;
+    background: rgba(16, 22, 32, 0.92);
+    border: 1.5px solid #2b384a;
+    color: #94a3b8; cursor: pointer; transition: all 0.15s ease;
+  }
+  #screen-title .diff-pill:hover { border-color: #526885; color: var(--text); transform: translateY(-1px); }
+  .dp-top { font-family: var(--font-display); font-size: 13px; font-weight: 700; letter-spacing: 0.4px; }
+  .dp-icons { display: inline-flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 700; opacity: 0.86; }
+  .dp-sat { color: #f5b963; }
+  .dp-str { color: #f87171; }
+
+  #screen-title .diff-pill.diff-easy.selected {
+    border-color: #38bdf8; color: #e0f2fe;
+    background: linear-gradient(180deg, rgba(16, 48, 68, 0.95) 0%, rgba(10, 26, 38, 0.95) 100%);
+    box-shadow: 0 0 16px rgba(56, 189, 248, 0.28);
+  }
+  #screen-title .diff-pill.diff-normal.selected {
+    border-color: #df8538; color: #ffedd5;
+    background: linear-gradient(180deg, rgba(64, 34, 14, 0.95) 0%, rgba(34, 18, 9, 0.95) 100%);
+    box-shadow: 0 0 16px rgba(223, 133, 56, 0.32);
+  }
+  #screen-title .diff-pill.diff-hard.selected {
+    border-color: #dc4c4c; color: #ffe4e6;
+    background: linear-gradient(180deg, rgba(78, 18, 24, 0.96) 0%, rgba(38, 10, 14, 0.96) 100%);
+    box-shadow: 0 0 18px rgba(220, 76, 76, 0.42);
+  }
+
+  .diff-desc-box {
+    width: 100%; border-radius: 7px; padding: 9px 12px; text-align: left;
+    background: rgba(8, 11, 18, 0.82); border: 1px solid #283548;
+    display: flex; flex-direction: column; gap: 5px;
+    transition: border-color 0.16s ease;
+  }
+  .diff-desc-box.theme-easy { border-left: 3px solid #38bdf8; }
+  .diff-desc-box.theme-normal { border-left: 3px solid #df8538; }
+  .diff-desc-box.theme-hard { border-left: 3px solid #dc4c4c; background: rgba(24, 9, 13, 0.86); }
+  .ddb-meters { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .ddb-meter { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; }
+  .ddb-lbl { font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; font-size: 10px; }
+  .ddb-num { color: var(--text); font-size: 11.5px; }
+  .td-sat-track { display: inline-flex; gap: 2.5px; align-items: center; }
+  .td-sat-pip {
+    width: 7px; height: 9px; border-radius: 2px;
+    background: linear-gradient(180deg, #f5b963 0%, #b45309 100%);
+    border: 1px solid #451a03;
+  }
+  .diff-desc-box.theme-hard .td-sat-pip {
+    background: linear-gradient(180deg, #f87171 0%, #991b1b 100%);
+    border-color: #450a0a;
+  }
+  .td-skull-row { display: inline-flex; gap: 4px; font-size: 13px; line-height: 1; }
+  .td-skull.live { color: #f87171; text-shadow: 0 0 8px rgba(220, 76, 76, 0.65); }
+  .td-skull.spent { color: #334155; opacity: 0.45; }
+  .ddb-flavor { font-size: 12.5px; color: var(--text); line-height: 1.4; }
+  .ddb-sub { font-size: 11px; color: var(--muted); font-style: italic; }
+
+  .title-primary-row { display: flex; gap: 10px; width: 100%; justify-content: center; flex-wrap: wrap; }
+  .title-cta { flex: 1; min-width: 165px; max-width: 260px; font-size: 14.5px !important; padding: 9px 18px !important; }
+  .title-utility-row {
+    width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap;
+    padding-top: 6px; border-top: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .title-util-btn { background: rgba(18, 25, 36, 0.72) !important; border-color: #2b3a4f !important; color: #cbd5e1 !important; }
+  .title-util-btn:hover { border-color: var(--gold) !important; color: #fff !important; }
+  .title-ver-tag { font-family: var(--font-display); font-size: 10.5px; color: #64748b; margin-left: 4px; }
+
+  @media (orientation: landscape) and (max-height: 540px) {
+    #screen-title { padding: 0 !important; justify-content: center; }
+    .title-shell { max-width: 760px; padding: 8px 14px; gap: 6px; }
+    #screen-title .title-h1 { font-size: 19px; }
+    .title-deck-card { padding: 8px 12px; gap: 6px; }
+    #screen-title .diff-pill { padding: 5px 8px; }
+    .diff-desc-box { padding: 6px 10px; gap: 3px; }
+    .ddb-flavor { font-size: 11.5px; }
+  }
+
+  /* 2. Character Creation — Full Stat Names, Working Stat Bars & Structured Class/Race Cards */
+  .create-grid { grid-template-columns: 285px 1fr !important; }
+  .preview-stats-col { width: 100% !important; display: flex; flex-direction: column; gap: 3px; }
+  .preview-title { color: var(--gold); font-size: 13.5px; text-align: center; margin-bottom: 4px; }
+  .stat-name-lbl {
+    width: 96px; flex-shrink: 0; font-weight: 700; font-size: 12px;
+    display: inline-flex; align-items: center; gap: 5px;
+  }
+  .stat-bar-pips {
+    position: relative; height: 8px !important;
+    background: repeating-linear-gradient(90deg, #0b1018 0, #0b1018 calc(16.66% - 1.5px), #1f2d3e calc(16.66% - 1.5px), #1f2d3e 16.66%) !important;
+    border: 1px solid #28384c;
+  }
+  .stat-bar-pips > div {
+    background: linear-gradient(90deg, #38bdf8 0%, #7dd3fc 100%) !important;
+    transition: width 0.18s ease;
+  }
+  .stat-val-num { width: 16px; text-align: right; color: var(--gold); font-size: 12.5px; }
+
+  .ab-head-line { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+  .ab-role-pill {
+    font-size: 9px; font-weight: 800; letter-spacing: 0.4px;
+    padding: 1px 5px; border-radius: 3px;
+  }
+  .ab-role-pill.sig { background: rgba(94, 68, 20, 0.72); border: 1px solid var(--gold); color: #fef08a; }
+  .ab-role-pill.pas { background: rgba(20, 70, 94, 0.72); border: 1px solid var(--moss); color: #cef1ff; }
+
+  .struct-card { display: flex; flex-direction: column; gap: 6px; padding: 10px 11px !important; }
+  .sc-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+  .sc-head h4 { margin-bottom: 0 !important; }
+  .sc-subbadge {
+    font-family: var(--font-ui); font-size: 9.5px; font-weight: 700;
+    padding: 1px 5px; border-radius: 4px;
+    background: rgba(61, 36, 97, 0.65); border: 1px solid var(--violet); color: #e9d5ff;
+  }
+  .sc-mods { display: flex; gap: 4px; flex-wrap: wrap; }
+  .race-mods { margin-bottom: 6px; }
+  .mod-pill {
+    font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 4px;
+    border: 1px solid var(--border); background: #0f1622;
+  }
+  .mod-pill.pos { border-color: rgba(69, 181, 114, 0.65); color: #bbf7d0; background: rgba(20, 62, 38, 0.45); }
+  .mod-pill.neg { border-color: rgba(220, 76, 76, 0.55); color: #fecaca; background: rgba(74, 22, 24, 0.45); }
+
+  .sc-band {
+    display: flex; align-items: flex-start; gap: 6px;
+    padding: 5px 7px; border-radius: 5px; font-size: 11.5px; line-height: 1.32;
+    background: rgba(11, 16, 24, 0.72); border-left: 2.5px solid var(--border);
+  }
+  .sc-band.sig { border-left-color: var(--gold); }
+  .sc-band.pas { border-left-color: var(--moss); }
+  .sc-tag {
+    font-size: 8.5px; font-weight: 800; letter-spacing: 0.4px; flex-shrink: 0;
+    padding: 1px 4px; border-radius: 3px; margin-top: 1px;
+  }
+  .sc-band.sig .sc-tag { background: rgba(94, 68, 20, 0.7); color: #fef08a; }
+  .sc-band.pas .sc-tag { background: rgba(20, 70, 94, 0.7); color: #bae6fd; }
+  .sc-copy { color: var(--muted); }
+  .sc-copy strong { color: var(--text); }
+
+  .struct-race-card { display: flex; flex-direction: column; gap: 5px; padding: 9px 10px !important; }
+  .struct-race-card h4 { margin-bottom: 1px !important; }
+  .rc-band {
+    padding: 4px 6px; border-radius: 4px; font-size: 11px; line-height: 1.3;
+    background: rgba(11, 16, 24, 0.7); border-left: 2px solid var(--border);
+    display: flex; flex-direction: column; gap: 1px;
+  }
+  .rc-band.combat { border-left-color: var(--crimson); }
+  .rc-band.explore { border-left-color: var(--emerald); }
+  .rc-tag { font-size: 8.5px; font-weight: 800; letter-spacing: 0.45px; }
+  .rc-band.combat .rc-tag { color: #fca5a5; }
+  .rc-band.explore .rc-tag { color: #86efac; }
+  .rc-copy { color: var(--text); }
+
+  .human-bonus-bar {
+    padding: 7px 10px; margin-top: 8px; display: flex; align-items: center; gap: 7px; flex-wrap: wrap;
+  }
+
+  /* 3 & 4. Full-Bleed Prologue Illustrations & Court Stage */
+  .prologue-art { max-height: 315px !important; aspect-ratio: 8 / 3 !important; }
+  .prologue-svg-fb { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; }
+  .prologue-png-overlay { z-index: 2; }
+  .trial-stage { max-height: 340px; }
+  .court-speech { font-size: 14px; line-height: 1.48; }

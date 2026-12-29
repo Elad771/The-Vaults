@@ -173,8 +173,8 @@ const CLASSES = {
     id: 'knight', name: 'Knight',
     perks: ['+2 STR, -1 WIS', 'Signature: Challenge', 'Passive: Code of Honor'],
     abilityList: [
-      { name: '⚔ Challenge', desc: 'Mark an enemy all fight so your hits deal +floor(STR/2) bonus damage.' },
-      { name: '🛡 Code of Honor', desc: 'Strangers trust you faster (+1 initial Bond) and you loot fallen foes normally.' }
+      { name: '⚔ Challenge', desc: 'Mark one foe all fight so every hit deals bonus Strength damage.' },
+      { name: '🛡 Code of Honor', desc: 'Exiles and companions trust you faster (+1 starting Bond).' }
     ],
     mods: { str: 2, wis: -1 }, hpPerLvl: 9, mnPerLvl: 6,
     anchor: { id: 'challenge', name: 'Challenge', ap: 1, mn: 8, cd: 2, desc: 'Mark target all fight: +floor(STR/2) bonus damage on hits.' },
@@ -186,8 +186,8 @@ const CLASSES = {
     id: 'true_priest', name: 'True Priest',
     perks: ['+2 WIS, -1 DEX', 'Signature: Heal', 'Passive: Mercy\'s Grace (Spare Bonus)'],
     abilityList: [
-      { name: '✚ Heal', desc: 'Channel calm faith to restore Health scaling with your Wisdom.' },
-      { name: '🕊 Mercy\'s Grace', desc: 'Sparing Demoralized foes (0 MN) restores +6 MN, +4 HP, +15 Bonus XP & Peace Offerings!' }
+      { name: '✚ Heal', desc: 'Restore Health scaling with your Wisdom.' },
+      { name: '🕊 Mercy\'s Grace', desc: 'Sparing demoralized foes restores HP & Manergy and grants bonus XP & Scraps.' }
     ],
     mods: { wis: 2, dex: -1 }, hpPerLvl: 6, mnPerLvl: 9,
     anchor: { id: 'heal', name: 'Heal', ap: 1, mn: 8, cd: 2, desc: 'Restores WIS × 2 + 2 HP (deterministic).' },
@@ -199,8 +199,8 @@ const CLASSES = {
     id: 'anti_priest', name: 'Anti-Priest',
     perks: ['+2 WIS, -1 DEX', 'Signature: Torture', 'Passive: Zealot\'s Torment (Shatter Bonus)'],
     abilityList: [
-      { name: '🔥 Torture', desc: 'Strike any enemy with Wisdom-scaled pain and drain their Manergy.' },
-      { name: '💥 Zealot\'s Torment', desc: 'Manergy Overflow Shatter heals you for 50% of Shatter dmg; Shatter kills grant bonus XP & Scraps!' }
+      { name: '🔥 Torture', desc: 'Strike any foe with Wisdom damage and drain their Manergy.' },
+      { name: '💥 Zealot\'s Torment', desc: 'Shattering foes past 0 Manergy heals you and grants bonus XP & Scraps.' }
     ],
     mods: { wis: 2, dex: -1 }, hpPerLvl: 6, mnPerLvl: 9,
     anchor: { id: 'torture', name: 'Torture', ap: 1, mn: 8, cd: 2, desc: 'Deals WIS × 2 + 1 dmg (ANY target) & drains 5 Enemy Manergy.' },
@@ -212,8 +212,8 @@ const CLASSES = {
     id: 'rogue', name: 'Rogue',
     perks: ['+2 DEX, -1 STR • Dual Light Blades', 'Signature: Slice of Pie', 'Passive: Slippery Fingers (Start +1 Sidestep, +25% Scraps)'],
     abilityList: [
-      { name: '🥧 Slice of Pie', desc: 'Strike ANY enemy for DEX × 1d3 dmg, inflict Bleed (2T), and pickpocket 5 Scraps.' },
-      { name: '💨 Slippery Fingers', desc: '+10% permanent Dodge, +25% Scraps looted, and stealth/pickpocket event shortcuts.' }
+      { name: '🥧 Slice of Pie', desc: 'Strike any foe for Dexterity Bleed damage and pickpocket 5 Scraps.' },
+      { name: '💨 Slippery Fingers', desc: 'Start fights with +1 Sidestep, loot +25% Scraps, and unlock stealth shortcuts.' }
     ],
     mods: { dex: 2, str: -1 }, hpPerLvl: 7, mnPerLvl: 7,
     anchor: { id: 'slice_of_pie', name: 'Slice of Pie', ap: 1, mn: 6, cd: 2, desc: 'Deals DEX × 1d3 dmg (ANY target), Bleed (2T) & steals 5 Scraps!' },
@@ -225,8 +225,8 @@ const CLASSES = {
     id: 'bard', name: 'Bard',
     perks: ['+2 CHA, -1 STR • Frog-Acoustic Mastery', 'Signature: Sound of Frogs', 'Passive: Face Reader (+2 CHA Intent Read, +10% Discount)'],
     abilityList: [
-      { name: '🐸 Sound of Frogs', desc: 'Drains 4+CHA/2 MN from ALL foes (excess below 0 shatters directly into HP!) & Rattles (-20% dmg, 2T).' },
-      { name: '🎭 Face Reader', desc: '+2 effective CHA when reading Enemy Intents in combat & +10% merchant discount.' }
+      { name: '🐸 Sound of Frogs', desc: 'Drain Manergy from all foes (shattering past 0) and weaken their attacks.' },
+      { name: '🎭 Face Reader', desc: 'Read enemy intents earlier (+2 Charisma) and earn 10% shop discounts.' }
     ],
     mods: { cha: 2, str: -1 }, hpPerLvl: 7, mnPerLvl: 8,
     anchor: { id: 'sound_of_frogs', name: 'Sound of Frogs', ap: 1, mn: 7, cd: 2, desc: 'ALL foes: drains 4+floor(CHA/2) MN (excess below 0 deals direct Shatter dmg!) & Rattles (-20% dmg, 2T).' },

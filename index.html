@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>Oh No! The Fat Monarch Threw You to The Vaults! — M9.3.3 Grounded Stage, Above-Head Plates & Ambient Blend</title>
+<title>Oh No! The Fat Monarch Threw You to The Vaults! — M9.3.4 Opening Screens, Prologue Art & Court Overhaul</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -13,57 +13,55 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="assets/art/icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=m9_3_3">
+<link rel="stylesheet" href="style.css?v=m9_3_4">
 </head>
 <body>
 
 <!-- ==================== TITLE SCREEN ==================== -->
 <div id="screen-title" class="screen active">
-  <div class="panel title-box">
-    <div class="title-visual">
-      <svg class="title-gate" viewBox="0 0 500 132" xmlns="http://www.w3.org/2000/svg">
-        <rect width="500" height="132" fill="#090e15"/>
-        <path d="M38 132 L38 56 Q108 10 178 56 L178 132 Z" fill="#131c28" stroke="#2c3e54" stroke-width="4"/>
-        <path d="M192 132 L192 34 Q250 -4 308 34 L308 132 Z" fill="#0d141f" stroke="#455d7a" stroke-width="4.5"/>
-        <path d="M322 132 L322 56 Q392 10 462 56 L462 132 Z" fill="#131c28" stroke="#2c3e54" stroke-width="4"/>
-        <line x1="222" y1="22" x2="222" y2="132" stroke="#243345" stroke-width="4"/>
-        <line x1="250" y1="14" x2="250" y2="132" stroke="#243345" stroke-width="4"/>
-        <line x1="278" y1="22" x2="278" y2="132" stroke="#243345" stroke-width="4"/>
-        <ellipse cx="250" cy="126" rx="46" ry="9" fill="#38bdf8" opacity="0.22"/>
-        <path d="M54 128 Q80 104 106 118 Q122 106 138 128 Z" fill="#38bdf8" opacity="0.85"/>
-        <path d="M362 128 Q388 104 414 118 Q430 106 446 128 Z" fill="#38bdf8" opacity="0.85"/>
-        <polygon points="230,66 237,46 245,57 250,41 255,57 263,46 270,66" fill="#e0a84b" stroke="#090e15" stroke-width="2"/>
-        <text x="250" y="106" text-anchor="middle" fill="#94a3b8" font-family="Cinzel,serif" font-size="11.5" font-weight="700">THE VAULTS • CH. I & II • v9.3.3</text>
-      </svg>
+  <img class="title-bg-art" src="assets/art/title_bg.webp" alt="" onerror="this.remove()">
+  <div class="title-bg-vignette"></div>
+
+  <div class="title-shell">
+    <div class="title-hero-head">
+      <div class="title-eyebrow">THE VAULTS • CHAPTERS I &amp; II</div>
+      <h1 class="title-h1">Oh No! The Fat Monarch Threw You to The Vaults!</h1>
     </div>
 
-    <div class="title-controls">
-      <h1 class="title-h1">Oh No! The Fat Monarch Threw You to The Vaults!</h1>
-
+    <div class="title-deck-card">
       <div class="diff-row" id="diff-selector">
-        <div class="diff-pill selected" data-diff="standard"
-          data-tt-title="Easy — 11 Max Satiety • 3 Strikes"
-          data-tt-body="11 Max Satiety (-1/Ch) • 3 Strikes • Δ×2 check strain • Level-Up heals 60% • Campfire cures all Afflictions.">
-          ⚖ Easy (11 Sat • 3 Strikes)
-        </div>
-        <div class="diff-pill" data-diff="hardcore"
-          data-tt-title="Normal — 9 Max Satiety • 2 Strikes"
-          data-tt-body="9 Max Satiety (-1/Ch, Ch.III Sweet Spot!) • 2 Strikes • +1 High DC & Δ×3 strain • Level-Up heals 40% • Campfire cures 1 Affliction • Enemies +1 dmg.">
-          🔥 Normal (9 Sat • 2 Strikes)
-        </div>
-        <div class="diff-pill" data-diff="ironman"
-          data-tt-title="Hard — 7 Max Satiety • 1 Strike (Ironman)"
-          data-tt-body="7 Max Satiety (-1/Ch, Ch.II Sweet Spot!) • 1 Strike • +1/+2 DC & Δ×4 strain • Level-Up heals 25% • Campfire cures 0 Afflictions • Enemies +2 dmg.">
-          ☠ Hard (7 Sat • 1 Strike)
-        </div>
+        <button type="button" class="diff-pill diff-easy selected" data-diff="standard"
+          data-tt-title="Easy — Forgiving Descent"
+          data-tt-body="Ample rations and three second chances. Ideal for exploring the Vaults at your own pace.">
+          <span class="dp-top">⚖ Easy</span>
+          <span class="dp-icons"><span class="dp-sat">🍖 11</span><span class="dp-str">☠ 3</span></span>
+        </button>
+        <button type="button" class="diff-pill diff-normal" data-diff="hardcore"
+          data-tt-title="Normal — True Exile"
+          data-tt-body="Tight rations, harsher foes, and only two collapses before the pit claims you.">
+          <span class="dp-top">🔥 Normal</span>
+          <span class="dp-icons"><span class="dp-sat">🍖 9</span><span class="dp-str">☠ 2</span></span>
+        </button>
+        <button type="button" class="diff-pill diff-hard" data-diff="ironman"
+          data-tt-title="Hard — No Appeals (Ironman)"
+          data-tt-body="Starvation bites early and one collapse ends the run forever. Zero mercy.">
+          <span class="dp-top">☠ Hard</span>
+          <span class="dp-icons"><span class="dp-sat">🍖 7</span><span class="dp-str">☠ 1</span></span>
+        </button>
       </div>
 
-      <div class="title-btn-row">
-        <button class="btn btn-moss" id="btn-new-game" style="font-size:14.5px; padding:8px 20px;">⚔ New Campaign</button>
-        <button class="btn btn-gold" id="btn-continue" style="font-size:14.5px; padding:8px 20px; display:none;">▶ Continue</button>
-        <button class="btn" id="btn-title-import">💾 Save JSON</button>
-        <button class="btn" id="btn-title-ach">🏆 Achievements</button>
-        <button class="btn btn-sm" id="btn-title-fs" title="Toggle Fullscreen">⛶ Fullscreen</button>
+      <div class="diff-desc-box" id="diff-desc-box"></div>
+
+      <div class="title-primary-row">
+        <button class="btn btn-gold title-cta" id="btn-continue" style="display:none;">▶ Continue</button>
+        <button class="btn btn-moss title-cta" id="btn-new-game">⚔ New Campaign</button>
+      </div>
+
+      <div class="title-utility-row">
+        <button class="btn btn-sm title-util-btn" id="btn-title-ach">🏆 Achievements</button>
+        <button class="btn btn-sm title-util-btn" id="btn-title-import">💾 Save JSON</button>
+        <button class="btn btn-sm title-util-btn" id="btn-title-fs" title="Toggle Fullscreen">⛶ Fullscreen</button>
+        <span class="title-ver-tag">v9.3.4</span>
       </div>
     </div>
   </div>
@@ -238,16 +236,16 @@
 <div id="tooltip"></div>
 <div id="toast"></div>
 
-<script src="js/audio.js?v=m9_3_3"></script>
-<script src="js/art.js?v=m9_3_3"></script>
-<script src="js/data.js?v=m9_3_3"></script>
-<script src="js/state.js?v=m9_3_3"></script>
-<script src="js/combat.js?v=m9_3_3"></script>
-<script src="js/scenes.js?v=m9_3_3"></script>
-<script src="js/dialogue.js?v=m9_3_3"></script>
-<script src="js/reactions.js?v=m9_3_3"></script>
-<script src="js/events.js?v=m9_3_3"></script>
-<script src="js/ui.js?v=m9_3_3"></script>
-<script src="js/app.js?v=m9_3_3"></script>
+<script src="js/audio.js?v=m9_3_4"></script>
+<script src="js/art.js?v=m9_3_4"></script>
+<script src="js/data.js?v=m9_3_4"></script>
+<script src="js/state.js?v=m9_3_4"></script>
+<script src="js/combat.js?v=m9_3_4"></script>
+<script src="js/scenes.js?v=m9_3_4"></script>
+<script src="js/dialogue.js?v=m9_3_4"></script>
+<script src="js/reactions.js?v=m9_3_4"></script>
+<script src="js/events.js?v=m9_3_4"></script>
+<script src="js/ui.js?v=m9_3_4"></script>
+<script src="js/app.js?v=m9_3_4"></script>
 </body>
 </html>
