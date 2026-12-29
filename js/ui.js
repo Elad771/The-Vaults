@@ -14,18 +14,15 @@ function previewStats() {
 const TITLE_DIFF_META = {
   standard: {
     name: 'Easy', theme: 'easy', sat: 11, strikes: 3,
-    flavor: 'Ample rations and forgiving campfires. Best for exploring the Vaults at a steady pace.',
-    sub: 'Generous recovery on Level-Up • Full campfire cleanse'
+    flavor: 'Ample rations and forgiving campfires — explore the Vaults at a steady pace.'
   },
   hardcore: {
     name: 'Normal', theme: 'normal', sat: 9, strikes: 2,
-    flavor: 'Hunger tightens faster, guards hit harder, and campfires mend lightly. The intended exile.',
-    sub: 'Sharper tension • Harder dungeon thresholds'
+    flavor: 'Hunger tightens faster, guards hit harder, and campfires mend lightly.'
   },
   ironman: {
     name: 'Hard', theme: 'hard', sat: 7, strikes: 1,
-    flavor: 'Starvation bites early, afflictions linger, and a single fall ends your campaign forever.',
-    sub: 'Ironman • No appeals, no mercy'
+    flavor: 'Starvation bites early, afflictions linger, and a single fall ends your run forever.'
   }
 };
 
@@ -37,18 +34,11 @@ function renderTitleDiffInfo(diffKey) {
   const strikeSkulls = Array.from({ length: 3 }, (_, i) => `<span class="td-skull ${i < d.strikes ? 'live' : 'spent'}">☠</span>`).join('');
   box.className = `diff-desc-box theme-${d.theme}`;
   box.innerHTML = `
-    <div class="ddb-meters">
-      <div class="ddb-meter" title="Starting Satiety">
-        <span class="ddb-lbl">🍖 Satiety</span>
-        <span class="td-sat-track">${satPips}</span>
-      </div>
-      <div class="ddb-meter" title="Collapse Strikes Allowed">
-        <span class="ddb-lbl">☠ Strikes</span>
-        <span class="td-skull-row">${strikeSkulls}</span>
-      </div>
-    </div>
-    <p class="ddb-flavor">${d.flavor}</p>
-    <div class="ddb-sub">${d.sub}</div>
+    <span class="ddb-inline-meters">
+      <span class="td-sat-track" title="Starting Satiety">${satPips}</span>
+      <span class="td-skull-row" title="Collapse Strikes">${strikeSkulls}</span>
+    </span>
+    <span class="ddb-flavor">${d.flavor}</span>
   `;
 }
 
@@ -66,25 +56,29 @@ document.addEventListener('DOMContentLoaded', () => {
 const CLASS_CARDS_UI = {
   knight: {
     icon: '⚔', name: 'Knight',
-    mods: [{ stat: 'Strength', val: '+2', pos: true }, { stat: 'Wisdom', val: '-1', pos: false }],
+    tagline: 'Stalwart duelist who marks foes and wins allies fast.',
+    mods: [{ text: '+2 Strength', pos: true }, { text: '−1 Wisdom', pos: false }],
     sig: { name: 'Challenge', desc: 'Mark one foe all fight for bonus Strength damage on every hit.' },
     pas: { name: 'Code of Honor', desc: 'Exiles and companions trust you faster (+1 starting Bond).' }
   },
   priest: {
-    icon: '✝', name: 'Priest', badge: 'Solitary Fork',
-    mods: [{ stat: 'Wisdom', val: '+2', pos: true }, { stat: 'Dexterity', val: '-1', pos: false }],
+    icon: '✝', name: 'Priest', note: 'Solitary Confession',
+    tagline: 'Devout exile — chooses Mercy or Torment in solitary confinement.',
+    mods: [{ text: '+2 Wisdom', pos: true }, { text: '−1 Dexterity', pos: false }],
     sig: { name: 'Heal / Torture', desc: 'Chosen in Solitary: mend wounds with Wisdom, or burn enemy Manergy.' },
     pas: { name: 'Mercy / Torment', desc: 'True Priest earns Spare blessings; Anti-Priest heals from Manergy Shatter.' }
   },
   rogue: {
     icon: '🥧', name: 'Rogue',
-    mods: [{ stat: 'Dexterity', val: '+2', pos: true }, { stat: 'Strength', val: '-1', pos: false }],
+    tagline: 'Quick-handed kitchen burglar built for evasion and coin.',
+    mods: [{ text: '+2 Dexterity', pos: true }, { text: '−1 Strength', pos: false }],
     sig: { name: 'Slice of Pie', desc: 'Strike any foe for Bleed damage and pickpocket 5 Scraps.' },
     pas: { name: 'Slippery Fingers', desc: 'Start fights with +1 Sidestep, +25% Scraps, and stealth shortcuts.' }
   },
   bard: {
     icon: '🐸', name: 'Bard',
-    mods: [{ stat: 'Charisma', val: '+2', pos: true }, { stat: 'Strength', val: '-1', pos: false }],
+    tagline: 'Shameless acoustics specialist who unnerves foes and reads crowds.',
+    mods: [{ text: '+2 Charisma', pos: true }, { text: '−1 Strength', pos: false }],
     sig: { name: 'Sound of Frogs', desc: 'Drain Manergy from all foes (shattering past 0) and weaken attacks.' },
     pas: { name: 'Face Reader', desc: 'Read enemy intents earlier (+2 Charisma) and earn 10% shop discounts.' }
   }
@@ -93,27 +87,31 @@ const CLASS_CARDS_UI = {
 const RACE_CARDS_UI = {
   human: {
     name: 'Human',
-    mods: [{ label: '+1 Chosen Stat', pos: true }],
-    combat: '+30% healing from eating Moss',
-    explore: 'Grit: pass 1 close check per camp'
+    tagline: 'Adaptable and stubborn — thrives on Vault moss and sheer grit.',
+    mods: [{ text: '+1 Chosen Stat', pos: true }],
+    combat: '+30% healing whenever you eat Moss.',
+    explore: 'Grit — automatically pass 1 close stat check per Sanctuary visit.'
   },
   dwarf: {
     name: 'Dwarf',
-    mods: [{ label: '+1 Strength', pos: true }, { label: '+1 Wisdom', pos: true }, { label: '-1 Charisma', pos: false }],
-    combat: '15% less damage taken',
-    explore: '2× Moss harvest & +1 Raw Iron'
+    tagline: 'Dense-boned stoneworker built to weather blows and strip veins clean.',
+    mods: [{ text: '+1 Strength', pos: true }, { text: '+1 Wisdom', pos: true }, { text: '−1 Charisma', pos: false }],
+    combat: 'Take 15% less damage from every hit.',
+    explore: 'Harvest 2× Moss and mine +1 bonus Raw Iron.'
   },
   elf: {
     name: 'Elf',
-    mods: [{ label: '+1 Dexterity', pos: true }, { label: '+1 Charisma', pos: true }, { label: '-15% Max HP', pos: false }],
-    combat: 'Stronger Spatial Crits (1.75×)',
-    explore: 'Senses hidden ambushes ahead'
+    tagline: 'Razor-eyed and light-footed — fragile, yet lethal on openings.',
+    mods: [{ text: '+1 Dexterity', pos: true }, { text: '+1 Charisma', pos: true }, { text: '−15% Max HP', pos: false }],
+    combat: 'Earned Spatial Crits deal 1.75× damage instead of 1.5×.',
+    explore: 'Senses hidden ambush pathways before you step through.'
   },
   orc: {
     name: 'Orc',
-    mods: [{ label: '+1 Strength', pos: true }, { label: '+20% Max HP', pos: true }],
-    combat: 'Surge below 35% HP (+6 MN, +30% dmg)',
-    explore: 'Unlocks Intimidation options'
+    tagline: 'Towering brawler who grows deadlier when cornered.',
+    mods: [{ text: '+1 Strength', pos: true }, { text: '+20% Max HP', pos: true }],
+    combat: 'Surge below 35% HP (+6 Manergy & +30% damage for 2 turns).',
+    explore: 'Unlocks Intimidation options in dungeon encounters.'
   }
 };
 
@@ -124,7 +122,9 @@ function showCreate() {
   const pCls = CLASSES[pClsId] || CLASSES.knight;
   const clsDisplayName = draft.classId === 'priest' ? 'Priest' : pCls.name;
   const eq = { mainHand: pCls.starterWeapon, offHand: pCls.starterOffhand };
-  const step = draft.step || 'class';
+  const step = draft.step === 'race' ? 'race' : 'class';
+  const curClsUI = CLASS_CARDS_UI[draft.classId] || CLASS_CARDS_UI.knight;
+  const curRaceUI = RACE_CARDS_UI[draft.raceId] || RACE_CARDS_UI.human;
 
   const statRowsHtml = ['str','dex','wis','cha'].map(k => {
     const val = st[k];
@@ -137,108 +137,119 @@ function showCreate() {
       </div>`;
   }).join('');
 
-  const abilityPreviewList = draft.classId === 'priest'
-    ? [
-        { role: 'SIGNATURE', name: '✚ Heal / 🔥 Torture', desc: 'Chosen in Solitary: restore Wisdom HP, or strike any foe & drain Manergy.' },
-        { role: 'PASSIVE', name: '🕊 Mercy / 💥 Torment', desc: 'True Priest gains Spare blessings; Anti-Priest heals from Manergy Shatter.' }
-      ]
-    : [
-        { role: 'SIGNATURE', name: pCls.abilityList[0]?.name || '', desc: pCls.abilityList[0]?.desc || '' },
-        { role: 'PASSIVE', name: pCls.abilityList[1]?.name || '', desc: pCls.abilityList[1]?.desc || '' }
-      ];
+  const formatModsInline = (mods) => mods.map(m => `<span class="mod-txt ${m.pos ? 'pos' : 'neg'}">${m.text}</span>`).join('<span class="mod-sep">·</span>');
 
-  const classCardsHtml = ['knight', 'priest', 'rogue', 'bard'].map(cid => {
-    const c = CLASS_CARDS_UI[cid];
-    const modPills = c.mods.map(m => `<span class="mod-pill ${m.pos ? 'pos' : 'neg'}">${m.val} ${m.stat}</span>`).join('');
-    return `
-      <div class="opt-card struct-card ${draft.classId === cid ? 'selected' : ''}" onclick="setDraft('classId','${cid}')">
-        <div class="sc-head">
-          <h4>${c.icon} ${c.name} ${c.badge ? `<span class="sc-subbadge">${c.badge}</span>` : ''}</h4>
-          <div class="sc-mods">${modPills}</div>
-        </div>
-        <div class="sc-band sig">
-          <span class="sc-tag">SIGNATURE</span>
-          <div class="sc-copy"><strong>${c.sig.name}</strong> — ${c.sig.desc}</div>
-        </div>
-        <div class="sc-band pas">
-          <span class="sc-tag">PASSIVE</span>
-          <div class="sc-copy"><strong>${c.pas.name}</strong> — ${c.pas.desc}</div>
-        </div>
-      </div>`;
-  }).join('');
+  // Detail inspector renders the labels ONCE cleanly (never repeated 10 times across cards!)
+  const detailInspectorHtml = step === 'class' ? `
+    <div class="cc-detail-section">
+      <div class="cc-detail-item">
+        <div class="cc-detail-eyebrow">Signature — <span>${curClsUI.sig.name}</span></div>
+        <p>${curClsUI.sig.desc}</p>
+      </div>
+      <div class="cc-detail-item">
+        <div class="cc-detail-eyebrow">Passive — <span>${curClsUI.pas.name}</span></div>
+        <p>${curClsUI.pas.desc}</p>
+      </div>
+    </div>
+  ` : `
+    <div class="cc-detail-section">
+      <div class="cc-detail-item">
+        <div class="cc-detail-eyebrow">In Combat</div>
+        <p>${curRaceUI.combat}</p>
+      </div>
+      <div class="cc-detail-item">
+        <div class="cc-detail-eyebrow">In the Vaults</div>
+        <p>${curRaceUI.explore}</p>
+      </div>
+    </div>
+  `;
 
-  const raceCardsHtml = ['human', 'dwarf', 'elf', 'orc'].map(rid => {
-    const r = RACE_CARDS_UI[rid];
-    const modPills = r.mods.map(m => `<span class="mod-pill ${m.pos ? 'pos' : 'neg'}">${m.label}</span>`).join('');
-    return `
-      <div class="opt-card struct-race-card ${draft.raceId === rid ? 'selected' : ''}" onclick="setDraft('raceId','${rid}')">
-        <h4>${r.name}</h4>
-        <div class="sc-mods race-mods">${modPills}</div>
-        <div class="rc-band combat">
-          <span class="rc-tag">⚔ COMBAT</span>
-          <div class="rc-copy">${r.combat}</div>
+  // Clean restrained selector rows — zero nested inner boxes, zero repeated badges!
+  const rightListHtml = step === 'class'
+    ? `
+      <div class="cc-step-heading">
+        <h3 class="display">Choose Your Class</h3>
+        <span>Select an archetype to inspect its abilities and starting stats.</span>
+      </div>
+      <div class="cc-choice-list">
+        ${['knight', 'priest', 'rogue', 'bard'].map(cid => {
+          const c = CLASS_CARDS_UI[cid];
+          return `
+            <button type="button" class="cc-choice-row ${draft.classId === cid ? 'selected' : ''}" onclick="setDraft('classId','${cid}')">
+              <div class="ccr-left">
+                <div class="ccr-title"><span class="ccr-ico">${c.icon}</span> ${c.name}${c.note ? ` <em class="ccr-note">· ${c.note}</em>` : ''}</div>
+                <div class="ccr-tag">${c.tagline}</div>
+              </div>
+              <div class="ccr-mods">${formatModsInline(c.mods)}</div>
+            </button>`;
+        }).join('')}
+      </div>
+    `
+    : `
+      <div class="cc-step-heading">
+        <h3 class="display">Choose Your Race</h3>
+        <span>Every lineage brings a distinct edge in combat and while exploring.</span>
+      </div>
+      <div class="cc-choice-list">
+        ${['human', 'dwarf', 'elf', 'orc'].map(rid => {
+          const r = RACE_CARDS_UI[rid];
+          return `
+            <button type="button" class="cc-choice-row ${draft.raceId === rid ? 'selected' : ''}" onclick="setDraft('raceId','${rid}')">
+              <div class="ccr-left">
+                <div class="ccr-title">${r.name}</div>
+                <div class="ccr-tag">${r.tagline}</div>
+              </div>
+              <div class="ccr-mods">${formatModsInline(r.mods)}</div>
+            </button>`;
+        }).join('')}
+      </div>
+      ${draft.raceId === 'human' ? `
+        <div class="human-bonus-strip">
+          <span class="hbs-lbl">Human Bonus (+1):</span>
+          <div class="hbs-btns">
+            ${['str','dex','wis','cha'].map(s => `<button type="button" class="btn btn-sm ${draft.humanBonus===s?'btn-gold':''}" onclick="setDraft('humanBonus','${s}')">${statIcon(s, 13)} ${STAT_META[s].name}</button>`).join('')}
+          </div>
         </div>
-        <div class="rc-band explore">
-          <span class="rc-tag">🗺 EXPLORE</span>
-          <div class="rc-copy">${r.explore}</div>
-        </div>
-      </div>`;
-  }).join('');
+      ` : ''}
+    `;
 
   document.getElementById('create-content').innerHTML = `
-    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-      <h2 class="display" style="color:var(--gold); font-size:16px;">Create Your Detainee</h2>
+    <div class="cc-top-bar">
+      <div class="cc-stepper">
+        <button type="button" class="cc-step-pill ${step === 'class' ? 'active' : 'done'}" onclick="setDraftStep('class')">1. Class</button>
+        <span class="cc-step-arrow">›</span>
+        <button type="button" class="cc-step-pill ${step === 'race' ? 'active' : ''}" onclick="setDraftStep('race')">2. Race</button>
+        <span class="cc-step-arrow">›</span>
+        <span class="cc-step-pill muted">3. Backstory</span>
+      </div>
       <button class="btn btn-sm" onclick="switchScreen('title')">&larr; Title</button>
     </div>
 
-    <div class="wizard-steps">
-      <button class="wizard-tab ${step === 'class' ? 'active' : ''}" onclick="setDraftStep('class')">1. Choose Class</button>
-      <button class="wizard-tab ${step === 'race' ? 'active' : ''}" onclick="setDraftStep('race')">2. Choose Race</button>
-    </div>
-
-    <div class="create-grid">
-      <div class="preview-card">
+    <div class="create-grid cc-master-detail">
+      <div class="preview-card cc-preview-clean">
         <div class="preview-svg">${svgHero(pClsId, draft.raceId, eq)}</div>
         <div class="preview-stats-col">
           <div class="display preview-title">${RACES[draft.raceId].name} ${clsDisplayName}</div>
           ${statRowsHtml}
         </div>
-        <div class="ability-box">
-          <h5>CLASS PROFILE</h5>
-          ${abilityPreviewList.map(a => `
-            <div class="ab-row">
-              <div class="ab-head-line"><span class="ab-role-pill ${a.role === 'SIGNATURE' ? 'sig' : 'pas'}">${a.role}</span><strong>${a.name}</strong></div>
-              <span>${a.desc}</span>
-            </div>`).join('')}
-        </div>
+        ${detailInspectorHtml}
       </div>
 
-      <div style="display:flex; flex-direction:column; gap:11px;">
-        <div class="create-panel-step ${step === 'class' ? 'step-active' : ''}">
-          <div class="create-section-lbl">Step 1 • Class (4 Archetypes)</div>
-          <div class="opt-grid-2">${classCardsHtml}</div>
-        </div>
-
-        <div class="create-panel-step ${step === 'race' ? 'step-active' : ''}">
-          <div class="create-section-lbl">Step 2 • Race</div>
-          <div class="opt-grid-4">${raceCardsHtml}</div>
-
-          ${draft.raceId === 'human' ? `
-            <div class="panel-2 human-bonus-bar">
-              <span style="color:var(--gold); font-weight:600;">Human Bonus (+1):</span>
-              ${['str','dex','wis','cha'].map(s => `<button class="btn btn-sm ${draft.humanBonus===s?'btn-moss':''}" onclick="setDraft('humanBonus','${s}')">${statIcon(s, 13)} ${STAT_META[s].name}</button>`).join('')}
-            </div>
-          ` : ''}
-        </div>
+      <div class="cc-right-pane">
+        ${rightListHtml}
       </div>
     </div>
 
     <div class="create-footer">
-      <div class="create-summary-pill">Build: <strong>${RACES[draft.raceId].name} ${clsDisplayName}</strong></div>
+      <div class="create-summary-pill">
+        ${step === 'race'
+          ? `<button type="button" class="btn btn-sm" onclick="setDraftStep('class')">&larr; Change Class (${clsDisplayName})</button>`
+          : `Selected: <strong>${clsDisplayName}</strong>`}
+      </div>
       <div style="display:flex; gap:8px;">
-        ${step === 'class' && window.innerWidth <= 780 && window.innerHeight > 540
-          ? `<button class="btn btn-gold" onclick="setDraftStep('race')">Next: Choose Race &rarr;</button>`
-          : `<button class="btn btn-moss" style="font-size:13.5px; padding:7px 16px;" onclick="nextCreate()">View Backstory &rarr;</button>`}
+        ${step === 'class'
+          ? `<button type="button" class="btn btn-gold" style="font-size:13.5px; padding:7px 18px;" onclick="setDraftStep('race')">Next: Choose Race &rarr;</button>`
+          : `<button type="button" class="btn btn-gold" style="font-size:13.5px; padding:7px 18px;" onclick="nextCreate()">View Backstory &rarr;</button>`}
       </div>
     </div>
   `;

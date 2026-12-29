@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>Oh No! The Fat Monarch Threw You to The Vaults! — M9.3.5 Left-Aligned Title Screen & Clean Difficulty Visuals</title>
+<title>Oh No! The Fat Monarch Threw You to The Vaults! — M9.3.6 Cinematic Title, Soundtrack, Settings & Clean 2-Step Creation</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="assets/art/icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=m9_3_5">
+<link rel="stylesheet" href="style.css?v=m9_3_6">
 </head>
 <body>
 
@@ -22,49 +22,60 @@
   <img class="title-bg-art" src="assets/art/title_bg.webp" alt="" onerror="this.remove()">
   <div class="title-bg-vignette"></div>
 
-  <div class="title-shell">
-    <div class="title-hero-head">
-      <div class="title-eyebrow">THE VAULTS • CHAPTERS I &amp; II</div>
-      <h1 class="title-h1">Oh No! The Fat Monarch Threw You to The Vaults!</h1>
+  <!-- Top-Right Settings Gear (Hides Fullscreen, Mute, Volume, Save JSON & Achievements cleanly) -->
+  <div class="settings-wrap title-settings-corner">
+    <button type="button" class="btn btn-sm title-gear-btn" onclick="toggleSettingsPopover('title-settings-pop', event)" title="Settings, Audio &amp; Save">⚙ Settings</button>
+    <div id="title-settings-pop" class="settings-popover">
+      <div class="sp-head"><span>SETTINGS &amp; AUDIO</span><span class="title-ver-tag">v9.3.6</span></div>
+      <div class="sp-row-2">
+        <button type="button" class="btn btn-sm btn-moss" id="btn-title-music">🎵 Music: On</button>
+        <button type="button" class="btn btn-sm btn-moss" id="btn-title-sfx">🔊 SFX: On</button>
+      </div>
+      <label class="sp-vol-row">
+        <span>Volume</span>
+        <input type="range" id="title-vol-slider" min="0" max="1" step="0.05" value="0.55">
+      </label>
+      <div class="sp-divider"></div>
+      <button type="button" class="btn btn-sm sp-full-btn" id="btn-title-fs">⛶ Toggle Fullscreen</button>
+      <button type="button" class="btn btn-sm sp-full-btn" id="btn-title-import">💾 Save / Load JSON</button>
+      <button type="button" class="btn btn-sm sp-full-btn" id="btn-title-ach">🏆 Achievements</button>
     </div>
+  </div>
 
-    <div class="title-deck-card">
+  <!-- Frameless Floating Title Nestled in the Dark Vaulted Middle Band (Between Monarch & Gardener) -->
+  <div class="title-center-crest">
+    <div class="title-eyebrow">THE VAULTS • CHAPTERS I &amp; II</div>
+    <h1 class="title-h1">Oh No! The Fat Monarch Threw You to The Vaults!</h1>
+  </div>
+
+  <!-- Ultra-Slim Bottom Dock (Keeps Exile & Eldritch Gardener Completely Visible Above!) -->
+  <div class="title-bottom-dock">
+    <div class="title-dock-main">
       <div class="diff-row" id="diff-selector">
-        <button type="button" class="diff-pill diff-easy selected" data-diff="standard"
-          data-tt-title="Easy — Forgiving Descent"
-          data-tt-body="Ample rations and three second chances. Ideal for exploring the Vaults at your own pace.">
+        <button type="button" class="diff-pill diff-easy selected" data-diff="standard">
           <span class="dp-top">⚖ Easy</span>
           <span class="dp-icons"><span class="dp-sat">🍖 11</span><span class="dp-str">☠ 3</span></span>
         </button>
-        <button type="button" class="diff-pill diff-normal" data-diff="hardcore"
-          data-tt-title="Normal — True Exile"
-          data-tt-body="Tight rations, harsher foes, and only two collapses before the pit claims you.">
+        <button type="button" class="diff-pill diff-normal" data-diff="hardcore">
           <span class="dp-top">🔥 Normal</span>
           <span class="dp-icons"><span class="dp-sat">🍖 9</span><span class="dp-str">☠ 2</span></span>
         </button>
-        <button type="button" class="diff-pill diff-hard" data-diff="ironman"
-          data-tt-title="Hard — No Appeals (Ironman)"
-          data-tt-body="Starvation bites early and one collapse ends the run forever. Zero mercy.">
+        <button type="button" class="diff-pill diff-hard" data-diff="ironman">
           <span class="dp-top">☠ Hard</span>
           <span class="dp-icons"><span class="dp-sat">🍖 7</span><span class="dp-str">☠ 1</span></span>
         </button>
       </div>
 
-      <div class="diff-desc-box" id="diff-desc-box"></div>
-
       <div class="title-primary-row">
         <button class="btn btn-gold title-cta" id="btn-continue" style="display:none;">▶ Continue</button>
         <button class="btn btn-moss title-cta" id="btn-new-game">⚔ New Campaign</button>
       </div>
-
-      <div class="title-utility-row">
-        <button class="btn btn-sm title-util-btn" id="btn-title-ach">🏆 Achievements</button>
-        <button class="btn btn-sm title-util-btn" id="btn-title-import">💾 Save JSON</button>
-        <button class="btn btn-sm title-util-btn" id="btn-title-fs" title="Toggle Fullscreen">⛶ Fullscreen</button>
-        <span class="title-ver-tag">v9.3.5</span>
-      </div>
     </div>
+
+    <div class="diff-desc-box" id="diff-desc-box"></div>
   </div>
+
+  <div id="title-audio-hint" class="title-audio-hint">♪ Click anywhere for title music</div>
 </div>
 
 <!-- ==================== CHARACTER CREATION & TRIAL ==================== -->
@@ -112,10 +123,23 @@
     <div class="hud-group hud-actions-group">
       <button class="btn btn-sm btn-gold" id="btn-open-gear">🎒 <span class="btn-lbl">Gear & Party</span></button>
       <button class="btn btn-sm" id="btn-open-journal">📖 <span class="btn-lbl">Journal</span></button>
-      <button class="btn btn-sm" id="btn-music-toggle" title="Toggle Music">🎵</button>
-      <button class="btn btn-sm" id="btn-sfx-toggle" title="Toggle SFX">🔊</button>
-      <button class="btn btn-sm" id="btn-fs-toggle" title="Toggle Fullscreen">⛶</button>
-      <input type="range" class="vol-slider" id="vol-slider" min="0" max="1" step="0.05" value="0.55" title="Master Volume">
+      <div class="settings-wrap">
+        <button type="button" class="btn btn-sm" onclick="toggleSettingsPopover('hud-settings-pop', event)" title="Audio, Fullscreen &amp; Save Settings">⚙</button>
+        <div id="hud-settings-pop" class="settings-popover">
+          <div class="sp-head"><span>SETTINGS</span></div>
+          <div class="sp-row-2">
+            <button class="btn btn-sm" id="btn-music-toggle" title="Toggle Music">🎵</button>
+            <button class="btn btn-sm" id="btn-sfx-toggle" title="Toggle SFX">🔊</button>
+            <button class="btn btn-sm" id="btn-fs-toggle" title="Toggle Fullscreen">⛶</button>
+          </div>
+          <label class="sp-vol-row">
+            <span>Volume</span>
+            <input type="range" class="vol-slider sp-vol-input" id="vol-slider" min="0" max="1" step="0.05" value="0.55" title="Master Volume">
+          </label>
+          <div class="sp-divider"></div>
+          <button type="button" class="btn btn-sm sp-full-btn" onclick="closeAllSettingsPopovers(); openJournal('save');">💾 Save / Load JSON</button>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -236,16 +260,17 @@
 <div id="tooltip"></div>
 <div id="toast"></div>
 
-<script src="js/audio.js?v=m9_3_5"></script>
-<script src="js/art.js?v=m9_3_5"></script>
-<script src="js/data.js?v=m9_3_5"></script>
-<script src="js/state.js?v=m9_3_5"></script>
-<script src="js/combat.js?v=m9_3_5"></script>
-<script src="js/scenes.js?v=m9_3_5"></script>
-<script src="js/dialogue.js?v=m9_3_5"></script>
-<script src="js/reactions.js?v=m9_3_5"></script>
-<script src="js/events.js?v=m9_3_5"></script>
-<script src="js/ui.js?v=m9_3_5"></script>
-<script src="js/app.js?v=m9_3_5"></script>
+<script src="js/audio.js?v=m9_3_6"></script>
+<script src="js/art.js?v=m9_3_6"></script>
+<script src="js/data.js?v=m9_3_6"></script>
+<script src="js/state.js?v=m9_3_6"></script>
+<script src="js/combat.js?v=m9_3_6"></script>
+<script src="js/scenes.js?v=m9_3_6"></script>
+<script src="js/dialogue.js?v=m9_3_6"></script>
+<script src="js/reactions.js?v=m9_3_6"></script>
+<script src="js/events.js?v=m9_3_6"></script>
+<script src="js/ui.js?v=m9_3_6"></script>
+<script src="js/app.js?v=m9_3_6"></script>
+<script src="js/title_music.js?v=m9_3_6"></script>
 </body>
 </html>

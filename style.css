@@ -2333,3 +2333,254 @@
     .title-primary-row { flex-direction: row !important; gap: 6px !important; }
     .title-cta { padding: 6px 10px !important; font-size: 12.5px !important; }
   }
+
+  /* ==================== MILESTONE 9.3.6: SYMMETRICAL TITLE POSTER, SETTINGS & 2-PAGE CREATION ==================== */
+  /* 1. Unified Settings Popover (Title Screen & In-Game Top HUD) */
+  .settings-wrap { position: relative; display: inline-flex; align-items: center; }
+  .title-settings-corner {
+    position: absolute; top: max(12px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right));
+    z-index: 30;
+  }
+  .title-gear-btn {
+    background: rgba(10, 14, 22, 0.78) !important;
+    backdrop-filter: blur(6px);
+    border: 1px solid rgba(224, 168, 75, 0.35) !important;
+    color: #e8e2d5 !important;
+    padding: 6px 12px !important;
+  }
+  .title-gear-btn:hover { border-color: var(--gold) !important; color: #fff !important; }
+  .settings-popover {
+    position: absolute; top: calc(100% + 7px); right: 0;
+    width: 238px; padding: 11px 12px; border-radius: 8px;
+    background: rgba(11, 16, 25, 0.96);
+    backdrop-filter: blur(10px);
+    border: 1.5px solid rgba(224, 168, 75, 0.42);
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.86);
+    display: none; flex-direction: column; gap: 8px; z-index: 120;
+    text-align: left;
+  }
+  .settings-popover.open { display: flex; }
+  .sp-head {
+    display: flex; justify-content: space-between; align-items: center;
+    font-family: var(--font-display); font-size: 10.5px; font-weight: 700;
+    color: var(--gold); letter-spacing: 0.8px;
+    padding-bottom: 5px; border-bottom: 1px solid rgba(255,255,255,0.08);
+  }
+  .sp-row-2 { display: flex; gap: 6px; }
+  .sp-row-2 .btn { flex: 1; justify-content: center; }
+  .sp-vol-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    font-size: 11.5px; color: var(--muted); font-weight: 600;
+  }
+  .sp-vol-row input[type="range"] { flex: 1; accent-color: var(--gold); cursor: pointer; display: block !important; width: auto !important; }
+  .sp-divider { height: 1px; background: rgba(255,255,255,0.08); margin: 1px 0; }
+  .sp-full-btn { width: 100%; justify-content: flex-start !important; padding: 6px 9px !important; }
+
+  /* 2. Symmetrical Poster Title Screen (Monarch Top, Frameless Title Middle, Slim Dock Bottom) */
+  #screen-title {
+    align-items: center !important;
+    justify-content: space-between !important;
+    padding: 0 !important;
+  }
+  .title-bg-art {
+    object-position: center 46% !important;
+  }
+  .title-bg-vignette {
+    background:
+      linear-gradient(180deg,
+        rgba(6, 9, 15, 0.16) 0%,
+        rgba(6, 9, 15, 0.04) 28%,
+        rgba(6, 9, 15, 0.44) 41%,
+        rgba(6, 9, 15, 0.08) 54%,
+        rgba(6, 9, 15, 0.06) 78%,
+        rgba(5, 8, 14, 0.88) 92%,
+        rgba(5, 7, 12, 0.98) 100%),
+      radial-gradient(ellipse at 50% 50%, rgba(8, 11, 18, 0) 48%, rgba(4, 6, 11, 0.56) 100%) !important;
+  }
+
+  /* Floating Frameless Title centered cleanly in the dark vaulted band (~41% down) */
+  .title-center-crest {
+    position: absolute;
+    top: 41.5%; left: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 4;
+    width: min(92vw, 760px);
+    text-align: center;
+    pointer-events: none;
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+  }
+  .title-center-crest .title-eyebrow {
+    font-size: 11px; letter-spacing: 2.6px; color: #cbd5e1;
+    text-shadow: 0 2px 10px #000, 0 0 18px rgba(0,0,0,0.95);
+  }
+  .title-center-crest .title-h1 {
+    font-size: clamp(22px, 3.1vw, 35px) !important;
+    color: #f4ca76 !important;
+    line-height: 1.15 !important;
+    text-shadow: 0 3px 6px rgba(0,0,0,0.98), 0 0 28px rgba(0,0,0,0.95), 0 0 36px rgba(224,168,75,0.25) !important;
+  }
+
+  /* Ultra-Slim Bottom Dock — Leaves Exile & Eldritch Gardener Unobstructed Above */
+  .title-bottom-dock {
+    position: absolute;
+    bottom: max(10px, env(safe-area-inset-bottom)); left: 50%;
+    transform: translateX(-50%);
+    z-index: 6;
+    width: min(94vw, 760px);
+    background: rgba(9, 13, 21, 0.82);
+    backdrop-filter: blur(8px);
+    border: 1px solid rgba(224, 168, 75, 0.30);
+    border-radius: 10px;
+    padding: 8px 12px 7px;
+    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.84);
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .title-dock-main {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  }
+  .title-bottom-dock .diff-row {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px; flex: 1.25; min-width: 245px; width: auto;
+  }
+  .title-bottom-dock .diff-pill {
+    padding: 5px 8px !important; gap: 1px !important; border-radius: 6px !important;
+  }
+  .title-bottom-dock .title-primary-row {
+    display: flex; flex-direction: row !important; gap: 8px; flex: 1; min-width: 210px; justify-content: flex-end;
+  }
+  .title-bottom-dock .title-cta {
+    flex: 1; min-width: 118px !important; max-width: 195px !important;
+    padding: 8px 12px !important; font-size: 13.5px !important;
+  }
+  .title-bottom-dock .diff-desc-box {
+    flex-direction: row !important; align-items: center; gap: 10px; flex-wrap: wrap;
+    padding: 5px 10px !important; border-radius: 6px;
+    background: rgba(7, 10, 16, 0.72) !important;
+  }
+  .ddb-inline-meters {
+    display: inline-flex; align-items: center; gap: 9px; flex-shrink: 0;
+  }
+  .title-bottom-dock .ddb-flavor {
+    font-size: 11.5px !important; color: #cbd5e1; line-height: 1.3; flex: 1; min-width: 200px;
+  }
+  .title-audio-hint {
+    position: absolute; top: 14px; left: 16px; z-index: 20;
+    font-size: 11px; color: #cbd5e1; letter-spacing: 0.3px;
+    background: rgba(10, 14, 22, 0.72); border: 1px solid rgba(148,163,184,0.28);
+    padding: 4px 10px; border-radius: 999px;
+    opacity: 0; pointer-events: none; transition: opacity 0.3s ease;
+  }
+  .title-audio-hint.visible { opacity: 0.88; }
+
+  @media (max-width: 720px) {
+    .title-center-crest { top: 38%; }
+    .title-bottom-dock { padding: 8px 10px; }
+    .title-bottom-dock .title-primary-row { width: 100%; }
+    .title-bottom-dock .title-cta { max-width: none !important; }
+  }
+  @media (orientation: landscape) and (max-height: 540px) {
+    .title-center-crest { top: 38% !important; }
+    .title-center-crest .title-h1 { font-size: 19px !important; }
+    .title-bottom-dock { bottom: 6px !important; padding: 6px 10px !important; gap: 4px !important; }
+    .title-bottom-dock .diff-desc-box { padding: 4px 8px !important; }
+  }
+
+  /* 3. Clean 2-Page Master-Detail Character Creation (Restrained Palette, Zero Repetition!) */
+  .cc-top-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    padding-bottom: 8px; border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .cc-stepper { display: flex; align-items: center; gap: 8px; }
+  .cc-step-pill {
+    font-family: var(--font-display); font-size: 12.5px; font-weight: 700; letter-spacing: 0.5px;
+    background: transparent; border: none; color: var(--muted); cursor: pointer;
+    padding: 3px 6px; border-radius: 4px; transition: color 0.14s ease;
+  }
+  .cc-step-pill.active { color: var(--gold); border-bottom: 2px solid var(--gold); border-radius: 0; }
+  .cc-step-pill.done { color: var(--text); }
+  .cc-step-pill.done:hover { color: var(--gold); }
+  .cc-step-pill.muted { color: #526277; cursor: default; }
+  .cc-step-arrow { color: #475569; font-size: 13px; }
+
+  .cc-master-detail {
+    grid-template-columns: 295px 1fr !important;
+    gap: 20px !important; align-items: stretch !important;
+  }
+  .cc-preview-clean {
+    background: rgba(14, 20, 30, 0.78) !important;
+    border: 1px solid rgba(148, 163, 184, 0.20) !important;
+    padding: 16px 16px 14px !important; gap: 12px !important;
+  }
+  .cc-preview-clean .stat-bar-pips > div {
+    background: linear-gradient(90deg, #b88332 0%, #e6bc6a 100%) !important;
+  }
+  .cc-detail-section {
+    width: 100%; border-top: 1px solid rgba(255, 255, 255, 0.09);
+    padding-top: 11px; display: flex; flex-direction: column; gap: 10px;
+  }
+  .cc-detail-item { display: flex; flex-direction: column; gap: 2px; }
+  .cc-detail-eyebrow {
+    font-family: var(--font-display); font-size: 10.5px; font-weight: 700;
+    letter-spacing: 0.7px; text-transform: uppercase; color: var(--gold);
+  }
+  .cc-detail-eyebrow span {
+    font-family: var(--font-ui); text-transform: none; letter-spacing: 0;
+    color: var(--text); font-size: 12px; font-weight: 700;
+  }
+  .cc-detail-item p { font-size: 12px; color: #b6c2d1; line-height: 1.42; }
+
+  .cc-right-pane {
+    display: flex; flex-direction: column; gap: 12px; justify-content: center;
+  }
+  .cc-step-heading h3 { font-size: 17px; color: var(--gold); margin-bottom: 2px; }
+  .cc-step-heading span { font-size: 12.5px; color: var(--muted); }
+
+  .cc-choice-list { display: flex; flex-direction: column; gap: 8px; }
+  .cc-choice-row {
+    width: 100%; text-align: left; font-family: var(--font-ui);
+    display: flex; align-items: center; justify-content: space-between; gap: 14px;
+    padding: 13px 16px; border-radius: 7px; cursor: pointer;
+    background: rgba(16, 23, 34, 0.72);
+    border: 1px solid rgba(148, 163, 184, 0.18);
+    border-left: 3px solid transparent;
+    color: var(--text); transition: all 0.14s ease;
+  }
+  .cc-choice-row:hover {
+    background: rgba(24, 34, 49, 0.88);
+    border-color: rgba(224, 168, 75, 0.35);
+  }
+  .cc-choice-row.selected {
+    background: linear-gradient(90deg, rgba(46, 36, 18, 0.55) 0%, rgba(20, 28, 41, 0.92) 70%);
+    border-color: rgba(224, 168, 75, 0.55);
+    border-left: 3px solid var(--gold);
+  }
+  .ccr-left { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .ccr-title {
+    font-family: var(--font-display); font-size: 14.5px; font-weight: 700;
+    color: var(--text); display: flex; align-items: center; gap: 7px; flex-wrap: wrap;
+  }
+  .cc-choice-row.selected .ccr-title { color: #f6ca73; }
+  .ccr-ico { font-size: 15px; opacity: 0.92; }
+  .ccr-note { font-family: var(--font-ui); font-size: 11px; font-weight: 500; color: var(--muted); font-style: italic; }
+  .ccr-tag { font-size: 12px; color: var(--muted); line-height: 1.35; }
+  .ccr-mods {
+    display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end;
+    flex-shrink: 0; font-size: 11.5px; font-weight: 600;
+  }
+  .mod-txt.pos { color: #e2c07a; }
+  .mod-txt.neg { color: #a68080; }
+  .mod-sep { color: #475569; }
+
+  .human-bonus-strip {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    padding: 9px 13px; border-radius: 7px;
+    background: rgba(14, 20, 30, 0.72); border: 1px solid rgba(224, 168, 75, 0.25);
+  }
+  .hbs-lbl { font-size: 12px; font-weight: 700; color: var(--gold); }
+  .hbs-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+
+  @media (max-width: 780px) {
+    .cc-master-detail { grid-template-columns: 1fr !important; gap: 12px !important; }
+    .cc-choice-row { flex-direction: column; align-items: flex-start; gap: 6px; padding: 11px 12px; }
+    .ccr-mods { justify-content: flex-start; }
+  }
