@@ -14,18 +14,18 @@ function previewStats() {
 const TITLE_DIFF_META = {
   standard: {
     name: 'Easy', theme: 'easy', sat: 11, strikes: 3,
-    flavor: 'Ample rations and three collapses before the pit resets you. Best for taking in the Vaults at a steady pace.',
-    sub: 'Forgiving campfires • Generous recovery on Level-Up'
+    flavor: 'Ample rations and forgiving campfires. Best for exploring the Vaults at a steady pace.',
+    sub: 'Generous recovery on Level-Up • Full campfire cleanse'
   },
   hardcore: {
     name: 'Normal', theme: 'normal', sat: 9, strikes: 2,
-    flavor: 'Hunger tightens faster, guards hit harder, and campfires only mend one scar at a time. The intended exile.',
-    sub: 'Sharper tension • 2 collapses before your fate is sealed'
+    flavor: 'Hunger tightens faster, guards hit harder, and campfires mend lightly. The intended exile.',
+    sub: 'Sharper tension • Harder dungeon thresholds'
   },
   ironman: {
     name: 'Hard', theme: 'hard', sat: 7, strikes: 1,
-    flavor: 'Seven notches of hunger and a single fatal fall. Starvation creeps close, afflictions linger, and no one pulls you back up.',
-    sub: 'Ironman • 1 collapse ends the campaign permanently'
+    flavor: 'Starvation bites early, afflictions linger, and a single fall ends your campaign forever.',
+    sub: 'Ironman • No appeals, no mercy'
   }
 };
 
@@ -38,15 +38,13 @@ function renderTitleDiffInfo(diffKey) {
   box.className = `diff-desc-box theme-${d.theme}`;
   box.innerHTML = `
     <div class="ddb-meters">
-      <div class="ddb-meter" title="Starting Satiety (${d.sat})">
+      <div class="ddb-meter" title="Starting Satiety">
         <span class="ddb-lbl">🍖 Satiety</span>
         <span class="td-sat-track">${satPips}</span>
-        <strong class="ddb-num">${d.sat}</strong>
       </div>
-      <div class="ddb-meter" title="Collapse Strikes Allowed (${d.strikes})">
+      <div class="ddb-meter" title="Collapse Strikes Allowed">
         <span class="ddb-lbl">☠ Strikes</span>
         <span class="td-skull-row">${strikeSkulls}</span>
-        <strong class="ddb-num">${d.strikes}</strong>
       </div>
     </div>
     <p class="ddb-flavor">${d.flavor}</p>

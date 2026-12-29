@@ -2245,3 +2245,91 @@
   .prologue-png-overlay { z-index: 2; }
   .trial-stage { max-height: 340px; }
   .court-speech { font-size: 14px; line-height: 1.48; }
+
+  /* ==================== MILESTONE 9.3.5: LEFT-DOCKED TITLE MENU (UNOBSTRUCTED CENTER ART) ==================== */
+  #screen-title {
+    align-items: flex-start !important;
+    justify-content: center !important;
+  }
+  .title-bg-art {
+    object-position: 62% 46% !important;
+  }
+  .title-bg-vignette {
+    background:
+      linear-gradient(90deg, rgba(5, 8, 14, 0.94) 0%, rgba(6, 9, 15, 0.78) 26%, rgba(6, 9, 15, 0.22) 46%, rgba(6, 9, 15, 0.05) 75%, rgba(5, 8, 14, 0.35) 100%),
+      radial-gradient(ellipse at 65% 50%, rgba(8, 11, 18, 0.0) 0%, rgba(5, 8, 14, 0.45) 100%) !important;
+  }
+  .title-shell {
+    max-width: clamp(325px, 31vw, 415px) !important;
+    margin-left: clamp(18px, 3.6vw, 52px);
+    padding: 20px 0 !important;
+    align-items: flex-start !important;
+    text-align: left !important;
+    gap: 14px !important;
+  }
+  .title-hero-head {
+    align-items: flex-start !important;
+  }
+  #screen-title .title-h1 {
+    font-size: clamp(20px, 2.35vw, 29px) !important;
+    line-height: 1.18 !important;
+  }
+  .title-deck-card {
+    padding: 13px 14px 11px !important;
+    background: rgba(9, 13, 21, 0.82) !important;
+    border-color: rgba(224, 168, 75, 0.36) !important;
+    align-items: stretch !important;
+    gap: 10px !important;
+  }
+  #screen-title .diff-row { gap: 6px !important; }
+  #screen-title .diff-pill { padding: 7px 6px !important; }
+  .dp-top { font-size: 12px !important; }
+  .dp-icons { gap: 6px !important; font-size: 10.5px !important; }
+  .ddb-meters { gap: 8px !important; }
+  .td-sat-pip { width: 6px !important; height: 9px !important; }
+  .title-primary-row {
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .title-cta {
+    max-width: none !important; width: 100%; min-width: 0 !important;
+    padding: 10px 14px !important;
+  }
+  .title-utility-row {
+    justify-content: space-between !important; gap: 5px !important;
+  }
+  .title-util-btn { padding: 4px 7px !important; font-size: 11px !important; }
+
+  @media (max-width: 860px) {
+    #screen-title {
+      align-items: center !important;
+      justify-content: flex-end !important;
+    }
+    .title-bg-art { object-position: center 32% !important; }
+    .title-bg-vignette {
+      background: linear-gradient(180deg, rgba(6,9,15,0.12) 0%, rgba(6,9,15,0.32) 42%, rgba(5,8,14,0.92) 72%, rgba(5,8,14,0.98) 100%) !important;
+    }
+    .title-shell {
+      max-width: 560px !important; margin-left: 0 !important;
+      padding: 14px 16px max(16px, env(safe-area-inset-bottom)) !important;
+      align-items: center !important; text-align: center !important;
+    }
+    .title-hero-head { align-items: center !important; }
+    .title-primary-row { flex-direction: row; }
+  }
+
+  @media (orientation: landscape) and (max-height: 540px) {
+    #screen-title {
+      align-items: flex-start !important;
+      justify-content: center !important;
+    }
+    .title-shell {
+      max-width: 345px !important; margin-left: 16px !important;
+      padding: 6px 0 !important; gap: 6px !important;
+      align-items: flex-start !important; text-align: left !important;
+    }
+    .title-hero-head { align-items: flex-start !important; }
+    #screen-title .title-h1 { font-size: 16px !important; }
+    .title-deck-card { padding: 7px 10px !important; gap: 6px !important; }
+    .title-primary-row { flex-direction: row !important; gap: 6px !important; }
+    .title-cta { padding: 6px 10px !important; font-size: 12.5px !important; }
+  }
