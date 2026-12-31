@@ -2606,3 +2606,39 @@
   .stage-bg-cover.art-fade.is-ready {
     opacity: 0.94 !important;
   }
+
+  /* ==================== MILESTONE 9.3.8: HAND-INKED GEAR ICON POLISH ==================== */
+  .gear-icon-svg {
+    filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.65));
+  }
+  .game-card .card-icon .gear-icon-svg {
+    width: 60px; height: 60px;
+  }
+
+  /* ==================== MILESTONE 9.4: MODULAR HERO RIGS, POSE ANIMATION & BREATHING ==================== */
+  .hero-sprite-box svg,
+  .preview-svg svg,
+  .doll-svg svg {
+    overflow: visible !important;
+  }
+  .preview-svg {
+    overflow: visible !important;
+  }
+  @keyframes heroBreathe {
+    0%, 100% { transform: scaleY(1) translateY(0px); }
+    50%      { transform: scaleY(1.018) translateY(-1.2px); }
+  }
+  .combat-lane .hero-sprite-box .hero-modular-rig[data-pose="idle"] {
+    transform-origin: 0px 52px;
+    animation: heroBreathe 2.8s ease-in-out infinite;
+  }
+  .combat-lane .hero-sprite-box .hero-modular-rig[data-pose="exhausted"] {
+    transform-origin: 0px 52px;
+    animation: heroBreathe 1.7s ease-in-out infinite;
+  }
+  /* Crisp lighting on UI previews (Creation, Paper-Doll, Journal) without dark cave tint */
+  .preview-svg .webp-actor,
+  .doll-svg .webp-actor,
+  #modal-body .webp-actor {
+    filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.55)) !important;
+  }

@@ -117,7 +117,10 @@ const RACE_CARDS_UI = {
 
 function showCreate() {
   switchScreen('create');
-  if (typeof ArtPreloader !== 'undefined') ArtPreloader.preloadClassOpening(draft.classId);
+  if (typeof ArtPreloader !== 'undefined') {
+    ArtPreloader.preloadClassOpening(draft.classId);
+    ArtPreloader.preloadHeroPoses(draft.classId === 'priest' ? 'true_priest' : draft.classId, draft.raceId);
+  }
   if (typeof TitleMusic !== 'undefined' && typeof TitleMusic.onCreationView === 'function') TitleMusic.onCreationView();
   const st = previewStats();
   const pClsId = draft.classId === 'priest' ? 'true_priest' : draft.classId;
@@ -424,6 +427,7 @@ window.dropIntoVault = () => {
 };
 
 function startNewRun() {
+  if (typeof ArtPreloader !== 'undefined') ArtPreloader.preloadHeroPoses(draft.finalClassId || draft.classId, draft.raceId);
   const cls = CLASSES[draft.finalClassId], race = RACES[draft.raceId];
   const baseStats = { str: 2, dex: 2, wis: 2, cha: 2 };
   Object.entries(cls.mods).forEach(([k, v]) => baseStats[k] += v);

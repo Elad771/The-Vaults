@@ -19,6 +19,134 @@ const AVAILABLE_PROLOGUE_ART = new Set([
   'bard_1', 'bard_2', 'bard_3',
   'priest_1', 'priest_2', 'true_priest_3', 'anti_priest_3'
 ]);
+const AVAILABLE_HERO_ART = {
+  knight: new Set(['human', 'dwarf', 'elf', 'orc'])
+};
+const HERO_POSES = ['idle', 'attack_melee', 'attack_heavy', 'attack_ranged', 'guard', 'vault_leap', 'hurt', 'exhausted'];
+
+const AVAILABLE_GEAR_ART = {
+  // Headgear (3)
+  soup_pot:         'assets/art/gear/head/soup_pot.webp',
+  fungal_hood:      'assets/art/gear/head/fungal_hood.webp',
+  harvester_hood:   'assets/art/gear/head/harvester_hood.webp',
+  // Body (3 — expedition_pack also renders behind hero!)
+  expedition_pack:  'assets/art/gear/body/expedition_pack.webp',
+  bakers_apron:     'assets/art/gear/body/bakers_apron.webp',
+  patchwork_mail:   'assets/art/gear/body/patchwork_mail.webp',
+  // Main-Hand Weapons (13)
+  chipped_sword:    'assets/art/gear/weapons/chipped_sword.webp',
+  pie_shiv:         'assets/art/gear/weapons/pie_shiv.webp',
+  pastry_knife:     'assets/art/gear/weapons/pastry_knife.webp',
+  iron_censer:      'assets/art/gear/weapons/iron_censer.webp',
+  relic_censer:     'assets/art/gear/weapons/relic_censer.webp',
+  cracked_lute:     'assets/art/gear/weapons/cracked_lute.webp',
+  echo_mandolin:    'assets/art/gear/weapons/echo_mandolin.webp',
+  gamblers_cane:    'assets/art/gear/weapons/gamblers_cane.webp',
+  long_sling:       'assets/art/gear/weapons/long_sling.webp',
+  bent_ladle:       'assets/art/gear/weapons/bent_ladle.webp',
+  drain_halberd:    'assets/art/gear/weapons/drain_halberd.webp',
+  ram_pole:         'assets/art/gear/weapons/ram_pole.webp',
+  guild_staff:      'assets/art/gear/weapons/guild_staff.webp',
+  // Off-Hand Weapons & Shields (4 live; 4 remaining in Batch C2)
+  tin_lid:          'assets/art/gear/weapons/tin_lid.webp',
+  stolen_fork:      'assets/art/gear/weapons/stolen_fork.webp',
+  pipe_kazoo:       'assets/art/gear/weapons/pipe_kazoo.webp',
+  parrying_cleaver: 'assets/art/gear/weapons/parrying_cleaver.webp'
+};
+
+// Calibrated modular attachment pivots (size = fraction of hero 116-unit canvas, px/py = normalized grip/rim pivot)
+const GEAR_ANCHOR_META = {
+  soup_pot:         { slot: 'head',     size: 0.22, px: 0.50, py: 0.68, rot: -4,  fb: 'helm',   wearable: true },
+  fungal_hood:      { slot: 'head',     size: 0.27, px: 0.52, py: 0.48, rot: 0,   fb: 'helm',   wearable: true },
+  harvester_hood:   { slot: 'head',     size: 0.28, px: 0.52, py: 0.50, rot: 0,   fb: 'helm',   wearable: true },
+  expedition_pack:  { slot: 'back',     size: 0.38, px: 0.55, py: 0.50, rot: 0,   fb: 'pack',   wearable: true, flipX: true },
+  bakers_apron:     { slot: 'body',     size: 0.40, px: 0.50, py: 0.50, rot: 0,   fb: 'armor',  wearable: false },
+  patchwork_mail:   { slot: 'body',     size: 0.40, px: 0.50, py: 0.50, rot: 0,   fb: 'armor',  wearable: false },
+  chipped_sword:    { slot: 'mainHand', size: 0.48, px: 0.22, py: 0.78, rot: 0,   fb: 'sword',  wearable: true },
+  pie_shiv:         { slot: 'mainHand', size: 0.31, px: 0.24, py: 0.76, rot: 0,   fb: 'knife',  wearable: true },
+  pastry_knife:     { slot: 'mainHand', size: 0.36, px: 0.22, py: 0.78, rot: 0,   fb: 'knife',  wearable: true },
+  iron_censer:      { slot: 'mainHand', size: 0.44, px: 0.34, py: 0.12, rot: 0,   fb: 'censer', wearable: true, rangedStyle: true },
+  relic_censer:     { slot: 'mainHand', size: 0.46, px: 0.29, py: 0.16, rot: 0,   fb: 'censer', wearable: true, rangedStyle: true },
+  cracked_lute:     { slot: 'mainHand', size: 0.50, px: 0.56, py: 0.44, rot: 18,  fb: 'lute',   wearable: true, rangedStyle: true },
+  echo_mandolin:    { slot: 'mainHand', size: 0.48, px: 0.56, py: 0.44, rot: 18,  fb: 'lute',   wearable: true, rangedStyle: true },
+  gamblers_cane:    { slot: 'mainHand', size: 0.54, px: 0.74, py: 0.22, rot: 15,  fb: 'dice',   wearable: true },
+  long_sling:       { slot: 'mainHand', size: 0.38, px: 0.20, py: 0.80, rot: 0,   fb: 'sling',  wearable: true, rangedStyle: true },
+  bent_ladle:       { slot: 'mainHand', size: 0.64, px: 0.30, py: 0.70, rot: 0,   fb: 'ladle',  wearable: true, twoHanded: true },
+  drain_halberd:    { slot: 'mainHand', size: 0.76, px: 0.34, py: 0.66, rot: 0,   fb: 'sword',  wearable: true, twoHanded: true },
+  ram_pole:         { slot: 'mainHand', size: 0.68, px: 0.30, py: 0.70, rot: 0,   fb: 'sword',  wearable: true, twoHanded: true },
+  guild_staff:      { slot: 'mainHand', size: 0.74, px: 0.40, py: 0.60, rot: 0,   fb: 'wave',   wearable: true, twoHanded: true, rangedStyle: true },
+  tin_lid:          { slot: 'offHand',  size: 0.30, px: 0.50, py: 0.50, rot: 0,   fb: 'shield', wearable: true, isShield: true },
+  stolen_fork:      { slot: 'offHand',  size: 0.34, px: 0.24, py: 0.76, rot: 0,   fb: 'knife',  wearable: true },
+  pipe_kazoo:       { slot: 'offHand',  size: 0.28, px: 0.32, py: 0.68, rot: 8,   fb: 'frog',   wearable: true },
+  parrying_cleaver: { slot: 'offHand',  size: 0.35, px: 0.26, py: 0.74, rot: 0,   fb: 'knife',  wearable: true }
+};
+
+// Visually calibrated normalized (0..1) pose anchors for modular Knight sprites
+const HERO_POSE_ANCHORS = {
+  idle: {
+    head:     { x: 0.53, y: 0.140, rot:   0, s: 1.00 },
+    mainHand: { x: 0.68, y: 0.365, rot:  -8, s: 1.00 },
+    offHand:  { x: 0.44, y: 0.425, rot:  10, s: 1.00 },
+    twoHand:  { x: 0.66, y: 0.365, rot: -12, s: 1.04 },
+    back:     { x: 0.37, y: 0.370, rot:  -4, s: 1.00 }
+  },
+  attack_melee: {
+    head:     { x: 0.51, y: 0.148, rot:   4, s: 1.00 },
+    mainHand: { x: 0.83, y: 0.285, rot:  38, s: 1.06 },
+    offHand:  { x: 0.26, y: 0.485, rot: -18, s: 0.95 },
+    twoHand:  { x: 0.81, y: 0.295, rot:  40, s: 1.08 },
+    back:     { x: 0.32, y: 0.370, rot:  12, s: 1.00 }
+  },
+  attack_heavy: {
+    head:     { x: 0.53, y: 0.155, rot:   2, s: 1.00 },
+    mainHand: { x: 0.68, y: 0.235, rot: -32, s: 1.05 },
+    offHand:  { x: 0.62, y: 0.275, rot: -15, s: 0.92 },
+    twoHand:  { x: 0.68, y: 0.235, rot: -22, s: 1.10 },
+    back:     { x: 0.38, y: 0.380, rot:  -6, s: 1.00 }
+  },
+  attack_ranged: {
+    head:     { x: 0.51, y: 0.148, rot:   0, s: 1.00 },
+    mainHand: { x: 0.23, y: 0.265, rot: -28, s: 1.00 },
+    offHand:  { x: 0.75, y: 0.385, rot:   8, s: 0.95 },
+    twoHand:  { x: 0.73, y: 0.385, rot:  22, s: 1.05 },
+    back:     { x: 0.38, y: 0.370, rot:  -4, s: 1.00 }
+  },
+  guard: {
+    head:     { x: 0.56, y: 0.150, rot:   3, s: 1.00 },
+    mainHand: { x: 0.28, y: 0.495, rot: -32, s: 0.96 },
+    offHand:  { x: 0.72, y: 0.345, rot:   0, s: 1.12 },
+    twoHand:  { x: 0.64, y: 0.345, rot: -25, s: 1.05 },
+    back:     { x: 0.35, y: 0.390, rot:   6, s: 1.00 }
+  },
+  vault_leap: {
+    head:     { x: 0.63, y: 0.148, rot:   8, s: 1.00 },
+    mainHand: { x: 0.80, y: 0.385, rot:  25, s: 1.00 },
+    offHand:  { x: 0.36, y: 0.445, rot: -25, s: 0.95 },
+    twoHand:  { x: 0.78, y: 0.385, rot:  32, s: 1.05 },
+    back:     { x: 0.41, y: 0.360, rot:  18, s: 0.95 }
+  },
+  hurt: {
+    head:     { x: 0.46, y: 0.125, rot: -14, s: 1.00 },
+    mainHand: { x: 0.72, y: 0.285, rot: -30, s: 0.95 },
+    offHand:  { x: 0.26, y: 0.515, rot: -35, s: 0.95 },
+    twoHand:  { x: 0.70, y: 0.305, rot: -38, s: 1.00 },
+    back:     { x: 0.34, y: 0.380, rot: -14, s: 1.00 }
+  },
+  exhausted: {
+    head:     { x: 0.55, y: 0.148, rot:  12, s: 1.00 },
+    mainHand: { x: 0.61, y: 0.545, rot:  95, s: 0.96 },
+    offHand:  { x: 0.41, y: 0.545, rot:  45, s: 0.96 },
+    twoHand:  { x: 0.60, y: 0.545, rot: 102, s: 1.02 },
+    back:     { x: 0.38, y: 0.370, rot:  14, s: 1.00 }
+  }
+};
+
+const HERO_RACE_OFFSETS = {
+  human: { headDx:  0.00, headDy: 0.000, headS: 1.00, guardOffDx:  0.00, guardOffDy:  0.00 },
+  dwarf: { headDx:  0.00, headDy: 0.016, headS: 1.06, guardOffDx: -0.08, guardOffDy: -0.03 },
+  elf:   { headDx: -0.01, headDy: 0.000, headS: 0.98, guardOffDx: -0.08, guardOffDy: -0.03 },
+  orc:   { headDx:  0.00, headDy: 0.012, headS: 1.06, guardOffDx: -0.08, guardOffDy: -0.03 }
+};
 
 const ArtPreloader = (() => {
   const cache = new Map();
@@ -134,7 +262,8 @@ const ArtPreloader = (() => {
       'assets/art/scenes/reliquary.webp',
       'assets/art/scenes/m2_step5.webp',
       'assets/art/scenes/auditor_boss.webp',
-      'assets/art/scenes/ch1_to_ch2_stairs.webp'
+      'assets/art/scenes/ch1_to_ch2_stairs.webp',
+      ...Object.values(AVAILABLE_GEAR_ART)
     ];
     queueBg(list);
   }
@@ -151,12 +280,21 @@ const ArtPreloader = (() => {
     window.addEventListener('load', () => {
       setTimeout(() => {
         preloadClassOpening('knight');
+        preloadHeroPoses('knight', 'human');
         warmCoreAssets();
       }, 350);
     });
   }
 
-  return { preloadNow, queueBg, preloadClassOpening, warmCoreAssets, isReady };
+  function preloadHeroPoses(classId, raceId) {
+    if (!classId || !raceId) return;
+    if (AVAILABLE_HERO_ART[classId]?.has(raceId)) {
+      const urls = HERO_POSES.map(p => `assets/art/heroes/${classId}_${raceId}_${p}.webp`);
+      preloadNow(urls);
+    }
+  }
+
+  return { preloadNow, queueBg, preloadClassOpening, preloadHeroPoses, warmCoreAssets, isReady };
 })();
 
 function getDistrictBgUrl(distId) {
@@ -319,7 +457,68 @@ function renderWeaponGraphic(itemId, side) {
   return `<g ${flip}>${g}</g>`;
 }
 
-function svgHero(classId, raceId, equip = {}) {
+function _renderModularGearPiece(itemId, anchor, raceOff = null, isHead = false) {
+  const url = AVAILABLE_GEAR_ART[itemId];
+  const m = GEAR_ANCHOR_META[itemId];
+  if (!url || !m || !m.wearable || !anchor) return '';
+  const S = 116; // hero canvas inside viewBox -64 -56 128 116
+  const ox = -58, oy = -60;
+  let ax = anchor.x + (isHead && raceOff ? raceOff.headDx : 0);
+  let ay = anchor.y + (isHead && raceOff ? raceOff.headDy : 0);
+  let sc = anchor.s * (isHead && raceOff ? raceOff.headS : 1);
+  const sx = ox + ax * S;
+  const sy = oy + ay * S;
+  const iw = S * m.size * sc;
+  const rot = (anchor.rot || 0) + (m.rot || 0);
+  const fx = m.flipX ? ' scale(-1,1)' : '';
+  return `<g transform="translate(${sx.toFixed(1)},${sy.toFixed(1)}) rotate(${rot})${fx}"><image href="${url}" x="${(-iw * m.px).toFixed(1)}" y="${(-iw * m.py).toFixed(1)}" width="${iw.toFixed(1)}" height="${iw.toFixed(1)}" preserveAspectRatio="xMidYMid meet"/></g>`;
+}
+
+function svgHero(classId, raceId, equip = {}, pose = 'idle') {
+  const safePose = HERO_POSES.includes(pose) ? pose : 'idle';
+  const hasWebpHero = ENABLE_PNG_SPRITES && AVAILABLE_HERO_ART[classId]?.has(raceId);
+  if (hasWebpHero) {
+    const heroUrl = `assets/art/heroes/${classId}_${raceId}_${safePose}.webp`;
+    const pa = HERO_POSE_ANCHORS[safePose] || HERO_POSE_ANCHORS.idle;
+    const ro = HERO_RACE_OFFSETS[raceId] || HERO_RACE_OFFSETS.human;
+    const mhId = equip?.mainHand || null;
+    const ohId = equip?.offHand || null;
+    const hdId = equip?.head || null;
+    const bdId = equip?.body || null;
+    const mhItem = mhId && typeof ITEMS !== 'undefined' ? ITEMS[mhId] : null;
+    const is2H = !!(mhItem?.twoHanded || GEAR_ANCHOR_META[mhId]?.twoHanded);
+
+    // 1. Back layer (e.g. Smuggler's Expedition Pack behind torso)
+    const backMarkup = (bdId && GEAR_ANCHOR_META[bdId]?.slot === 'back')
+      ? _renderModularGearPiece(bdId, pa.back, ro, false) : '';
+
+    // 2. Headgear (Dented Soup Pot, Moss-Weave Hood, Ashen Harvester's Hood + future hats!)
+    const headMarkup = hdId ? _renderModularGearPiece(hdId, pa.head, ro, true) : '';
+
+    // 3. Main-Hand Weapon (2H uses twoHand anchor; ranged-style in ranged pose uses forward hand if 2H)
+    const mhAnchor = is2H ? pa.twoHand : pa.mainHand;
+    const mainMarkup = mhId ? _renderModularGearPiece(mhId, mhAnchor, ro, false) : '';
+
+    // 4. Off-Hand Shield / Weapon (skip if 2H equipped; adjust guard shield offset per race)
+    let offAnchor = pa.offHand;
+    if (safePose === 'guard' && ro) {
+      offAnchor = { x: pa.offHand.x + (ro.guardOffDx || 0), y: pa.offHand.y + (ro.guardOffDy || 0), rot: pa.offHand.rot, s: pa.offHand.s };
+    }
+    const offMarkup = (!is2H && ohId) ? _renderModularGearPiece(ohId, offAnchor, ro, false) : '';
+
+    // Render order: shadow -> back pack -> hero base -> head -> main weapon -> off-hand (in guard, off-hand shield sits cleanly in front!)
+    const weaponsOrder = (safePose === 'guard') ? `${mainMarkup}${offMarkup}` : `${offMarkup}${mainMarkup}`;
+
+    return `<svg viewBox="-64 -56 128 116" style="overflow:visible;">
+      <ellipse cx="0" cy="52" rx="34" ry="7.5" fill="rgba(4,7,12,0.68)"/>
+      <g class="webp-actor hero-modular-rig" data-pose="${safePose}">
+        ${backMarkup}
+        <image href="${heroUrl}" x="-58" y="-60" width="116" height="116" preserveAspectRatio="xMidYMax meet"/>
+        ${headMarkup}
+        ${weaponsOrder}
+      </g>
+    </svg>`;
+  }
   const skin = raceId === 'orc' ? '#7b9c64' : (raceId === 'elf' ? '#eed2bd' : '#e0b494');
   const isK = classId === 'knight', isA = classId === 'anti_priest', isR = classId === 'rogue', isB = classId === 'bard';
   const bodyFill = isK ? '#6c8096' : (isA ? '#3d1f30' : (isR ? '#23313d' : (isB ? '#5c2a4a' : '#cfc7b8')));
@@ -620,6 +819,12 @@ function svgIcon(k) {
     whistle: `<svg viewBox="0 0 48 48"><path d="M12 24 Q12 16 20 16 L36 16 L36 24 L26 24 Q24 34 17 34 Q12 34 12 24 Z" fill="#cbd5e1" stroke="#0b1017" stroke-width="2.5"/><circle cx="18" cy="25" r="3" fill="#0b1017"/><path d="M39 14 L43 10 M40 20 L45 20 M39 26 L43 30" stroke="#38bdf8" stroke-width="2.2" stroke-linecap="round"/></svg>`,
     bell: `<svg viewBox="0 0 48 48"><path d="M14 34 L18 16 Q24 9 30 16 L34 34 Z" fill="#e0a84b" stroke="#0b1017" stroke-width="2.5"/><line x1="11" y1="34" x2="37" y2="34" stroke="#fde047" stroke-width="3" stroke-linecap="round"/><circle cx="24" cy="38" r="3" fill="#38bdf8"/></svg>`
   };
+  if (ENABLE_PNG_SPRITES && typeof AVAILABLE_GEAR_ART !== 'undefined' && AVAILABLE_GEAR_ART[k]) {
+    const meta = (typeof GEAR_ANCHOR_META !== 'undefined' && GEAR_ANCHOR_META[k]) || { fb: 'sword' };
+    const fbSvg = stripSvgWrap(m[meta.fb] || m.sword);
+    const url = AVAILABLE_GEAR_ART[k];
+    return `<svg viewBox="0 0 48 48" class="gear-icon-svg"><g class="svg-fb" style="display:none">${fbSvg}</g><image href="${url}" x="1" y="1" width="46" height="46" preserveAspectRatio="xMidYMid meet" onerror="this.previousElementSibling?.setAttribute('style',''); this.remove()"/></svg>`;
+  }
   return m[k] || m.sword;
 }
 

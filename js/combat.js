@@ -18,10 +18,62 @@ function setCombatBanner(text, kind = '') {
   el._t = setTimeout(() => { el.classList.remove('active'); }, 2300);
 }
 
+let _heroPoseTimer = null;
+
+function getHeroRestingPose() {
+  const h = state?.hero, c = state?.combat;
+  if (!h || !c) return 'idle';
+  if (h.mn <= 0 || (h.maxHp > 0 && h.hp / h.maxHp <= 0.25)) return 'exhausted';
+  if (c.braced || (c.block || 0) >= 8) return 'guard';
+  return 'idle';
+}
+
+function getHeroActivePose() {
+  const c = state?.combat;
+  if (c && c.heroPose && c.heroPoseUntil && Date.now() < c.heroPoseUntil) return c.heroPose;
+  return getHeroRestingPose();
+}
+
+function triggerHeroPose(pose, durationMs = 480) {
+  const c = state?.combat, h = state?.hero;
+  if (!c || !h) return;
+  c.heroPose = pose;
+  c.heroPoseUntil = Date.now() + durationMs;
+  const el = document.getElementById('combat-hero-sprite');
+  if (el && typeof svgHero === 'function') {
+    el.innerHTML = svgHero(h.classId, h.raceId, h.equip, pose);
+  }
+  if (_heroPoseTimer) clearTimeout(_heroPoseTimer);
+  _heroPoseTimer = setTimeout(() => {
+    if (!state?.combat) return;
+    if (Date.now() + 10 >= (state.combat.heroPoseUntil || 0)) {
+      state.combat.heroPose = null;
+      const box = document.getElementById('combat-hero-sprite');
+      if (box && state.hero && typeof svgHero === 'function') {
+        box.innerHTML = svgHero(state.hero.classId, state.hero.raceId, state.hero.equip, getHeroRestingPose());
+      }
+    }
+  }, durationMs + 15);
+}
+
+function resolveHeroAttackPose(anim, label) {
+  const mhId = state?.hero?.equip?.mainHand;
+  const mhItem = mhId && typeof ITEMS !== 'undefined' ? ITEMS[mhId] : null;
+  const meta = mhId && typeof GEAR_ANCHOR_META !== 'undefined' ? GEAR_ANCHOR_META[mhId] : null;
+  if (anim === 'projectile' || anim === 'shockwave' || meta?.rangedStyle) return 'attack_ranged';
+  if (mhItem?.twoHanded || meta?.twoHanded || anim === 'slam') return 'attack_heavy';
+  return 'attack_melee';
+}
+
 function queueUnitAnim(targetKey, animCls) {
   if (!state?.combat) return;
   state.combat.pendingAnims = state.combat.pendingAnims || [];
   state.combat.pendingAnims.push({ targetKey, animCls });
+  if (targetKey === 'hero') {
+    if (animCls === 'anim-hit-shake') triggerHeroPose('hurt', 520);
+    else if (animCls === 'anim-vault-left' || animCls === 'anim-vault-right' || animCls === 'anim-swap-left' || animCls === 'anim-swap-right' || animCls === 'anim-dodge-hop') triggerHeroPose('vault_leap', 480);
+    else if (animCls === 'anim-guard-pulse' && !(state.combat.heroPoseUntil > Date.now())) triggerHeroPose('guard', 500);
+  }
 }
 
 function flushPendingUnitAnims() {
@@ -1267,6 +1319,7 @@ function hitEnemy(e, baseDmg, drain, label, anim = 'slash', piercing = false, he
   e.hp = Math.max(0, e.hp - dmg);
   const pos = getEnemyFXPos(e.uid, e.tile);
   spawnWeaponAnim(anim, pos.x, pos.y);
+  triggerHeroPose(resolveHeroAttackPose(anim, label), 500);
   queueUnitAnim('hero', e.tile < c.heroTile ? 'anim-lunge-left' : 'anim-lunge-right');
   queueUnitAnim(e.uid, 'anim-hit-shake');
   if (anim === 'slam') AudioEngine.sfx.thud(); else if (anim === 'projectile') AudioEngine.sfx.gun(); else if (anim === 'shockwave') AudioEngine.sfx.chime(); else AudioEngine.sfx.slash();
@@ -1352,6 +1405,7 @@ window.playAnchor = (type) => {
       state.telemetry.challengedCount = (state.telemetry.challengedCount || 0) + 1;
       addEnemyBuff(target, 'challenged', 'Challenged', '⚔', 'gold', 99);
       if (hasJewelrySynergy('margaret_signet')) { c.block += 4; logC("💍 Margaret's Lost Signet: +4 Block on Challenge!", 'gold'); }
+      triggerHeroPose('attack_melee', 480);
       queueUnitAnim('hero', c.heroFacing === 'left' ? 'anim-lunge-left' : 'anim-lunge-right');
       setCombatBanner(`⚔ Challenged ${target.name}!`, 'gold');
       logC(`Challenged ${target.name}!`, 'player');
@@ -1378,6 +1432,7 @@ window.playAnchor = (type) => {
       logC(`Picked 5 Scraps off ${target.name}!`, 'gold');
     } else if (a.id === 'sound_of_frogs') {
       AudioEngine.sfx.frog();
+      triggerHeroPose('attack_ranged', 520);
       queueUnitAnim('hero', c.heroFacing === 'left' ? 'anim-lunge-left' : 'anim-lunge-right');
       const dr = 4 + Math.floor(getStat('cha') / 2);
       let totalShatter = 0;
@@ -1399,6 +1454,7 @@ window.playAnchor = (type) => {
     c.braced = true;
     AudioEngine.sfx.block();
     spawnWeaponAnim('guard', hPos.x, hPos.y);
+    triggerHeroPose('guard', 540);
     queueUnitAnim('hero', 'anim-guard-pulse');
     spawnFloat(hPos.x, hPos.y - 20, `+${blk} BLK • BRACED`, '#45b572');
     setCombatBanner(`🛡 Guard: +${blk} Block & BRACED (Push-Immune!)`, 'player');
@@ -2388,7 +2444,7 @@ function renderCombatUI() {
         <div class="lane-hero-wrap">
           <div class="lane-hero-tag">YOU • T${tNum}</div>
           <div class="lane-hero-actors">
-            <div class="hero-sprite-box ${flipCls}" id="combat-hero-sprite">${svgHero(h.classId, h.raceId, h.equip)}</div>
+            <div class="hero-sprite-box ${flipCls}" id="combat-hero-sprite">${svgHero(h.classId, h.raceId, h.equip, getHeroActivePose())}</div>
             ${hasComp ? `<div class="comp-sprite-mini">${svgCompanion(state.activeCompanion)}</div>` : ''}
           </div>
         </div>
