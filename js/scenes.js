@@ -187,7 +187,8 @@ const SceneEngine = (() => {
       const ttSub = escAttr(h.ttSub);
       const ttBody = escAttr(h.ttBody);
       const lx = h.labelX ?? h.x;
-      const ly = h.labelY ?? (h.y + 40);
+      const _rawLy = h.labelY ?? (h.y + 40);
+      const ly = (_rawLy >= 286 && _rawLy <= 302) ? (_rawLy + 20) : _rawLy;
       const pillW = Math.max(72, Math.min(180, (h.label || '').length * 7.0 + 18));
       const strokeCol = h.color || '#38bdf8';
 

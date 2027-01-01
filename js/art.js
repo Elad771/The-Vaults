@@ -549,7 +549,7 @@ function svgHero(classId, raceId, equip = {}, pose = 'idle') {
 
     const weaponsOrder = (safePose === 'guard') ? `${mainMarkup}${offMarkup}` : `${offMarkup}${mainMarkup}`;
 
-    return `<svg viewBox="-64 -56 128 116" style="overflow:visible;">
+    return `<svg viewBox="-64 -56 128 116" preserveAspectRatio="xMidYMax meet" style="overflow:visible;">
       <ellipse cx="0" cy="52" rx="34" ry="7.5" fill="rgba(4,7,12,0.68)"/>
       <g class="webp-actor hero-modular-rig" data-pose="${safePose}">
         ${backPackMarkup}

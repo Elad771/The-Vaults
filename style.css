@@ -2679,3 +2679,42 @@
     .combat-lane .comp-sprite-mini { width: 64px !important; height: 64px !important; }
     .cc-preview-clean .preview-svg { width: 108px !important; height: 108px !important; }
   }
+
+  /* ==================== MILESTONE 9.4.2: CARD PILL FIX, HERO BASELINE & INTERIM TERRAIN BLEND ==================== */
+  /* 1. Prevent WebP gear icons from pushing bottom card stat pills out of frame (e.g. Headbutt Clang) */
+  .game-card .card-icon {
+    min-height: 0;
+    padding: 2px;
+  }
+  .game-card .card-icon .gear-icon-svg {
+    width: 46px !important;
+    height: 46px !important;
+  }
+
+  /* 2. Ground Hero boots onto exact same flagstone line as Enemies + clear YOU•T1 above headgear */
+  .combat-lane .hero-sprite-box {
+    margin-bottom: -14px !important;
+  }
+  .lane-hero-tag {
+    margin-bottom: 4px !important;
+    z-index: 4;
+  }
+
+  /* 3. Interim floor-recessed terrain blend until curb-free side-view terrain art replaces isometric tiles */
+  .terrain-plate {
+    left: 4% !important;
+    right: 4% !important;
+    bottom: 4px !important;
+    height: 54px !important;
+    opacity: 0.88 !important;
+    filter: brightness(0.76) saturate(0.86) contrast(1.04) drop-shadow(0 2px 4px rgba(0, 0, 0, 0.65)) !important;
+  }
+  .terrain-chip {
+    bottom: 18px !important;
+  }
+
+  @media (max-width: 780px), (orientation: landscape) and (max-height: 540px) {
+    .combat-lane .hero-sprite-box { margin-bottom: -9px !important; }
+    .game-card .card-icon .gear-icon-svg { width: 32px !important; height: 32px !important; }
+    .terrain-plate { height: 42px !important; bottom: 3px !important; }
+  }
