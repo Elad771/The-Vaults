@@ -2,6 +2,7 @@
 const ENABLE_PNG_ART = false;       // Legacy global toggle (kept false for missing enemy/tile PNGs)
 const ENABLE_BG_ART = true;         // Enable all 19 finished hand-inked panoramic WebP backgrounds
 const BG_ART_EXT = 'webp';
+const ASSET_VER = 'm9_4_5';
 const ENABLE_PNG_SPRITES = true;    // Enabled: 8 Ch. I enemies + 4 secret/relic WebPs
 const ENABLE_PNG_TILES = true;      // Enabled: 8 Ch. I & II floor terrain plate WebPs
 
@@ -165,7 +166,7 @@ const HERO_RACE_OFFSETS = {
 // ==================== UNIVERSAL ACTOR SCALE & GROUND-PLANE SYSTEM (M9.4.3) ====================
 // All Heroes & Enemies share viewBox="-64 -76 128 130" with boots/ground-shadow pinned to y=+50.
 // Any future race or monster automatically inherits humanoid 1.00 height & grounded boots!
-const SCENE_FLOOR_Y = 310;
+const SCENE_FLOOR_Y = 314;
 const HERO_RACE_VISUAL_SCALE = {
   dwarf: 0.92,
   human: 1.02,
@@ -201,7 +202,7 @@ function getEnemySizeTier(sprite) {
 }
 
 // Universal Exploration Scene Grounder: pins the actor's exact boot/shadow baseline onto floorY!
-function placeStageActor(svgHtml, x, floorY = SCENE_FLOOR_Y, scale = 1.06) {
+function placeStageActor(svgHtml, x, floorY = SCENE_FLOOR_Y, scale = 1.24) {
   if (!svgHtml) return '';
   let footY = 50;
   const fm = svgHtml.match(/data-foot-y="(-?[0-9.]+)"/);
@@ -219,60 +220,123 @@ function placeStageActor(svgHtml, x, floorY = SCENE_FLOOR_Y, scale = 1.06) {
 }
 
 const ArtPreloader = (() => {
-  const cache = new Map();
+  const cache = new Map();       // rawPath -> HTMLImageElement
+  const blobUrls = new Map();    // rawPath -> blob:... RAM URL (0ms SVG/img paint!)
+  const inFlight = new Set();
   const ready = new Set();
   const bgQueue = [];
   let activeBg = 0;
   let bgStarted = false;
 
-  function loadOne(url, highPriority = false) {
-    if (!url) return;
-    if (cache.has(url)) return;
+  function normPath(raw) {
+    if (!raw) return '';
+    return String(raw).split('?')[0];
+  }
+
+  function versioned(raw) {
+    const p = normPath(raw);
+    if (!p) return '';
+    if (p.startsWith('blob:') || p.startsWith('data:')) return p;
+    return `${p}?v=${ASSET_VER}`;
+  }
+
+  // Returns instant RAM blob: URL if preloaded, otherwise cache-busted versioned URL!
+  function url(raw) {
+    const p = normPath(raw);
+    if (!p) return '';
+    return blobUrls.get(p) || versioned(p);
+  }
+
+  function fetchToBlob(p) {
+    if (!p || blobUrls.has(p) || inFlight.has(p)) return;
+    if (typeof fetch !== 'function' || typeof URL === 'undefined' || !URL.createObjectURL) return;
+    if (typeof location !== 'undefined' && location.protocol === 'file:') return;
+    inFlight.add(p);
+    fetch(versioned(p), { cache: 'force-cache' })
+      .then(res => (res.ok ? res.blob() : null))
+      .then(blob => {
+        if (blob) {
+          blobUrls.set(p, URL.createObjectURL(blob));
+          ready.add(p);
+        }
+      })
+      .catch(() => {})
+      .finally(() => inFlight.delete(p));
+  }
+
+  function loadOne(raw, highPriority = false, keepBlob = true) {
+    const p = normPath(raw);
+    if (!p) return;
+    if (keepBlob) fetchToBlob(p);
+    if (cache.has(p)) return;
     const img = new Image();
     img.decoding = 'async';
     if (highPriority && 'fetchPriority' in img) img.fetchPriority = 'high';
     const done = () => {
-      ready.add(url);
+      ready.add(p);
       if (typeof img.decode === 'function') img.decode().catch(() => {});
     };
     img.onload = done;
     img.onerror = () => {};
-    img.src = url;
-    cache.set(url, img);
+    img.src = versioned(p);
+    cache.set(p, img);
     if (img.complete && img.naturalWidth > 0) done();
   }
 
   function pumpBg() {
-    while (activeBg < 3 && bgQueue.length > 0) {
-      const url = bgQueue.shift();
-      if (!url || cache.has(url)) continue;
+    while (activeBg < 4 && bgQueue.length > 0) {
+      const p = normPath(bgQueue.shift());
+      if (!p || cache.has(p)) continue;
       activeBg++;
+      // Keep smaller sprites/gear/tiles in RAM blob cache too for 0ms swaps!
+      if (p.includes('/heroes/') || p.includes('/gear/') || p.includes('/enemies/') || p.includes('/tiles/')) {
+        fetchToBlob(p);
+      }
       const img = new Image();
       img.decoding = 'async';
       const finish = (ok) => {
         if (ok) {
-          ready.add(url);
+          ready.add(p);
           if (typeof img.decode === 'function') img.decode().catch(() => {});
         }
         activeBg--;
-        setTimeout(pumpBg, 20);
+        setTimeout(pumpBg, 15);
       };
       img.onload = () => finish(true);
       img.onerror = () => finish(false);
-      img.src = url;
-      cache.set(url, img);
+      img.src = versioned(p);
+      cache.set(p, img);
     }
   }
 
-  function preloadNow(urls) {
-    (urls || []).forEach(u => loadOne(u, true));
+  function preloadNow(urls, keepBlob = true) {
+    (urls || []).forEach(u => loadOne(u, true, keepBlob));
   }
 
   function queueBg(urls) {
     (urls || []).forEach(u => {
-      if (u && !cache.has(u) && !bgQueue.includes(u)) bgQueue.push(u);
+      const p = normPath(u);
+      if (p && !cache.has(p) && !bgQueue.includes(p)) bgQueue.push(p);
     });
     pumpBg();
+  }
+
+  // Data-driven: automatically preloads ALL available Race x Class idle sprites + starter weapons!
+  // Works automatically for Rogue, Bard, True Priest, Anti-Priest & any future additions!
+  function preloadAllCreationAssets() {
+    const urls = [];
+    Object.entries(AVAILABLE_HERO_ART).forEach(([clsId, raceSet]) => {
+      raceSet.forEach(rId => {
+        urls.push(`assets/art/heroes/${clsId}_${rId}_idle.webp`);
+      });
+    });
+    if (typeof CLASSES !== 'undefined') {
+      Object.values(CLASSES).forEach(cls => {
+        if (cls.starterWeapon && AVAILABLE_GEAR_ART[cls.starterWeapon]) urls.push(AVAILABLE_GEAR_ART[cls.starterWeapon]);
+        if (cls.starterOffhand && AVAILABLE_GEAR_ART[cls.starterOffhand]) urls.push(AVAILABLE_GEAR_ART[cls.starterOffhand]);
+      });
+    }
+    preloadNow(urls, true);
   }
 
   function preloadClassOpening(classKey) {
@@ -291,7 +355,15 @@ const ArtPreloader = (() => {
         `assets/art/prologue/${classKey}_3.webp`
       );
     }
-    preloadNow(urls);
+    preloadNow(urls, true);
+  }
+
+  function preloadHeroPoses(classId, raceId) {
+    if (!classId || !raceId) return;
+    if (AVAILABLE_HERO_ART[classId]?.has(raceId)) {
+      const urls = HERO_POSES.map(p => `assets/art/heroes/${classId}_${raceId}_${p}.webp`);
+      preloadNow(urls, true);
+    }
   }
 
   function warmCoreAssets() {
@@ -339,44 +411,37 @@ const ArtPreloader = (() => {
     queueBg(list);
   }
 
-  function isReady(url) {
-    if (!url) return false;
-    if (ready.has(url)) return true;
-    const im = cache.get(url);
+  function isReady(raw) {
+    const p = normPath(raw);
+    if (!p) return false;
+    if (blobUrls.has(p) || ready.has(p)) return true;
+    const im = cache.get(p);
     return !!(im && im.complete && im.naturalWidth > 0);
   }
 
-  // Begin gentle background warm-up shortly after Title Screen paints
   if (typeof window !== 'undefined') {
     window.addEventListener('load', () => {
       setTimeout(() => {
+        preloadAllCreationAssets();
         preloadClassOpening('knight');
         preloadHeroPoses('knight', 'human');
         warmCoreAssets();
-      }, 350);
+      }, 220);
     });
   }
 
-  function preloadHeroPoses(classId, raceId) {
-    if (!classId || !raceId) return;
-    if (AVAILABLE_HERO_ART[classId]?.has(raceId)) {
-      const urls = HERO_POSES.map(p => `assets/art/heroes/${classId}_${raceId}_${p}.webp`);
-      preloadNow(urls);
-    }
-  }
-
-  return { preloadNow, queueBg, preloadClassOpening, preloadHeroPoses, warmCoreAssets, isReady };
+  return { url, preloadNow, queueBg, preloadAllCreationAssets, preloadClassOpening, preloadHeroPoses, warmCoreAssets, isReady };
 })();
 
 function getDistrictBgUrl(distId) {
   if (!ENABLE_BG_ART || !distId || !AVAILABLE_DISTRICT_ART.has(distId)) return null;
-  return `assets/art/districts/${distId}.${BG_ART_EXT}`;
+  return ArtPreloader.url(`assets/art/districts/${distId}.${BG_ART_EXT}`);
 }
 
 function getSceneBgUrl(sceneId) {
   if (!ENABLE_BG_ART) return null;
   if (sceneId && AVAILABLE_SCENE_ART.has(sceneId)) {
-    return `assets/art/scenes/${sceneId}.${BG_ART_EXT}`;
+    return ArtPreloader.url(`assets/art/scenes/${sceneId}.${BG_ART_EXT}`);
   }
   const dId = (typeof state !== 'undefined' && state?.currentDistrict) ? state.currentDistrict : 'sluices';
   return getDistrictBgUrl(dId);
@@ -558,7 +623,7 @@ function _renderModularGearPiece(itemId, anchor, raceOff = null, isHead = false,
   const fx = m.flipX ? ' scale(-1,1)' : '';
 
   if (url) {
-    return `<g transform="translate(${sx.toFixed(1)},${sy.toFixed(1)}) rotate(${rot})${fx}"><image href="${url}" x="${(-iw * m.px).toFixed(1)}" y="${(-iw * m.py).toFixed(1)}" width="${iw.toFixed(1)}" height="${iw.toFixed(1)}" preserveAspectRatio="xMidYMid meet"/></g>`;
+    return `<g transform="translate(${sx.toFixed(1)},${sy.toFixed(1)}) rotate(${rot})${fx}"><image href="${ArtPreloader.url(url)}" x="${(-iw * m.px).toFixed(1)}" y="${(-iw * m.py).toFixed(1)}" width="${iw.toFixed(1)}" height="${iw.toFixed(1)}" preserveAspectRatio="xMidYMid meet"/></g>`;
   }
 
   // Fallback for hand/head items not yet painted (e.g. meat_hook, battered_shield, sunbrass_buckler, tattered_hymnal)
@@ -574,7 +639,7 @@ function svgHero(classId, raceId, equip = {}, pose = 'idle') {
   const safePose = HERO_POSES.includes(pose) ? pose : 'idle';
   const hasWebpHero = ENABLE_PNG_SPRITES && AVAILABLE_HERO_ART[classId]?.has(raceId);
   if (hasWebpHero) {
-    const heroUrl = `assets/art/heroes/${classId}_${raceId}_${safePose}.webp`;
+    const heroUrl = ArtPreloader.url(`assets/art/heroes/${classId}_${raceId}_${safePose}.webp`);
     const pa = HERO_POSE_ANCHORS[safePose] || HERO_POSE_ANCHORS.idle;
     const ro = HERO_RACE_OFFSETS[raceId] || HERO_RACE_OFFSETS.human;
     const mhId = equip?.mainHand || null;
@@ -887,7 +952,7 @@ function svgEnemy(sprite) {
   if (!ENABLE_PNG_SPRITES || !AVAILABLE_ENEMY_ART.has(sprite)) {
     return `<svg viewBox="-64 -76 128 130" data-foot-y="50" preserveAspectRatio="xMidYMax meet" style="overflow:visible;">${fbWrapped}</svg>`;
   }
-  const url = `assets/art/enemies/${sprite}.webp`;
+  const url = ArtPreloader.url(`assets/art/enemies/${sprite}.webp`);
   const flipSet = new Set(['ogre', 'crawler', 'brute', 'spitter', 'sniper', 'clerk', 'zealot']);
   const onErr = "this.closest('svg')?.querySelector('.svg-fb')?.setAttribute('style',''); this.remove();";
   const imgTag = `<image href="${url}" x="${imgX}" y="${imgY}" width="${imgW}" height="${imgH}" preserveAspectRatio="xMidYMax meet" onerror="${onErr}"/>`;
@@ -923,7 +988,7 @@ function svgIcon(k) {
     ore: `<svg viewBox="0 0 48 48"><polygon points="10,34 16,14 30,11 39,23 35,36 16,38" fill="#64748b" stroke="#0b1017" stroke-width="2.5"/><polygon points="18,22 28,16 33,24 24,31" fill="#cbd5e1" opacity="0.8"/><circle cx="29" cy="27" r="2.5" fill="#e0a84b"/></svg>`,
     part: `<svg viewBox="0 0 48 48"><path d="M14 34 Q12 16 24 11 Q36 16 34 34 Q24 39 14 34 Z" fill="#5e3a6e" stroke="#0b1017" stroke-width="2.5"/><path d="M19 26 Q24 18 29 26" fill="none" stroke="#38bdf8" stroke-width="3" stroke-linecap="round"/><circle cx="24" cy="30" r="3" fill="#a774e8"/></svg>`,
     sling: `<svg viewBox="0 0 48 48"><path d="M12 36 Q18 14 36 12" fill="none" stroke="#87502c" stroke-width="3.5" stroke-linecap="round"/><path d="M12 36 Q32 30 36 12" fill="none" stroke="#d4a373" stroke-width="2.5"/><ellipse cx="36" cy="12" rx="6" ry="4.5" fill="#64748b" stroke="#0b1017" stroke-width="2"/><circle cx="36" cy="12" r="2" fill="#fde047"/></svg>`,
-    gravy_boat: `<svg viewBox="0 0 48 48"><g class="svg-fb"${ENABLE_PNG_SPRITES ? ' style="display:none"' : ''}><path d="M8 28 Q24 38 40 26 L44 18 Q24 23 6 18 Z" fill="#e0a84b" stroke="#0b1017" stroke-width="2"/><path d="M38 19 Q45 18 43 26 Q40 30 34 27" fill="none" stroke="#e0a84b" stroke-width="2.5"/><circle cx="24" cy="19" r="4.5" fill="#38bdf8"/></g>${ENABLE_PNG_SPRITES ? `<image href="assets/art/secrets/gravy_boat.webp" x="1" y="1" width="46" height="46" preserveAspectRatio="xMidYMid meet" onerror="this.previousElementSibling?.setAttribute('style',''); this.remove()"/>` : ''}</svg>`,
+    gravy_boat: `<svg viewBox="0 0 48 48"><g class="svg-fb"${ENABLE_PNG_SPRITES ? ' style="display:none"' : ''}><path d="M8 28 Q24 38 40 26 L44 18 Q24 23 6 18 Z" fill="#e0a84b" stroke="#0b1017" stroke-width="2"/><path d="M38 19 Q45 18 43 26 Q40 30 34 27" fill="none" stroke="#e0a84b" stroke-width="2.5"/><circle cx="24" cy="19" r="4.5" fill="#38bdf8"/></g>${ENABLE_PNG_SPRITES ? `<image href="${ArtPreloader.url('assets/art/secrets/gravy_boat.webp')}" x="1" y="1" width="46" height="46" preserveAspectRatio="xMidYMid meet" onerror="this.previousElementSibling?.setAttribute('style',''); this.remove()"/>` : ''}</svg>`,
     pack: `<svg viewBox="0 0 48 48"><rect x="11" y="14" width="26" height="24" rx="5" fill="#7c4a26" stroke="#0b1017" stroke-width="2.5"/><path d="M16 14 V10 Q24 6 32 10 V14" fill="none" stroke="#e0a84b" stroke-width="3"/><rect x="15" y="20" width="18" height="10" rx="2" fill="#5e361a" stroke="#e0a84b" stroke-width="1.8"/><circle cx="24" cy="25" r="2.2" fill="#fde047"/></svg>`,
     whistle: `<svg viewBox="0 0 48 48"><path d="M12 24 Q12 16 20 16 L36 16 L36 24 L26 24 Q24 34 17 34 Q12 34 12 24 Z" fill="#cbd5e1" stroke="#0b1017" stroke-width="2.5"/><circle cx="18" cy="25" r="3" fill="#0b1017"/><path d="M39 14 L43 10 M40 20 L45 20 M39 26 L43 30" stroke="#38bdf8" stroke-width="2.2" stroke-linecap="round"/></svg>`,
     bell: `<svg viewBox="0 0 48 48"><path d="M14 34 L18 16 Q24 9 30 16 L34 34 Z" fill="#e0a84b" stroke="#0b1017" stroke-width="2.5"/><line x1="11" y1="34" x2="37" y2="34" stroke="#fde047" stroke-width="3" stroke-linecap="round"/><circle cx="24" cy="38" r="3" fill="#38bdf8"/></svg>`
@@ -931,7 +996,7 @@ function svgIcon(k) {
   if (ENABLE_PNG_SPRITES && typeof AVAILABLE_GEAR_ART !== 'undefined' && AVAILABLE_GEAR_ART[k]) {
     const meta = (typeof GEAR_ANCHOR_META !== 'undefined' && GEAR_ANCHOR_META[k]) || { fb: 'sword' };
     const fbSvg = stripSvgWrap(m[meta.fb] || m.sword);
-    const url = AVAILABLE_GEAR_ART[k];
+    const url = ArtPreloader.url(AVAILABLE_GEAR_ART[k]);
     return `<svg viewBox="0 0 48 48" class="gear-icon-svg"><g class="svg-fb" style="display:none">${fbSvg}</g><image href="${url}" x="1" y="1" width="46" height="46" preserveAspectRatio="xMidYMid meet" onerror="this.previousElementSibling?.setAttribute('style',''); this.remove()"/></svg>`;
   }
   return m[k] || m.sword;
@@ -949,7 +1014,7 @@ const AVAILABLE_SECRET_ART = new Set([
 ]);
 function pngSvgLayer(assetPath, x, y, w, h, svgFallback) {
   if (!ENABLE_PNG_SPRITES || !AVAILABLE_SECRET_ART.has(assetPath)) return `<g>${svgFallback}</g>`;
-  return `<g><g class="svg-fb" style="display:none">${svgFallback}</g><image href="${assetPath}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid meet" onerror="this.previousElementSibling?.setAttribute('style',''); this.remove()"/></g>`;
+  return `<g><g class="svg-fb" style="display:none">${svgFallback}</g><image href="${ArtPreloader.url(assetPath)}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid meet" onerror="this.previousElementSibling?.setAttribute('style',''); this.remove()"/></g>`;
 }
 
 const LEAD_ARTIFACTS = [
@@ -1576,7 +1641,7 @@ function svgTerrainPlate(tId) {
     </svg>`;
   }
   const useWebpTile = ENABLE_PNG_TILES && AVAILABLE_TILE_ART.has(tId);
-  const tUrl = def.png.replace('.png', '.webp');
+  const tUrl = ArtPreloader.url(def.png.replace('.png', '.webp'));
   if (!useWebpTile) return `<div class="terrain-plate">${svg}</div>`;
   const readyCls = ArtPreloader.isReady(tUrl) ? 'is-ready' : '';
   return `<div class="terrain-plate"><span class="svg-fb" style="display:none">${svg}</span><img src="${tUrl}" class="terrain-plate-png art-fade ${readyCls}" decoding="async" alt="" onload="this.classList.add('is-ready')" onerror="this.previousElementSibling?.setAttribute('style',''); this.remove()"/></div>`;

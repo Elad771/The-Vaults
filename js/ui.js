@@ -118,6 +118,7 @@ const RACE_CARDS_UI = {
 function showCreate() {
   switchScreen('create');
   if (typeof ArtPreloader !== 'undefined') {
+    ArtPreloader.preloadAllCreationAssets();
     ArtPreloader.preloadClassOpening(draft.classId);
     ArtPreloader.preloadHeroPoses(draft.classId === 'priest' ? 'true_priest' : draft.classId, draft.raceId);
   }
@@ -342,7 +343,7 @@ window.showPrologue = (classKey, frameIdx = 0) => {
     <div class="prologue-card">
       <div class="prologue-art">
         <div class="prologue-svg-fb"${useWebp ? ' style="display:none"' : ''}>${f.svg}</div>
-        ${useWebp ? `<img class="prologue-png-overlay art-fade ${(typeof ArtPreloader !== 'undefined' && ArtPreloader.isReady(`assets/art/prologue/${artKey}.webp`)) ? 'is-ready' : ''}" src="assets/art/prologue/${artKey}.webp" decoding="async" fetchpriority="high" alt="" onload="this.classList.add('is-ready')" onerror="this.previousElementSibling?.setAttribute('style',''); this.remove()">` : ''}
+        ${useWebp ? `<img class="prologue-png-overlay art-fade ${(typeof ArtPreloader !== 'undefined' && ArtPreloader.isReady(`assets/art/prologue/${artKey}.webp`)) ? 'is-ready' : ''}" src="${typeof ArtPreloader !== 'undefined' ? ArtPreloader.url(`assets/art/prologue/${artKey}.webp`) : `assets/art/prologue/${artKey}.webp`}" decoding="async" fetchpriority="high" alt="" onload="this.classList.add('is-ready')" onerror="this.previousElementSibling?.setAttribute('style',''); this.remove()">` : ''}
       </div>
       <div class="prologue-caption">${f.caption}</div>
     </div>
@@ -390,7 +391,7 @@ window.showTrial = (finalClassId) => {
           </g>
           <rect id="trapdoor" x="180" y="240" width="130" height="11" fill="#e0a84b" stroke="#0b1017" stroke-width="2.5"/>
         </g>
-        ${useCourtArt ? `<image href="assets/art/scenes/court.webp" x="0" y="0" width="800" height="325" preserveAspectRatio="xMidYMid slice" onerror="this.closest('svg')?.querySelector('.svg-fb')?.setAttribute('style',''); this.remove()"/>` : ''}
+        ${useCourtArt ? `<image href="${typeof ArtPreloader !== 'undefined' ? ArtPreloader.url('assets/art/scenes/court.webp') : 'assets/art/scenes/court.webp'}" x="0" y="0" width="800" height="325" preserveAspectRatio="xMidYMid slice" onerror="this.closest('svg')?.querySelector('.svg-fb')?.setAttribute('style',''); this.remove()"/>` : ''}
         <polygon id="court-pit-open" points="198,255 276,255 262,292 174,292" fill="#05080f" stroke="#5e4414" stroke-width="2" opacity="0"/>
         <ellipse id="court-hero-shadow" cx="232" cy="274" rx="36" ry="7.5" fill="rgba(4,7,12,0.72)"/>
         <g clip-path="url(#court-chute-clip)">

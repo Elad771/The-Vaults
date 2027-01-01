@@ -315,7 +315,7 @@ const EVENTS = [
         ttTitle: 'Rocco the Vault Rat', ttSub: `Arc ${(t.arcStage||0)+1}/3 • Bond: ${t.bond}/2`,
         ttBody: 'Click to speak with Rocco.',
         onClick: startTedTalk,
-        svg: `${placeStageActor(svgCompanion('ted'), 600, 308, 1.25)}`
+        svg: `${placeStageActor(svgCompanion('ted'), 600, 314, 1.38)}`
       };
       renderActivityScene('meet_ted', 'Rocco the Gun-Rat', `<rect x="530" y="130" width="140" height="154" rx="4" fill="#090e15" stroke="#33455c" stroke-width="3"/>`, [tedHotspot]);
       startTedTalk();
@@ -358,8 +358,8 @@ const EVENTS = [
     run: () => {
       const raidFn = () => { state.flags.heist_done = true; SceneEngine.clear(); startCombat('heist_guards'); };
       renderActivityScene('pipe_heist', 'The Smugglers\' Heist',
-        `${placeStageActor(svgEnemy('brute'), 465, 310, 1.06)}
-         ${placeStageActor(svgEnemy('sniper'), 715, 302, 1.06)}`,
+        `${placeStageActor(svgEnemy('brute'), 465, 314, 1.24)}
+         ${placeStageActor(svgEnemy('sniper'), 715, 306, 1.20)}`,
         [{ id: 'raid_crate', x: 585, y: 225, label: '⚔ Raid Contraband Cache', labelX: 585, labelY: 304, color: '#dc4c4c', ttTitle: 'Seized Syndicate Cache', ttBody: 'Defeat the guards to claim Rocco\'s Sawed-Off Brass Barrel!', onClick: raidFn, svg: `<circle cx="585" cy="236" r="24" fill="rgba(224,168,75,0.22)" stroke="#e0a84b" stroke-width="2"/>` }]);
       setEventUI('The Smugglers\' Heist', 'Chain 1 Finale', 'Two guards protect a seized contraband cache containing Rocco\'s Sawed-Off Brass Barrel!',
         [
@@ -377,13 +377,13 @@ const EVENTS = [
       const flipDesk = () => { state.flags.filed_42b = true; DialogueEngine.clear(); SceneEngine.clear(); startCombat('clerk_blockade'); };
       const talkScribe = () => DialogueEngine.start('paperwork_scribe', { speakerX: 585, speakerY: 178, onDone: () => bailOutActiveChain() });
       renderActivityScene('paperwork', 'The Gatekeeper\'s Toll',
-        `${placeStageActor(svgEnemy('brute'), 730, 302, 1.06)}`,
+        `${placeStageActor(svgEnemy('brute'), 730, 306, 1.20)}`,
         [
           {
             id: 'pw_scribe', x: 585, y: 185, label: '🔑 Speak to Jailer', labelX: 585, labelY: 328, color: '#38bdf8',
             ttTitle: 'Royal Jailer', ttBody: 'Challenge the old charter or bluff your way past.',
             onClick: talkScribe,
-            svg: `${placeStageActor(svgEnemy('clerk'), 585, 310, 1.06)}`
+            svg: `${placeStageActor(svgEnemy('clerk'), 585, 314, 1.24)}`
           },
           {
             id: 'pw_desk', x: 560, y: 262, label: '⚔ Flip Desk & Fight!', labelX: 560, labelY: 298, color: '#dc4c4c',
@@ -440,7 +440,7 @@ const EVENTS = [
           id: 'npc_greg', x: 600, y: 192, label: '✝ Talk to Brother Gregory', labelX: 600, labelY: 294, color: '#a774e8',
           ttTitle: 'Brother Gregory', ttSub: `Arc ${(g.arcStage||0)+1}/3 • Bond: ${g.bond}/2`, ttBody: 'Click to speak with the tattered monk.',
           onClick: startGregTalk,
-          svg: `${placeStageActor(svgCompanion('gregory'), 600, 308, 1.25)}`
+          svg: `${placeStageActor(svgCompanion('gregory'), 600, 314, 1.38)}`
         }]);
       startGregTalk();
     }
@@ -521,7 +521,7 @@ const EVENTS = [
           id: 'rel_zealot', x: 610, y: 205, label: '⚔ Challenge Zealot', labelX: 610, labelY: 298, color: '#dc4c4c',
           ttTitle: 'Reliquary Zealot', ttBody: 'Defeat the Zealot for the guaranteed Soot-Stained Relic Censer!',
           onClick: fightFn,
-          svg: `${placeStageActor(svgEnemy('zealot'), 610, 310, 1.06)}`
+          svg: `${placeStageActor(svgEnemy('zealot'), 610, 314, 1.24)}`
         }
       ]);
       setEventUI('The Soot-Stained Reliquary', 'Chain 3 Mini-Boss', 'A Reliquary Zealot guards the Soot-Stained Relic Censer! Click the Zealot to challenge him.',
@@ -577,14 +577,14 @@ const EVENTS = [
     req: () => true,
     run: () => {
       const fightFn = () => { DialogueEngine.clear(); SceneEngine.clear(); startCombat('ogre_toll'); };
-      const talkOgre = () => DialogueEngine.start('ogre_toll', { speakerX: 560, speakerY: 132 });
+      const talkOgre = () => DialogueEngine.start('ogre_toll', { speakerX: 560, speakerY: 112 });
       renderActivityScene('ogre_toll', 'The Soup-Spoon Toll',
-        `${placeStageActor(svgEnemy('sniper'), 705, 214, 1.02)}`,
+        `${placeStageActor(svgEnemy('sniper'), 695, 176, 1.18)}`,
         [{
           id: 'ogre_npc', x: 560, y: 205, label: '⚔ Fight Ogre Now', labelX: 560, labelY: 294, color: '#dc4c4c',
           ttTitle: 'Soup-Spoon Ogre', ttBody: 'Click to attack immediately, or talk below.',
           onClick: fightFn,
-          svg: `${placeStageActor(svgEnemy('ogre'), 560, 310, 1.06)}`
+          svg: `${placeStageActor(svgEnemy('ogre'), 560, 314, 1.24)}`
         }]);
       talkOgre();
     }
@@ -597,12 +597,12 @@ const EVENTS = [
     run: () => {
       const fightFn = () => { SceneEngine.clear(); startCombat('crawler_ambush'); };
       renderActivityScene('crawler_ambush', 'Lumpy Pipe-Crawler Nest',
-        `${placeStageActor(svgEnemy('spitter'), 730, 302, 1.06)}`,
+        `${placeStageActor(svgEnemy('spitter'), 730, 306, 1.20)}`,
         [{
           id: 'crawler_npc', x: 545, y: 222, label: '⚔ Engage Nest', labelX: 545, labelY: 296, color: '#dc4c4c',
           ttTitle: 'Armored Crawler & Spitter', ttBody: 'Click to fight, or roll past with DEX 4+ below.',
           onClick: fightFn,
-          svg: `${placeStageActor(svgEnemy('crawler'), 545, 310, 1.06)}`
+          svg: `${placeStageActor(svgEnemy('crawler'), 545, 314, 1.24)}`
         }]);
       setEventUI('Lumpy Pipe-Crawler Nest', 'Multi-Enemy Ambush', 'An Armored Crawler drops in front while a Spore-Spitter lurks in the backline!',
         [
@@ -619,13 +619,13 @@ const EVENTS = [
     run: () => {
       const fightFn = () => { SceneEngine.clear(); startCombat('rat_pack'); };
       renderActivityScene('rat_patrol', 'Chute-Rat Ambush Pack',
-        `${placeStageActor(svgEnemy('sniper'), 755, 302, 1.06)}
-         ${placeStageActor(svgEnemy('sniper'), 645, 310, 1.06)}`,
+        `${placeStageActor(svgEnemy('sniper'), 755, 306, 1.20)}
+         ${placeStageActor(svgEnemy('sniper'), 645, 314, 1.24)}`,
         [{
           id: 'rp_lead', x: 510, y: 238, label: '⚔ Engage Pack (3 Foes)', labelX: 510, labelY: 298, color: '#dc4c4c',
           ttTitle: 'Chute-Rat Pack (3 Enemies)', ttBody: '1 Chute-Crawler + 2 Crossbow Rats! Click to fight.',
           onClick: fightFn,
-          svg: `${placeStageActor(svgEnemy('crawler'), 510, 310, 1.06)}`
+          svg: `${placeStageActor(svgEnemy('crawler'), 510, 314, 1.24)}`
         }]);
       setEventUI('Chute-Rat Ambush Pack', '3-Enemy Combat',
         'A starving Chute-Crawler scrambles in front while <strong>two Crossbow Rats</strong> take aim down the 5-tile corridor!',
@@ -643,13 +643,13 @@ const EVENTS = [
     run: () => {
       const fightFn = () => { SceneEngine.clear(); startCombat('cellblock_patrol'); };
       renderActivityScene('cellblock_patrol', 'Iron Cellblock Patrol',
-        `${placeStageActor(svgEnemy('sniper'), 755, 302, 1.06)}
-         ${placeStageActor(svgEnemy('brute'), 645, 310, 1.06)}`,
+        `${placeStageActor(svgEnemy('sniper'), 755, 306, 1.20)}
+         ${placeStageActor(svgEnemy('brute'), 645, 314, 1.24)}`,
         [{
           id: 'cbp_lead', x: 515, y: 220, label: '⚔ Engage Patrol (3 Foes)', labelX: 515, labelY: 298, color: '#dc4c4c',
           ttTitle: 'Iron Cellblock Patrol', ttBody: '2 Pit Guards + 1 Crossbow Rat (+4 Opening Block each!). Click to fight.',
           onClick: fightFn,
-          svg: `${placeStageActor(svgEnemy('brute'), 515, 310, 1.06)}`
+          svg: `${placeStageActor(svgEnemy('brute'), 515, 314, 1.24)}`
         }]);
       setEventUI('Iron Cellblock Patrol', 'Old Cellblocks Combat • 🛡 Iron Discipline',
         'Two armored <strong>Pit Guards</strong> lock shields ahead while a <strong>Crossbow Rat</strong> aims down the corridor! <em>(Cellblocks Rule: Foes start with +4 Opening Block — Piercing, Spikes &amp; Shatter shine!)</em>',
@@ -1004,13 +1004,13 @@ const EVENTS = [
       const talkBoss = () => DialogueEngine.start('auditor_boss', { speakerX: 645, speakerY: 112 });
       renderActivityScene('auditor_boss', 'Gate of The Blind Warden',
         `<circle cx="620" cy="182" r="110" fill="#a774e8" opacity="0.09"/>
-         ${placeStageActor(svgEnemy('brute'), 495, 310, 1.06)}`,
+         ${placeStageActor(svgEnemy('brute'), 495, 314, 1.24)}`,
         [{
           id: 'boss_auditor', x: 645, y: 185, label: '⚔ Attack Warden', labelX: 645, labelY: 294, color: '#dc4c4c',
           ttTitle: 'The Blind Warden (BOSS)', ttSub: 'Cunning 6 • Chapter I Finale',
           ttBody: 'Click to skip tribunal and fight immediately.',
           onClick: fightFn,
-          svg: `${placeStageActor(svgEnemy('auditor'), 645, 310, 1.06)}`
+          svg: `${placeStageActor(svgEnemy('auditor'), 645, 314, 1.24)}`
         }]);
       talkBoss();
     }
@@ -1080,8 +1080,8 @@ const EVENTS = [
         presentPathways('The Cathedral Harvester salutes your Ashen Harvester\'s Hood, apologizes for blocking the plaza, and hands over +1 Sun-Brass & +20 Scraps!');
       };
       renderActivityScene('ch2_harv', 'Church Harvester Patrol',
-        `${placeStageActor(svgEnemy('crawler'), 725, 302, 1.06)}`,
-        [{ id: 'c2_hp', x: 540, y: 218, label: hasDisguise ? '🎭 Pull Harvester Rank!' : '⚔ Confront Harvesters', labelX: 540, labelY: 296, color: hasDisguise ? '#c084fc' : '#dc4c4c', ttTitle: 'Cathedral Harvester Patrol', ttBody: hasDisguise ? 'Your Ashen Harvester\'s Hood fools them completely!' : 'Defeat or Spare them for Sun-Brass & loot!', onClick: hasDisguise ? bluffDisguise : fightFn, svg: `${placeStageActor(svgEnemy('zealot'), 540, 310, 1.06)}` }]
+        `${placeStageActor(svgEnemy('crawler'), 725, 306, 1.20)}`,
+        [{ id: 'c2_hp', x: 540, y: 218, label: hasDisguise ? '🎭 Pull Harvester Rank!' : '⚔ Confront Harvesters', labelX: 540, labelY: 296, color: hasDisguise ? '#c084fc' : '#dc4c4c', ttTitle: 'Cathedral Harvester Patrol', ttBody: hasDisguise ? 'Your Ashen Harvester\'s Hood fools them completely!' : 'Defeat or Spare them for Sun-Brass & loot!', onClick: hasDisguise ? bluffDisguise : fightFn, svg: `${placeStageActor(svgEnemy('zealot'), 540, 314, 1.24)}` }]
       );
       setEventUI('Church Harvester Patrol', 'The Sunken Square • Chapter II',
         'A hooded <strong>Cathedral Harvester</strong> and tamed <strong>Street Fungal-Stalker</strong> block the plaza archway!' + (hasDisguise ? '<br><br><strong style="color:var(--violet);">🎭 Disguise Active: They see your Ashen Harvester\'s Hood and assume you\'re a Senior Inquisitor!</strong>' : ''),
@@ -1099,8 +1099,8 @@ const EVENTS = [
     run: () => {
       const fightFn = () => { SceneEngine.clear(); startCombat('ch2_sweeper_ambush'); };
       renderActivityScene('ch2_sw', 'Clockwork Sweeper Watch',
-        `${placeStageActor(svgEnemy('zealot'), 730, 302, 1.06)}`,
-        [{ id: 'c2_sw', x: 540, y: 218, label: '⚔ Engage Clockwork Sweeper', labelX: 540, labelY: 296, color: '#e0a84b', ttTitle: 'Clockwork Sweeper', ttBody: 'Drops Sun-Brass & Ch. II gear!', onClick: fightFn, svg: `${placeStageActor(svgEnemy('brute'), 540, 310, 1.06)}` }]
+        `${placeStageActor(svgEnemy('zealot'), 730, 306, 1.20)}`,
+        [{ id: 'c2_sw', x: 540, y: 218, label: '⚔ Engage Clockwork Sweeper', labelX: 540, labelY: 296, color: '#e0a84b', ttTitle: 'Clockwork Sweeper', ttBody: 'Drops Sun-Brass & Ch. II gear!', onClick: fightFn, svg: `${placeStageActor(svgEnemy('brute'), 540, 314, 1.24)}` }]
       );
       setEventUI('Clockwork Sweeper Watch', 'Sunken Square Combat • ⚙ Brass Echo',
         'A four-hundred-year-old <strong>Clockwork Sweeper</strong> grinds down the sunken cobbles with a Harvester trailing behind it!',
@@ -1172,8 +1172,8 @@ const EVENTS = [
         startCombat('ch2_foundry_watch', { openerNote: '🔥 Foundry Watch: Defeat them to claim Aqueduct Counterweight #2!' });
       };
       renderActivityScene('ch2_fw', 'Foundry Automaton Watch',
-        `${placeStageActor(svgEnemy('zealot'), 730, 302, 1.06)}`,
-        [{ id: 'c2_fw', x: 540, y: 218, label: '⚔ Seize Counterweight #2', labelX: 540, labelY: 296, color: '#f97316', ttTitle: 'Foundry Automaton Watch', ttBody: '3-Foe Foundry Fight on Scorched Grates & Spikes!', onClick: fightFn, svg: `${placeStageActor(svgEnemy('brute'), 540, 310, 1.06)}` }]
+        `${placeStageActor(svgEnemy('zealot'), 730, 306, 1.20)}`,
+        [{ id: 'c2_fw', x: 540, y: 218, label: '⚔ Seize Counterweight #2', labelX: 540, labelY: 296, color: '#f97316', ttTitle: 'Foundry Automaton Watch', ttBody: '3-Foe Foundry Fight on Scorched Grates & Spikes!', onClick: fightFn, svg: `${placeStageActor(svgEnemy('brute'), 540, 314, 1.24)}` }]
       );
       setEventUI('Foundry Automaton Watch', 'Brass Foundry • Counterweight 2/2',
         'Overlooking a glowing bronze smelting grate stands a 3-foe <strong>Foundry Automaton Watch</strong> guarding <strong>Aqueduct Counterweight #2</strong>!',
@@ -1384,7 +1384,7 @@ function renderBivouacStep({ chainId, stepIdx, title, tag, body, npcId = null, n
         id: 'biv_npc', x: 630, y: 214, label: `💬 ${npcName}`, labelX: 630, labelY: 292, color: '#e0a84b',
         ttTitle: npcName, ttBody: 'Click for banter.',
         onClick: () => SceneEngine.showBubble(630, 152, npcName, npcLine),
-        svg: `${placeStageActor(svgCompanion(npcId), 630, 308, 1.25)}`
+        svg: `${placeStageActor(svgCompanion(npcId), 630, 314, 1.38)}`
       });
     }
     renderActivityScene(`biv_${chainId}`, title, `<rect x="340" y="136" width="380" height="150" rx="8" fill="${theme?.bgFill || '#111926'}" stroke="${theme?.accent || '#45b572'}" stroke-width="2.5" opacity="0.85"/>`, hs);
@@ -1437,8 +1437,8 @@ const CHAIN_DEFS = {
             });
           };
           renderActivityScene('b1_step2', 'Turnkey Advance Guard (2/3)',
-            `${placeStageActor(svgEnemy('sniper'), 720, 302, 1.06)}`,
-            [{ id: 'b1_g', x: 540, y: 220, label: '⚔ Break Turnkey Watch!', labelX: 540, labelY: 296, color: '#dc4c4c', ttTitle: 'Iron Sluice-Gate Watch', ttBody: 'Pit Guard + Crossbow Rat with +4 Opening Block, Spikes & High Ground!', onClick: fightFn, svg: `${placeStageActor(svgEnemy('brute'), 540, 310, 1.06)}` }]
+            `${placeStageActor(svgEnemy('sniper'), 720, 306, 1.20)}`,
+            [{ id: 'b1_g', x: 540, y: 220, label: '⚔ Break Turnkey Watch!', labelX: 540, labelY: 296, color: '#dc4c4c', ttTitle: 'Iron Sluice-Gate Watch', ttBody: 'Pit Guard + Crossbow Rat with +4 Opening Block, Spikes & High Ground!', onClick: fightFn, svg: `${placeStageActor(svgEnemy('brute'), 540, 314, 1.24)}` }]
           );
           setEventUI('Turnkey Advance Guard (Step 2/3)', 'Border Gate Combat • 🛡 Iron Discipline',
             'Overhead copper grease pipes end abruptly at rusted prison bars! A <strong>Pit Guard</strong> and <strong>Crossbow Rat</strong> brace behind iron shields.<br><br><em>District Preview:</em> Cellblock foes start with <strong>+4 Opening Block</strong>, and the floor features <strong>▲ Spiked Grates (4 Piercing)</strong> &amp; <strong>⬆ High Ground (+2 Dmg / +1 Range)</strong>!',
@@ -1506,9 +1506,9 @@ const CHAIN_DEFS = {
             });
           };
           renderActivityScene('b2_step2', 'Crypt Threshold Pack (2/3)',
-            `${placeStageActor(svgEnemy('spitter'), 740, 302, 1.06)}
-             ${placeStageActor(svgEnemy('crawler'), 630, 310, 1.06)}`,
-            [{ id: 'b2_pk', x: 510, y: 224, label: '⚔ Fight Threshold Pack (3 Foes)', labelX: 510, labelY: 298, color: '#a774e8', ttTitle: 'Crypt Threshold Pack', ttBody: '2 Crawlers + 1 Spore-Spitter under The 4/4 Hum! (Recommended Lv 2-3+)', onClick: fightFn, svg: `${placeStageActor(svgEnemy('crawler'), 510, 310, 1.06)}` }]
+            `${placeStageActor(svgEnemy('spitter'), 740, 306, 1.20)}
+             ${placeStageActor(svgEnemy('crawler'), 630, 314, 1.24)}`,
+            [{ id: 'b2_pk', x: 510, y: 224, label: '⚔ Fight Threshold Pack (3 Foes)', labelX: 510, labelY: 298, color: '#a774e8', ttTitle: 'Crypt Threshold Pack', ttBody: '2 Crawlers + 1 Spore-Spitter under The 4/4 Hum! (Recommended Lv 2-3+)', onClick: fightFn, svg: `${placeStageActor(svgEnemy('crawler'), 510, 314, 1.24)}` }]
           );
           setEventUI('Crypt Threshold Pack (Step 2/3)', 'Harder Border Combat • 💧 The 4/4 Hum',
             'Blue moss drapes tall gothic-like arches ahead — and three twitching Crypt creatures drop from the ceiling!<br><br><em>District Preview:</em> Sunken Crypts foes hit harder (1.2×), resonate <strong>+2 MN on Turn 2</strong>, and fight over <strong>🌿 Glowing Moss (+3 MN)</strong> &amp; <strong>⬇ Low Ground</strong>!',
@@ -1576,8 +1576,8 @@ const CHAIN_DEFS = {
           }
           const talkScribe = () => DialogueEngine.start('paperwork_scribe', { speakerX: 585, speakerY: 178, onDone: () => bailOutActiveChain() });
           renderActivityScene('paperwork', 'The Gatekeeper\'s Toll (1/5)',
-            `${placeStageActor(svgEnemy('brute'), 730, 302, 1.06)}`,
-            [{ id: 'pw_scribe', x: 585, y: 185, label: '🔑 Speak to Jailer', labelX: 585, labelY: 328, color: '#38bdf8', ttTitle: 'Royal Jailer', ttBody: 'Confront him about Brother Gregory\'s Brass Seal.', onClick: talkScribe, svg: `${placeStageActor(svgEnemy('clerk'), 585, 310, 1.06)}` }]
+            `${placeStageActor(svgEnemy('brute'), 730, 306, 1.20)}`,
+            [{ id: 'pw_scribe', x: 585, y: 185, label: '🔑 Speak to Jailer', labelX: 585, labelY: 328, color: '#38bdf8', ttTitle: 'Royal Jailer', ttBody: 'Confront him about Brother Gregory\'s Brass Seal.', onClick: talkScribe, svg: `${placeStageActor(svgEnemy('clerk'), 585, 314, 1.24)}` }]
           );
           talkScribe();
         }
@@ -1597,8 +1597,8 @@ const CHAIN_DEFS = {
               : { openerNote: '⚔ Desk Flipped! Full 3-Enemy Cellblock Shift!' });
           };
           renderActivityScene('m1_step2', 'The Iron Gauntlet (2/5)',
-            `${placeStageActor(svgEnemy('sniper'), 740, 302, 1.06)}`,
-            [{ id: 'm1_g2', x: 550, y: 222, label: hasPass ? '⚔ Push Past Diverted Shift (2 Foes)' : '⚔ Fight Full Shift Patrol (3 Foes)', labelX: 550, labelY: 296, color: '#dc4c4c', ttTitle: hasPass ? 'Diverted Patrol' : 'Full Alert Patrol', ttBody: 'Clear the corridor toward The Sealed Vault.', onClick: fightFn, svg: `${placeStageActor(svgEnemy('brute'), 550, 310, 1.06)}` }]
+            `${placeStageActor(svgEnemy('sniper'), 740, 306, 1.20)}`,
+            [{ id: 'm1_g2', x: 550, y: 222, label: hasPass ? '⚔ Push Past Diverted Shift (2 Foes)' : '⚔ Fight Full Shift Patrol (3 Foes)', labelX: 550, labelY: 296, color: '#dc4c4c', ttTitle: hasPass ? 'Diverted Patrol' : 'Full Alert Patrol', ttBody: 'Clear the corridor toward The Sealed Vault.', onClick: fightFn, svg: `${placeStageActor(svgEnemy('brute'), 550, 314, 1.24)}` }]
           );
           const cutRopeFn = () => statCheck('dex', 3, () => {
             SceneEngine.clear();
@@ -1641,8 +1641,8 @@ const CHAIN_DEFS = {
             startCombat('m1_vault_wardens', { openerNote: '🔑 Elite Vault Wardens guard Gregory\'s Brass Seal!' });
           };
           renderActivityScene('m1_step4', 'The Vault Wardens (4/5)',
-            `${placeStageActor(svgEnemy('clerk'), 725, 302, 1.06)}`,
-            [{ id: 'm1_vw', x: 540, y: 222, label: '⚔ Confront Vault Wardens', labelX: 540, labelY: 296, color: '#dc4c4c', ttTitle: 'The Vault Wardens', ttBody: 'Defeat or Spare them to reach The Sealed Vault!', onClick: fightFn, svg: `${placeStageActor(svgEnemy('brute'), 540, 310, 1.06)}` }]
+            `${placeStageActor(svgEnemy('clerk'), 725, 306, 1.20)}`,
+            [{ id: 'm1_vw', x: 540, y: 222, label: '⚔ Confront Vault Wardens', labelX: 540, labelY: 296, color: '#dc4c4c', ttTitle: 'The Vault Wardens', ttBody: 'Defeat or Spare them to reach The Sealed Vault!', onClick: fightFn, svg: `${placeStageActor(svgEnemy('brute'), 540, 314, 1.24)}` }]
           );
           const canBypass = !!state.flags.m1_step4_bypass;
           const baitPillarFn = () => statCheck('str', 3, () => {
@@ -1722,7 +1722,7 @@ const CHAIN_DEFS = {
           const startGregTalk = () => DialogueEngine.start('m2_gregory_intro', { inCamp: false, speakerX: 600, speakerY: 134, onDone: () => bailOutActiveChain() });
           renderActivityScene('meet_gregory', 'The Confused Confessional (1/5)',
             `<ellipse cx="600" cy="248" rx="76" ry="38" fill="#5e3e26" stroke="#0b1017" stroke-width="3"/>`,
-            [{ id: 'npc_greg', x: 600, y: 192, label: '✝ Talk to Brother Gregory', labelX: 600, labelY: 294, color: '#a774e8', ttTitle: 'Brother Gregory', ttBody: 'Click to speak with the barrel-monk.', onClick: startGregTalk, svg: `${placeStageActor(svgCompanion('gregory'), 600, 308, 1.25)}` }]
+            [{ id: 'npc_greg', x: 600, y: 192, label: '✝ Talk to Brother Gregory', labelX: 600, labelY: 294, color: '#a774e8', ttTitle: 'Brother Gregory', ttBody: 'Click to speak with the barrel-monk.', onClick: startGregTalk, svg: `${placeStageActor(svgCompanion('gregory'), 600, 314, 1.38)}` }]
           );
           startGregTalk();
         }
@@ -1737,8 +1737,8 @@ const CHAIN_DEFS = {
             startCombat('m2_catacomb_pack', { startBlock: 4, openerNote: '✝ Brother Gregory tosses +4 Opening Block from his barrel!' });
           };
           renderActivityScene('m2_step2', 'The Humming Catacomb (2/5)',
-            `${placeStageActor(svgEnemy('spitter'), 730, 302, 1.06)}`,
-            [{ id: 'm2_c', x: 540, y: 222, label: '⚔ Defend Gregory (2 Foes)', labelX: 540, labelY: 296, color: '#a774e8', ttTitle: 'Humming Catacomb Ambush', ttBody: 'Armored Crawler + Spore-Spitter (+4 Opening Block from Gregory!).', onClick: fightFn, svg: `${placeStageActor(svgEnemy('crawler'), 540, 310, 1.06)}` }]
+            `${placeStageActor(svgEnemy('spitter'), 730, 306, 1.20)}`,
+            [{ id: 'm2_c', x: 540, y: 222, label: '⚔ Defend Gregory (2 Foes)', labelX: 540, labelY: 296, color: '#a774e8', ttTitle: 'Humming Catacomb Ambush', ttBody: 'Armored Crawler + Spore-Spitter (+4 Opening Block from Gregory!).', onClick: fightFn, svg: `${placeStageActor(svgEnemy('crawler'), 540, 314, 1.24)}` }]
           );
           const barrelTossFn = () => statCheck('str', 3, () => {
             SceneEngine.clear();
@@ -1781,8 +1781,8 @@ const CHAIN_DEFS = {
             startCombat('m2_harvester_check', { openerNote: '🌿 Defeat or Spare the Harvester Checkpoint for Crypt Proof!' });
           };
           renderActivityScene('m2_step4', 'The Harvester Checkpoint (4/5)',
-            `${placeStageActor(svgEnemy('crawler'), 725, 302, 1.06)}`,
-            [{ id: 'm2_hc', x: 540, y: 218, label: '⚔ Break Harvester Checkpoint', labelX: 540, labelY: 296, color: '#dc4c4c', ttTitle: 'Church Harvester Checkpoint', ttBody: 'Reliquary Zealot + Armored Crawler guarding the Singing Alcove!', onClick: fightFn, svg: `${placeStageActor(svgEnemy('zealot'), 540, 310, 1.06)}` }]
+            `${placeStageActor(svgEnemy('crawler'), 725, 306, 1.20)}`,
+            [{ id: 'm2_hc', x: 540, y: 218, label: '⚔ Break Harvester Checkpoint', labelX: 540, labelY: 296, color: '#dc4c4c', ttTitle: 'Church Harvester Checkpoint', ttBody: 'Reliquary Zealot + Armored Crawler guarding the Singing Alcove!', onClick: fightFn, svg: `${placeStageActor(svgEnemy('zealot'), 540, 314, 1.24)}` }]
           );
           const hasHood = state.hero?.equip?.head === 'harvester_hood';
           const hoodBypassFn = () => {
@@ -1868,8 +1868,8 @@ const CHAIN_DEFS = {
         run: () => {
           const fightFn = () => { SceneEngine.clear(); startCombat('s1_lookouts', { openerNote: '🐀 Heist Step 1: Clear the Grease-Grate lookouts!' }); };
           renderActivityScene('s1_step1', 'Grease-Grate Lookouts (1/3)',
-            `${placeStageActor(svgEnemy('sniper'), 730, 302, 1.06)}`,
-            [{ id: 's1_l', x: 540, y: 230, label: '⚔ Ambush Lookouts', labelX: 540, labelY: 296, color: '#dc4c4c', ttTitle: 'Grease-Grate Lookouts', ttBody: 'Clear the outer grate guards to reach the contraband stash.', onClick: fightFn, svg: `${placeStageActor(svgEnemy('crawler'), 540, 310, 1.06)}` }]
+            `${placeStageActor(svgEnemy('sniper'), 730, 306, 1.20)}`,
+            [{ id: 's1_l', x: 540, y: 230, label: '⚔ Ambush Lookouts', labelX: 540, labelY: 296, color: '#dc4c4c', ttTitle: 'Grease-Grate Lookouts', ttBody: 'Clear the outer grate guards to reach the contraband stash.', onClick: fightFn, svg: `${placeStageActor(svgEnemy('crawler'), 540, 314, 1.24)}` }]
           );
           setEventUI('Grease-Grate Lookouts (Step 1/3)', 'Kitchen Sluices Side Chain',
             'A starving guard-crawler and Crossbow Rat watch the steam grate leading to Rocco\'s impounded brass barrel!',
@@ -1901,8 +1901,8 @@ const CHAIN_DEFS = {
         run: () => {
           const raidFn = () => { SceneEngine.clear(); startCombat('heist_guards', { openerNote: '🐀 Climax: Claim Rocco\'s Brass Barrel! (Spare the Rat for Bonus!)' }); };
           renderActivityScene('pipe_heist', 'The Contraband Cache (3/3)',
-            `${placeStageActor(svgEnemy('brute'), 465, 310, 1.06)}
-             ${placeStageActor(svgEnemy('sniper'), 715, 302, 1.06)}`,
+            `${placeStageActor(svgEnemy('brute'), 465, 314, 1.24)}
+             ${placeStageActor(svgEnemy('sniper'), 715, 306, 1.20)}`,
             [{ id: 's1_boss', x: 585, y: 225, label: '⚔ Raid Contraband Cache', labelX: 585, labelY: 304, color: '#dc4c4c', ttTitle: 'Seized Syndicate Cache', ttBody: 'Guaranteed Rocco\'s Brass Barrel +1 Bond! (Spare Rat: Vial Refill & +10 Scraps!)', onClick: raidFn, svg: `<circle cx="585" cy="236" r="24" fill="rgba(224,168,75,0.22)" stroke="#e0a84b" stroke-width="2"/>` }]
           );
           setEventUI('The Contraband Cache (Step 3/3)', 'Side Chain Climax',
@@ -1926,8 +1926,8 @@ const CHAIN_DEFS = {
         run: () => {
           const fightFn = () => { SceneEngine.clear(); startCombat('s3_gallery_scout', { openerNote: '🌿 Reliquary Step 1: Break through the spore-draped gallery!' }); };
           renderActivityScene('s3_step1', 'Incense-Choked Gallery (1/3)',
-            `${placeStageActor(svgEnemy('spitter'), 730, 302, 1.06)}`,
-            [{ id: 's3_sc', x: 540, y: 224, label: '⚔ Clear Gallery Scouts', labelX: 540, labelY: 296, color: '#a774e8', ttTitle: 'Crypt Gallery Scouts', ttBody: 'Armored Crawler + Spore-Spitter.', onClick: fightFn, svg: `${placeStageActor(svgEnemy('crawler'), 540, 310, 1.06)}` }]
+            `${placeStageActor(svgEnemy('spitter'), 730, 306, 1.20)}`,
+            [{ id: 's3_sc', x: 540, y: 224, label: '⚔ Clear Gallery Scouts', labelX: 540, labelY: 296, color: '#a774e8', ttTitle: 'Crypt Gallery Scouts', ttBody: 'Armored Crawler + Spore-Spitter.', onClick: fightFn, svg: `${placeStageActor(svgEnemy('crawler'), 540, 314, 1.24)}` }]
           );
           setEventUI('Incense-Choked Gallery (Step 1/3)', 'Sunken Crypts Side Chain',
             'Thick violet spore-incense rolls down the stone aisle as a pair of Crypt guardians stir in the haze!',
@@ -1960,7 +1960,7 @@ const CHAIN_DEFS = {
         run: () => {
           const fightFn = () => { SceneEngine.clear(); startCombat('reliquary_boss', { openerNote: '★ Manner Bonus: 🕊 Spare Zealot = Peace Beads! 💥 Shatter = +1 Sun-Brass!' }); };
           renderActivityScene('reliquary', 'The Reliquary Altar (3/3)', '', [
-            { id: 's3_z', x: 610, y: 205, label: '⚔ Confront Reliquary Zealot', labelX: 610, labelY: 298, color: '#dc4c4c', ttTitle: 'Reliquary Zealot', ttBody: 'Kill → Relic Censer • 🕊 Spare → also Penitent\'s Peace Beads! • 💥 Shatter → +1 Sun-Brass!', onClick: fightFn, svg: `${placeStageActor(svgEnemy('zealot'), 610, 310, 1.06)}` }
+            { id: 's3_z', x: 610, y: 205, label: '⚔ Confront Reliquary Zealot', labelX: 610, labelY: 298, color: '#dc4c4c', ttTitle: 'Reliquary Zealot', ttBody: 'Kill → Relic Censer • 🕊 Spare → also Penitent\'s Peace Beads! • 💥 Shatter → +1 Sun-Brass!', onClick: fightFn, svg: `${placeStageActor(svgEnemy('zealot'), 610, 314, 1.24)}` }
           ]);
           setEventUI('The Reliquary Altar (Step 3/3)', 'Side Chain Climax • Manner-of-Victory Rewards',
             'A hooded <strong>Reliquary Zealot</strong> guards the smoking brass censer and Church moss manifests!<br><br><em>Manner Bonuses:</em> <strong>🕊 Spare</strong> the Zealot at 0 MN for the exclusive <strong>Penitent\'s Peace Beads</strong> (+1 Gregory Bond), or finish with <strong>💥 Shatter</strong> for <strong>+1 Sun-Brass</strong>!',
@@ -2001,7 +2001,7 @@ const CHAIN_DEFS = {
           };
           renderActivityScene('r1_step1', 'Whistle From the Side Grate (1/2)',
             `<rect x="520" y="130" width="140" height="150" rx="5" fill="#0b111a" stroke="#45b572" stroke-width="2.5"/>`,
-            [{ id: 'r1_gd', x: 590, y: 205, label: '🕊 Speak to Spared Guard', labelX: 590, labelY: 288, color: '#45b572', ttTitle: 'Off-Duty Guard', ttBody: 'He remembers you sparing his shift!', onClick: acceptHelp, svg: `${placeStageActor(svgEnemy('brute'), 590, 310, 1.06)}` }]
+            [{ id: 'r1_gd', x: 590, y: 205, label: '🕊 Speak to Spared Guard', labelX: 590, labelY: 288, color: '#45b572', ttTitle: 'Off-Duty Guard', ttBody: 'He remembers you sparing his shift!', onClick: acceptHelp, svg: `${placeStageActor(svgEnemy('brute'), 590, 314, 1.24)}` }]
           );
           setEventUI('Whistle From the Side Grate (Step 1/2)', '★ Triggered by: Spared Guard/Rat',
             '"Psst—hey! You\'re the lunatic who actually <em>spared</em> my shift instead of bashing my skull in! Look, I\'m quitting tonight, and I left the turnkey backdoor unlatched if you want a clean bypass to the Sealed Vault..."',
@@ -2059,7 +2059,7 @@ const CHAIN_DEFS = {
         run: () => {
           const playAlong = () => { SceneEngine.clear(); advanceActiveChain(); };
           renderActivityScene('r2_step1', 'Panic at the Grease Valve (1/2)', '', [
-            { id: 'r2_rat', x: 560, y: 215, label: '🍲 Accept Inspection Clipboard', labelX: 560, labelY: 292, color: '#e0a84b', ttTitle: 'Terrified Kitchen Rat', ttBody: 'Mistakes your Dented Soup Pot for a Royal Culinary Helmet!', onClick: playAlong, svg: `${placeStageActor(svgEnemy('sniper'), 560, 310, 1.06)}` }
+            { id: 'r2_rat', x: 560, y: 215, label: '🍲 Accept Inspection Clipboard', labelX: 560, labelY: 292, color: '#e0a84b', ttTitle: 'Terrified Kitchen Rat', ttBody: 'Mistakes your Dented Soup Pot for a Royal Culinary Helmet!', onClick: playAlong, svg: `${placeStageActor(svgEnemy('sniper'), 560, 314, 1.24)}` }
           ]);
           setEventUI('Panic at the Grease Valve (Step 1/2)', '★ Triggered by: Wearing Dented Soup Pot',
             'A frantic kitchen rat spots the <strong>Dented Soup Pot</strong> on your head, snaps to attention, and shrieks: <em>"OH NO! THE SENIOR ROYAL LADLE INSPECTOR! Please don\'t dock our turnip-broth grade—the Ogre\'s larder is right down this hall!"</em>',
@@ -2100,7 +2100,7 @@ const CHAIN_DEFS = {
             }
           };
           renderActivityScene('r2_step2', 'Ogre\'s Larder Audit (2/2)', '', [
-            { id: 'r2_ogre', x: 565, y: 205, label: '📋 Confiscate Ladle & Map', labelX: 565, labelY: 292, color: '#e0a84b', ttTitle: 'Sweating Soup-Spoon Ogre', ttBody: 'Handing over his ladle, snacks & Kitchen Proof!', onClick: citeOgre, svg: `${placeStageActor(svgEnemy('ogre'), 565, 310, 1.06)}` }
+            { id: 'r2_ogre', x: 565, y: 205, label: '📋 Confiscate Ladle & Map', labelX: 565, labelY: 292, color: '#e0a84b', ttTitle: 'Sweating Soup-Spoon Ogre', ttBody: 'Handing over his ladle, snacks & Kitchen Proof!', onClick: citeOgre, svg: `${placeStageActor(svgEnemy('ogre'), 565, 314, 1.24)}` }
           ]);
           setEventUI('Ogre\'s Larder Audit (Step 2/2)', 'Non-Violent Disguise Climax',
             'The massive <strong>Soup-Spoon Ogre</strong> sees your shining dented pot-helm and drops straight to one knee! <em>"Mercy, Inspector! Take my spare ladle, my best hardtack, and the palace chute map—just don\'t write up my broth!"</em>',
@@ -2127,7 +2127,7 @@ const CHAIN_DEFS = {
         run: () => {
           const playProphet = () => { SceneEngine.clear(); advanceActiveChain(); };
           renderActivityScene('r3_step1', 'The Kneeling Harvester (1/2)', '', [
-            { id: 'r3_z', x: 570, y: 210, label: '💥 Embrace the Prophet Bluff', labelX: 570, labelY: 292, color: '#c084fc', ttTitle: 'Trembling Harvester Scout', ttBody: 'Mistakes your Shatter kills for a Prophet of the Deep!', onClick: playProphet, svg: `${placeStageActor(svgEnemy('zealot'), 570, 310, 1.06)}` }
+            { id: 'r3_z', x: 570, y: 210, label: '💥 Embrace the Prophet Bluff', labelX: 570, labelY: 292, color: '#c084fc', ttTitle: 'Trembling Harvester Scout', ttBody: 'Mistakes your Shatter kills for a Prophet of the Deep!', onClick: playProphet, svg: `${placeStageActor(svgEnemy('zealot'), 570, 314, 1.24)}` }
           ]);
           setEventUI('The Kneeling Harvester (Step 1/2)', '★ Triggered by: Shatter Kills',
             'A shaking Church moss-harvester drops his lantern at the sight of you: <em>"By the Cracked Bell... the resonance clings to your hands! You\'ve shattered minds in the dark—please, take the secret spore locker key and spare me!"</em>',
@@ -2213,7 +2213,7 @@ const CHAIN_DEFS = {
             startCombat('r4_veteran_duel', { openerNote: '⚔ 1v1 Honor Bout! Win → Margaret\'s Lost Signet! 🕊 Spare → also Vault Bypass!' });
           };
           renderActivityScene('r4_step2', 'The Veteran\'s Honor Bout (2/2)', '', [
-            { id: 'r4_vet', x: 575, y: 212, label: '⚔ Begin 1v1 Honor Bout', labelX: 575, labelY: 294, color: '#dc4c4c', ttTitle: 'Veteran Cellblock Duelist', ttBody: 'Guaranteed Margaret\'s Lost Signet (+1 STR, Challenge Relic)!', onClick: fightDuel, svg: `${placeStageActor(svgEnemy('brute'), 575, 310, 1.06)}` }
+            { id: 'r4_vet', x: 575, y: 212, label: '⚔ Begin 1v1 Honor Bout', labelX: 575, labelY: 294, color: '#dc4c4c', ttTitle: 'Veteran Cellblock Duelist', ttBody: 'Guaranteed Margaret\'s Lost Signet (+1 STR, Challenge Relic)!', onClick: fightDuel, svg: `${placeStageActor(svgEnemy('brute'), 575, 314, 1.24)}` }
           ]);
           setEventUI('The Veteran\'s Honor Bout (Step 2/2)', 'Reactive 1-on-1 Duel',
             'A scarred veteran Pit Guard taps his iron shield twice in salute: <em>"No rats, no crossbows—just steel. Take me down or break my guard cleanly, and Margaret\'s old ring is yours."</em>',
@@ -2345,7 +2345,7 @@ const CHAIN_DEFS = {
               openerNote: '🔥 FOUNDRY LESSON: Scorched Grates burn for 4 Piercing if you END your turn there!'
             });
           };
-          renderActivityScene('b3_s2', 'Molten Sluice Automatons (2/3)', '', [{ id: 'b3_f', x: 540, y: 218, label: '⚔ Fight Foundry Gatekeepers', labelX: 540, labelY: 296, color: '#f97316', ttTitle: 'Molten Sluice Automatons', ttBody: 'Clockwork Sweeper + Fungal-Stalker on Scorched Grates & Spikes!', onClick: fightFn, svg: `${placeStageActor(svgEnemy('brute'), 540, 310, 1.06)}` }]);
+          renderActivityScene('b3_s2', 'Molten Sluice Automatons (2/3)', '', [{ id: 'b3_f', x: 540, y: 218, label: '⚔ Fight Foundry Gatekeepers', labelX: 540, labelY: 296, color: '#f97316', ttTitle: 'Molten Sluice Automatons', ttBody: 'Clockwork Sweeper + Fungal-Stalker on Scorched Grates & Spikes!', onClick: fightFn, svg: `${placeStageActor(svgEnemy('brute'), 540, 314, 1.24)}` }]);
           setEventUI('Molten Sluice Automatons (Step 2/3)', 'Ch. II Border Gate Combat • 🔥 Forge Heat',
             'A <strong>Clockwork Sweeper</strong> and <strong>Fungal-Stalker</strong> block the molten sluiceway over glowing red bronze grates!',
             [{ text: '⚔ Break into The Brass Foundry!', fn: fightFn }]);

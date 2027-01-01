@@ -449,7 +449,7 @@ function renderSanctuaryScene(priceFn, onRest, onStash, onBuy, onLeave, restoreA
         speakerX: 318, speakerY: 168,
         onDone: () => EVENTS.find(e => e.id === 'sanctuary').run()
       }),
-      svg: `${placeStageActor(svgNpc('old_mags'), 324, 304, 1.18)}`
+      svg: `${placeStageActor(svgNpc('old_mags'), 324, 312, 1.32)}`
     },
     {
       id: 'camp_secret_brick', x: 382, y: 156, label: '',
@@ -533,7 +533,7 @@ function renderSanctuaryScene(priceFn, onRest, onStash, onBuy, onLeave, restoreA
           onDone: () => EVENTS.find(e => e.id === 'sanctuary').run()
         });
       },
-      svg: `${placeStageActor(svgCompanion(cid), cx, cy + 52, 1.12)}`
+      svg: `${placeStageActor(svgCompanion(cid), cx, cy + 58, 1.24)}`
     });
   });
 
@@ -542,7 +542,7 @@ function renderSanctuaryScene(priceFn, onRest, onStash, onBuy, onLeave, restoreA
     <ellipse cx="250" cy="252" rx="150" ry="96" fill="#f97316" opacity="0.12"/>
     <rect x="424" y="106" width="388" height="206" rx="8" fill="rgba(20, 16, 26, 0.56)" stroke="#e0a84b" stroke-width="2" stroke-dasharray="6 4"/>
     <text x="618" y="96" text-anchor="middle" fill="#fde047" font-family="Cinzel,serif" font-size="11" font-weight="700" stroke="#0b1017" stroke-width="3" paint-order="stroke">CAMP PEDDLER (CLICK TO VIEW CARDS &amp; BUY)</text>
-    ${placeStageActor(svgHero(state.hero.classId, state.hero.raceId, state.hero.equip), 178, 310, 1.08)}
+    ${placeStageActor(svgHero(state.hero.classId, state.hero.raceId, state.hero.equip), 178, 316, 1.26)}
   `;
 
   SceneEngine.render({ sceneId: 'sanctuary', title: 'THE EXILES\' CAMP', bgSvg, fgSvg, hotspots });
@@ -717,7 +717,7 @@ function renderWallMossScene(roomTitle, roomTheme, patches, picksLeft, selectedP
   `;
   const fgSvg = `
     ${sumpBg}
-    ${placeStageActor(svgHero(state.hero.classId, state.hero.raceId, state.hero.equip), 120, 310, 1.08)}
+    ${placeStageActor(svgHero(state.hero.classId, state.hero.raceId, state.hero.equip), 120, 316, 1.26)}
     <rect x="358" y="324" width="244" height="22" rx="4" fill="rgba(14,20,29,0.88)" stroke="#38bdf8" stroke-width="1.2"/>
     <text x="480" y="339" text-anchor="middle" fill="#cef1ff" font-family="Inter,sans-serif" font-size="11" font-weight="700">CLICK WALL MOSS PATCHES • PICKS LEFT: ${picksLeft}</text>
   `;
@@ -787,10 +787,10 @@ function renderTrapScene(trap, mode, actions) {
 // 5. GENERIC INTERACTIVE ACTIVITY SCENE BUILDER
 function renderActivityScene(sceneId, title, bgExtra, hotspots, showHero = true) {
   const heroMarkup = showHero
-    ? `${placeStageActor(svgHero(state.hero.classId, state.hero.raceId, state.hero.equip), 176, 312, 1.10)}`
+    ? `${placeStageActor(svgHero(state.hero.classId, state.hero.raceId, state.hero.equip), 176, 316, 1.28)}`
     : '';
   const compMarkup = (showHero && state.activeCompanion && state.companions[state.activeCompanion]?.bonded)
-    ? `${placeStageActor(svgCompanion(state.activeCompanion), 268, 312, 1.08)}`
+    ? `${placeStageActor(svgCompanion(state.activeCompanion), 274, 316, 1.22)}`
     : '';
   const bgSvg = `${basePipeRoomBg()}`;
   const fgSvg = `${bgExtra || ''}${heroMarkup}${compMarkup}`;
@@ -810,7 +810,7 @@ function renderDropZoneScene(phase, opts = {}) {
       label: '🏮 Old Mags', labelX: 525, labelY: 294, color: '#e0a84b',
       ttTitle: 'Old Mags (Chute-Watcher)', ttBody: 'Veteran exile who watches the palace drop-zone.',
       onClick: opts.onMagsClick || (() => {}),
-      svg: `${placeStageActor(svgNpc('old_mags'), 525, 306, 1.24)}`
+      svg: `${placeStageActor(svgNpc('old_mags'), 525, 312, 1.36)}`
     });
   }
 
@@ -836,7 +836,7 @@ function renderDropZoneScene(phase, opts = {}) {
       ttTitle: 'Starving Chute-Crawler (12 HP / 6 MN)', ttSub: 'Warm-Up Skirmish',
       ttBody: 'Click to start the warm-up battle and loot your first armor piece!',
       onClick: opts.onFightClick || (() => {}),
-      svg: `${placeStageActor(svgEnemy('crawler'), 715, 308, 1.06)}`
+      svg: `${placeStageActor(svgEnemy('crawler'), 715, 314, 1.24)}`
     });
   }
 
@@ -849,7 +849,7 @@ function renderDropZoneScene(phase, opts = {}) {
     <rect x="-1200" y="284" width="3360" height="480" fill="#141e2b" stroke="#0b1017" stroke-width="3"/>
   `;
   const fgSvg = `
-    ${placeStageActor(svgHero(state.hero.classId, state.hero.raceId, state.hero.equip), 285, 310, 1.08)}
+    ${placeStageActor(svgHero(state.hero.classId, state.hero.raceId, state.hero.equip), 285, 316, 1.26)}
   `;
 
   SceneEngine.render({ sceneId: 'drop_zone', title: 'THE KING\'S PIT — DROP-ZONE', bgSvg, fgSvg, hotspots });
@@ -897,6 +897,6 @@ function renderIronSeamScene(onMine, onPry, onLuckCheck, onLeave) {
   ];
 
   const bgSvg = `${basePipeRoomBg('#0e141e', '#17212e')}`;
-  const fgSvg = `${placeStageActor(svgHero(state.hero.classId, state.hero.raceId, state.hero.equip), hasArt ? 205 : 160, 310, 1.08)}`;
+  const fgSvg = `${placeStageActor(svgHero(state.hero.classId, state.hero.raceId, state.hero.equip), hasArt ? 205 : 160, 316, 1.26)}`;
   SceneEngine.render({ sceneId: 'iron_seam', title: 'THE RUSTED IRON SEAM', bgSvg, fgSvg, hotspots });
 }
