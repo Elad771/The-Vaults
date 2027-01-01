@@ -63,9 +63,9 @@ const AVAILABLE_GEAR_LAYERS = {
 
 // Calibrated modular attachment pivots (1H weapons proportioned naturally; 2H shafts span both hands!)
 const GEAR_ANCHOR_META = {
-  soup_pot:         { slot: 'head',     size: 0.22, px: 0.50, py: 0.58, rot: -4,  fb: 'helm',   wearable: true },
-  fungal_hood:      { slot: 'head',     size: 0.28, px: 0.56, py: 0.45, rot: 0,   fb: 'helm',   wearable: true },
-  harvester_hood:   { slot: 'head',     size: 0.29, px: 0.58, py: 0.48, rot: 0,   fb: 'helm',   wearable: true },
+  soup_pot:         { slot: 'head',     size: 0.185, px: 0.50, py: 0.61, rot: -4, fb: 'helm',   wearable: true },
+  fungal_hood:      { slot: 'head',     size: 0.245, px: 0.56, py: 0.46, rot: 0,  fb: 'helm',   wearable: true },
+  harvester_hood:   { slot: 'head',     size: 0.255, px: 0.58, py: 0.49, rot: 0,  fb: 'helm',   wearable: true },
   expedition_pack:  { slot: 'back',     size: 0.37, px: 0.55, py: 0.50, rot: 0,   fb: 'pack',   wearable: true, flipX: true },
   bakers_apron:     { slot: 'body',     size: 0.40, px: 0.50, py: 0.50, rot: 0,   fb: 'armor',  wearable: false },
   patchwork_mail:   { slot: 'body',     size: 0.40, px: 0.50, py: 0.50, rot: 0,   fb: 'armor',  wearable: false },
@@ -157,9 +157,9 @@ const HERO_POSE_ANCHORS = {
 
 const HERO_RACE_OFFSETS = {
   human: { headDx:  0.00, headDy: 0.000, headS: 1.00, guardOffDx:  0.00, guardOffDy:  0.00 },
-  dwarf: { headDx:  0.00, headDy: 0.016, headS: 1.06, guardOffDx: -0.08, guardOffDy: -0.03 },
+  dwarf: { headDx:  0.00, headDy: 0.016, headS: 1.04, guardOffDx: -0.08, guardOffDy: -0.03 },
   elf:   { headDx: -0.01, headDy: 0.000, headS: 0.98, guardOffDx: -0.08, guardOffDy: -0.03 },
-  orc:   { headDx:  0.00, headDy: 0.012, headS: 1.06, guardOffDx: -0.08, guardOffDy: -0.03 }
+  orc:   { headDx:  0.00, headDy: 0.012, headS: 1.04, guardOffDx: -0.08, guardOffDy: -0.03 }
 };
 
 // ==================== UNIVERSAL ACTOR SCALE & GROUND-PLANE SYSTEM (M9.4.3) ====================

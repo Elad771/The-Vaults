@@ -2868,3 +2868,162 @@
     .game-card .card-icon svg,
     .game-card .card-icon .gear-icon-svg { max-width: 34px !important; max-height: 32px !important; }
   }
+
+  /* ==================== MILESTONE 9.4.4: RAISED COMBAT FLOOR, LARGER FIGURES & ZERO-SCROLL CREATION ==================== */
+  /* 1. Float .combat-top-row over ceiling arches so .combat-lane owns 100% stage height (zero bottom clipping!) */
+  .combat-arena {
+    padding: 8px 14px 20px !important;
+    justify-content: flex-end !important;
+  }
+  .combat-top-row {
+    position: absolute !important;
+    top: 8px;
+    left: 12px;
+    right: 12px;
+    width: auto !important;
+    z-index: 12;
+  }
+  .combat-lane {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    padding-bottom: 10px !important;
+  }
+  .lane-tile {
+    min-height: 0 !important;
+    height: 100% !important;
+    padding: 0 4px 2px !important;
+  }
+
+  /* Keep Thought Bubble cleanly below 2-row Combat Hero HUD */
+  .combat-arena.active ~ .stage-topleft-stack,
+  #stage-wrap:has(.combat-arena.active) .stage-topleft-stack {
+    top: 112px !important;
+  }
+
+  /* Larger, Grounded Combat Figures (~16% bigger on raised flagstones!) */
+  .combat-lane .hero-sprite-box,
+  .enemy-sprite-stage,
+  .enemy-stage-actor.is-boss-actor .enemy-sprite-stage {
+    width: 186px !important;
+    height: 190px !important;
+    margin: 0 !important;
+  }
+  .combat-lane .comp-sprite-mini {
+    width: 84px !important;
+    height: 84px !important;
+    margin-left: -30px !important;
+    margin-bottom: 6px !important;
+  }
+  .lane-hero-tag {
+    margin-bottom: -18px !important;
+  }
+  .enemy-stage-actor.tier-sm .enemy-above-plate   { margin-bottom: -64px !important; }
+  .enemy-stage-actor.tier-md .enemy-above-plate   { margin-bottom: -22px !important; }
+  .enemy-stage-actor.tier-lg .enemy-above-plate   { margin-bottom: 4px !important; }
+  .enemy-stage-actor.tier-boss .enemy-above-plate { margin-bottom: 20px !important; }
+
+  /* Raise Floor Pads & Terrain Plates to match the raised flagstone baseline */
+  .lane-tile::before {
+    bottom: 24px !important;
+  }
+  .terrain-plate {
+    bottom: 20px !important;
+    height: 60px !important;
+  }
+  .terrain-chip {
+    bottom: 30px !important;
+  }
+
+  /* 2. Character Creation: Centered Portraits & Zero-Scroll Viewport Fit! */
+  #screen-create {
+    padding: 8px 14px !important;
+  }
+  .create-box {
+    max-height: calc(100dvh - 16px) !important;
+    padding: 12px 18px !important;
+    gap: 10px !important;
+    overflow-y: auto;
+  }
+  .cc-top-bar {
+    padding-bottom: 6px !important;
+    flex-shrink: 0;
+  }
+  .cc-master-detail {
+    gap: 16px !important;
+    align-items: stretch !important;
+  }
+  .cc-preview-clean {
+    padding: 12px 14px 11px !important;
+    gap: 8px !important;
+  }
+  .cc-preview-clean .preview-svg {
+    width: 148px !important;
+    height: 148px !important;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden !important;
+  }
+  .cc-preview-clean .preview-svg svg {
+    width: 100%;
+    height: 100%;
+    transform: translateY(-7%) scale(1.16);
+    transform-origin: center center;
+  }
+  .doll-svg {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden !important;
+  }
+  .doll-svg svg {
+    width: 100%;
+    height: 100%;
+    transform: translateY(-4%) scale(1.08);
+    transform-origin: center center;
+  }
+  .preview-title {
+    margin-bottom: 2px !important;
+    font-size: 13px !important;
+  }
+  .cc-preview-clean .stat-row {
+    padding: 2px 4px !important;
+  }
+  .cc-detail-section {
+    padding-top: 8px !important;
+    gap: 7px !important;
+  }
+  .cc-detail-item p {
+    font-size: 11.5px !important;
+    line-height: 1.35 !important;
+  }
+  .cc-right-pane {
+    gap: 9px !important;
+  }
+  .cc-choice-list {
+    gap: 7px !important;
+  }
+  .cc-choice-row {
+    padding: 10px 14px !important;
+  }
+  .create-footer {
+    flex-shrink: 0;
+    padding-top: 7px !important;
+    margin-top: 0 !important;
+  }
+
+  @media (max-width: 780px), (orientation: landscape) and (max-height: 540px) {
+    .combat-arena { padding: 4px 8px 10px !important; }
+    .combat-lane { padding-bottom: 4px !important; }
+    .combat-lane .hero-sprite-box,
+    .enemy-sprite-stage,
+    .enemy-stage-actor.is-boss-actor .enemy-sprite-stage {
+      width: 114px !important;
+      height: 116px !important;
+    }
+    .enemy-stage-actor.tier-sm .enemy-above-plate   { margin-bottom: -38px !important; }
+    .enemy-stage-actor.tier-md .enemy-above-plate   { margin-bottom: -12px !important; }
+    .enemy-stage-actor.tier-lg .enemy-above-plate   { margin-bottom: 2px !important; }
+    .enemy-stage-actor.tier-boss .enemy-above-plate { margin-bottom: 12px !important; }
+    .cc-preview-clean .preview-svg { width: 96px !important; height: 96px !important; }
+  }
