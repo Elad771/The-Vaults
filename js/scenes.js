@@ -11,7 +11,7 @@ const SceneEngine = (() => {
     activeShopInspect = null;
     buyingLock = false;
     const layer = document.getElementById('scene-layer');
-    if (layer) { layer.classList.remove('active'); layer.innerHTML = ''; }
+    if (layer) { layer.classList.remove('active', 'has-bubble'); layer.innerHTML = ''; }
   }
 
   function register(id, fn) {
@@ -51,6 +51,7 @@ const SceneEngine = (() => {
     if (!bEl) return;
     bEl.innerHTML = `<strong style="color:var(--gold);">${speaker}:</strong> ${text}`;
     bEl.classList.add('active');
+    document.getElementById('scene-layer')?.classList.add('has-bubble');
     const { px, py, w } = mapSvgToLayer(x, y);
     const bw = Math.min(310, Math.max(180, bEl.offsetWidth || 260));
     const clampedX = Math.max(bw / 2 + 8, Math.min(w - bw / 2 - 8, px));
@@ -63,6 +64,7 @@ const SceneEngine = (() => {
   function hideBubble() {
     const bEl = document.getElementById('scene-speech-bubble');
     if (bEl) bEl.classList.remove('active');
+    document.getElementById('scene-layer')?.classList.remove('has-bubble');
   }
 
   function closeShopInspect(restoreDock = true) {
@@ -188,7 +190,7 @@ const SceneEngine = (() => {
       const ttBody = escAttr(h.ttBody);
       const lx = h.labelX ?? h.x;
       const _rawLy = h.labelY ?? (h.y + 40);
-      const ly = (_rawLy >= 286 && _rawLy <= 302) ? (_rawLy + 20) : _rawLy;
+      const ly = Math.max(26, Math.min(342, (_rawLy >= 286 && _rawLy <= 302) ? (_rawLy + 26) : _rawLy));
       const pillW = Math.max(72, Math.min(180, (h.label || '').length * 7.0 + 18));
       const strokeCol = h.color || '#38bdf8';
 
@@ -447,7 +449,7 @@ function renderSanctuaryScene(priceFn, onRest, onStash, onBuy, onLeave, restoreA
         speakerX: 318, speakerY: 168,
         onDone: () => EVENTS.find(e => e.id === 'sanctuary').run()
       }),
-      svg: `<g transform="translate(324, 242) scale(1.12)">${stripSvgWrap(svgNpc('old_mags'))}</g>`
+      svg: `${placeStageActor(svgNpc('old_mags'), 324, 304, 1.18)}`
     },
     {
       id: 'camp_secret_brick', x: 382, y: 156, label: '',
@@ -531,7 +533,7 @@ function renderSanctuaryScene(priceFn, onRest, onStash, onBuy, onLeave, restoreA
           onDone: () => EVENTS.find(e => e.id === 'sanctuary').run()
         });
       },
-      svg: `<g transform="translate(${cx}, ${cy + 14}) scale(1.06)">${stripSvgWrap(svgCompanion(cid))}</g>`
+      svg: `${placeStageActor(svgCompanion(cid), cx, cy + 52, 1.12)}`
     });
   });
 
@@ -540,7 +542,7 @@ function renderSanctuaryScene(priceFn, onRest, onStash, onBuy, onLeave, restoreA
     <ellipse cx="250" cy="252" rx="150" ry="96" fill="#f97316" opacity="0.12"/>
     <rect x="424" y="106" width="388" height="206" rx="8" fill="rgba(20, 16, 26, 0.56)" stroke="#e0a84b" stroke-width="2" stroke-dasharray="6 4"/>
     <text x="618" y="96" text-anchor="middle" fill="#fde047" font-family="Cinzel,serif" font-size="11" font-weight="700" stroke="#0b1017" stroke-width="3" paint-order="stroke">CAMP PEDDLER (CLICK TO VIEW CARDS &amp; BUY)</text>
-    <g transform="translate(178, 240) scale(1.24)">${stripSvgWrap(svgHero(state.hero.classId, state.hero.raceId, state.hero.equip))}</g>
+    ${placeStageActor(svgHero(state.hero.classId, state.hero.raceId, state.hero.equip), 178, 310, 1.08)}
   `;
 
   SceneEngine.render({ sceneId: 'sanctuary', title: 'THE EXILES\' CAMP', bgSvg, fgSvg, hotspots });
@@ -715,7 +717,7 @@ function renderWallMossScene(roomTitle, roomTheme, patches, picksLeft, selectedP
   `;
   const fgSvg = `
     ${sumpBg}
-    <g transform="translate(120, 244) scale(1.24)">${stripSvgWrap(svgHero(state.hero.classId, state.hero.raceId, state.hero.equip))}</g>
+    ${placeStageActor(svgHero(state.hero.classId, state.hero.raceId, state.hero.equip), 120, 310, 1.08)}
     <rect x="358" y="324" width="244" height="22" rx="4" fill="rgba(14,20,29,0.88)" stroke="#38bdf8" stroke-width="1.2"/>
     <text x="480" y="339" text-anchor="middle" fill="#cef1ff" font-family="Inter,sans-serif" font-size="11" font-weight="700">CLICK WALL MOSS PATCHES • PICKS LEFT: ${picksLeft}</text>
   `;
@@ -785,10 +787,10 @@ function renderTrapScene(trap, mode, actions) {
 // 5. GENERIC INTERACTIVE ACTIVITY SCENE BUILDER
 function renderActivityScene(sceneId, title, bgExtra, hotspots, showHero = true) {
   const heroMarkup = showHero
-    ? `<g transform="translate(172, 256) scale(1.34)">${stripSvgWrap(svgHero(state.hero.classId, state.hero.raceId, state.hero.equip))}</g>`
+    ? `${placeStageActor(svgHero(state.hero.classId, state.hero.raceId, state.hero.equip), 176, 312, 1.10)}`
     : '';
   const compMarkup = (showHero && state.activeCompanion && state.companions[state.activeCompanion]?.bonded)
-    ? `<g transform="translate(268, 266) scale(0.98)">${stripSvgWrap(svgCompanion(state.activeCompanion))}</g>`
+    ? `${placeStageActor(svgCompanion(state.activeCompanion), 268, 312, 1.08)}`
     : '';
   const bgSvg = `${basePipeRoomBg()}`;
   const fgSvg = `${bgExtra || ''}${heroMarkup}${compMarkup}`;
@@ -808,7 +810,7 @@ function renderDropZoneScene(phase, opts = {}) {
       label: '🏮 Old Mags', labelX: 525, labelY: 294, color: '#e0a84b',
       ttTitle: 'Old Mags (Chute-Watcher)', ttBody: 'Veteran exile who watches the palace drop-zone.',
       onClick: opts.onMagsClick || (() => {}),
-      svg: `<g transform="translate(525, 238) scale(1.26)">${stripSvgWrap(svgNpc('old_mags'))}</g>`
+      svg: `${placeStageActor(svgNpc('old_mags'), 525, 306, 1.24)}`
     });
   }
 
@@ -834,7 +836,7 @@ function renderDropZoneScene(phase, opts = {}) {
       ttTitle: 'Starving Chute-Crawler (12 HP / 6 MN)', ttSub: 'Warm-Up Skirmish',
       ttBody: 'Click to start the warm-up battle and loot your first armor piece!',
       onClick: opts.onFightClick || (() => {}),
-      svg: `<g transform="translate(715, 240) scale(1.18)">${stripSvgWrap(svgEnemy('crawler'))}</g>`
+      svg: `${placeStageActor(svgEnemy('crawler'), 715, 308, 1.06)}`
     });
   }
 
@@ -847,7 +849,7 @@ function renderDropZoneScene(phase, opts = {}) {
     <rect x="-1200" y="284" width="3360" height="480" fill="#141e2b" stroke="#0b1017" stroke-width="3"/>
   `;
   const fgSvg = `
-    <g transform="translate(285, 242) scale(1.26)">${stripSvgWrap(svgHero(state.hero.classId, state.hero.raceId, state.hero.equip))}</g>
+    ${placeStageActor(svgHero(state.hero.classId, state.hero.raceId, state.hero.equip), 285, 310, 1.08)}
   `;
 
   SceneEngine.render({ sceneId: 'drop_zone', title: 'THE KING\'S PIT — DROP-ZONE', bgSvg, fgSvg, hotspots });
@@ -895,6 +897,6 @@ function renderIronSeamScene(onMine, onPry, onLuckCheck, onLeave) {
   ];
 
   const bgSvg = `${basePipeRoomBg('#0e141e', '#17212e')}`;
-  const fgSvg = `<g transform="translate(${hasArt ? 205 : 160}, 244) scale(1.24)">${stripSvgWrap(svgHero(state.hero.classId, state.hero.raceId, state.hero.equip))}</g>`;
+  const fgSvg = `${placeStageActor(svgHero(state.hero.classId, state.hero.raceId, state.hero.equip), hasArt ? 205 : 160, 310, 1.08)}`;
   SceneEngine.render({ sceneId: 'iron_seam', title: 'THE RUSTED IRON SEAM', bgSvg, fgSvg, hotspots });
 }

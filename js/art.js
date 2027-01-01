@@ -162,6 +162,62 @@ const HERO_RACE_OFFSETS = {
   orc:   { headDx:  0.00, headDy: 0.012, headS: 1.06, guardOffDx: -0.08, guardOffDy: -0.03 }
 };
 
+// ==================== UNIVERSAL ACTOR SCALE & GROUND-PLANE SYSTEM (M9.4.3) ====================
+// All Heroes & Enemies share viewBox="-64 -76 128 130" with boots/ground-shadow pinned to y=+50.
+// Any future race or monster automatically inherits humanoid 1.00 height & grounded boots!
+const SCENE_FLOOR_Y = 310;
+const HERO_RACE_VISUAL_SCALE = {
+  dwarf: 0.92,
+  human: 1.02,
+  elf:   1.06,
+  orc:   1.13
+};
+const ENEMY_VISUAL_SCALE = {
+  crawler:   0.66,  // Low chitin bug
+  sniper:    0.72,  // Compact rat archer
+  stalker:   0.88,  // Crouching fungal stalker
+  spitter:   0.92,  // Spore mushroom
+  clerk:     0.98,  // Humanoid jailer
+  zealot:    1.08,  // Hooded zealot (staff rises above hood)
+  harvester: 1.08,  // Cathedral harvester
+  brute:     1.14,  // Heavy armored Pit Guard
+  sweeper:   1.18,  // Heavy clockwork sweeper
+  ogre:      1.30,  // Hulking Ogre (ladle rises above head)
+  auditor:   1.40   // Towering Blind Warden Boss
+};
+
+function getHeroVisualScale(raceId) {
+  return HERO_RACE_VISUAL_SCALE[raceId] || 1.02;
+}
+function getEnemyVisualScale(sprite) {
+  return ENEMY_VISUAL_SCALE[sprite] || 1.00;
+}
+function getEnemySizeTier(sprite) {
+  const sc = getEnemyVisualScale(sprite);
+  if (sc >= 1.35) return 'boss';
+  if (sc >= 1.18) return 'lg';
+  if (sc <= 0.78) return 'sm';
+  return 'md';
+}
+
+// Universal Exploration Scene Grounder: pins the actor's exact boot/shadow baseline onto floorY!
+function placeStageActor(svgHtml, x, floorY = SCENE_FLOOR_Y, scale = 1.06) {
+  if (!svgHtml) return '';
+  let footY = 50;
+  const fm = svgHtml.match(/data-foot-y="(-?[0-9.]+)"/);
+  if (fm) {
+    footY = parseFloat(fm[1]);
+  } else if (svgHtml.includes('viewBox="-40 -40 80 85"')) {
+    footY = 35; // svgCompanion
+  } else if (svgHtml.includes('viewBox="-45 -48 90 98"')) {
+    footY = 42; // svgNpc
+  } else if (svgHtml.includes('viewBox="-45 -45 90 90"')) {
+    footY = 42;
+  }
+  const ty = (floorY - footY * scale).toFixed(1);
+  return `<g transform="translate(${x}, ${ty}) scale(${scale})">${stripSvgWrap(svgHtml)}</g>`;
+}
+
 const ArtPreloader = (() => {
   const cache = new Map();
   const ready = new Set();
@@ -549,14 +605,18 @@ function svgHero(classId, raceId, equip = {}, pose = 'idle') {
 
     const weaponsOrder = (safePose === 'guard') ? `${mainMarkup}${offMarkup}` : `${offMarkup}${mainMarkup}`;
 
-    return `<svg viewBox="-64 -56 128 116" preserveAspectRatio="xMidYMax meet" style="overflow:visible;">
-      <ellipse cx="0" cy="52" rx="34" ry="7.5" fill="rgba(4,7,12,0.68)"/>
-      <g class="webp-actor hero-modular-rig" data-pose="${safePose}">
-        ${backPackMarkup}
-        ${headBackMarkup}
-        <image href="${heroUrl}" x="-58" y="-60" width="116" height="116" preserveAspectRatio="xMidYMax meet"/>
-        ${headFrontMarkup}
-        ${weaponsOrder}
+    const rSc = getHeroVisualScale(raceId);
+    const shRx = (32 * Math.min(1.12, rSc)).toFixed(1);
+    return `<svg viewBox="-64 -76 128 130" data-foot-y="50" preserveAspectRatio="xMidYMax meet" style="overflow:visible;">
+      <ellipse cx="0" cy="50" rx="${shRx}" ry="7.2" fill="rgba(4,7,12,0.70)"/>
+      <g transform="translate(0,50) scale(${rSc}) translate(0,-51.4)">
+        <g class="webp-actor hero-modular-rig" data-pose="${safePose}">
+          ${backPackMarkup}
+          ${headBackMarkup}
+          <image href="${heroUrl}" x="-58" y="-60" width="116" height="116" preserveAspectRatio="xMidYMax meet"/>
+          ${headFrontMarkup}
+          ${weaponsOrder}
+        </g>
       </g>
     </svg>`;
   }
@@ -620,7 +680,7 @@ function svgHero(classId, raceId, equip = {}, pose = 'idle') {
     ? `<path d="M-17,8 Q-4,20 18,22" stroke="${bodyFill}" stroke-width="6" stroke-linecap="round" fill="none"/><circle cx="20" cy="22" r="4" fill="${skin}"/>`
     : `<path d="M-17,8 L-27,17" stroke="${bodyFill}" stroke-width="6.5" stroke-linecap="round"/><circle cx="-28" cy="18" r="4.2" fill="${skin}"/>`;
 
-  return `<svg viewBox="-64 -56 128 116" xmlns="http://www.w3.org/2000/svg">
+  return `<svg viewBox="-64 -76 128 130" data-foot-y="50" preserveAspectRatio="xMidYMax meet" xmlns="http://www.w3.org/2000/svg">
     <ellipse cx="0" cy="50" rx="25" ry="6" fill="rgba(0,0,0,0.45)"/>
     <g stroke="#0b1017" stroke-width="2.2" stroke-linejoin="round">
       ${bootsArt}
@@ -816,15 +876,23 @@ function svgEnemy(sprite) {
     </g></svg>`
   };
   const raw = map[sprite] || map.ogre;
-  if (!ENABLE_PNG_SPRITES || !AVAILABLE_ENEMY_ART.has(sprite)) return raw;
+  const sc = getEnemyVisualScale(sprite);
+  const imgH = +(106 * sc).toFixed(1);
+  const imgW = +(imgH * 1.48).toFixed(1);
+  const imgX = +(-imgW / 2).toFixed(1);
+  const imgY = +(51.5 - imgH).toFixed(1);
+  const shRx = Math.round(28 * Math.max(0.82, Math.min(1.32, sc)));
   const inner = stripSvgWrap(raw);
+  const fbWrapped = `<g transform="translate(0,50) scale(${(sc * 1.05).toFixed(2)}) translate(0,-42)">${inner}</g>`;
+  if (!ENABLE_PNG_SPRITES || !AVAILABLE_ENEMY_ART.has(sprite)) {
+    return `<svg viewBox="-64 -76 128 130" data-foot-y="50" preserveAspectRatio="xMidYMax meet" style="overflow:visible;">${fbWrapped}</svg>`;
+  }
   const url = `assets/art/enemies/${sprite}.webp`;
   const flipSet = new Set(['ogre', 'crawler', 'brute', 'spitter', 'sniper', 'clerk', 'zealot']);
   const onErr = "this.closest('svg')?.querySelector('.svg-fb')?.setAttribute('style',''); this.remove();";
-  const imgG = flipSet.has(sprite)
-    ? `<g transform="scale(-1,1)"><image href="${url}" x="-44" y="-44" width="88" height="88" preserveAspectRatio="xMidYMax meet" onerror="${onErr}"/></g>`
-    : `<image href="${url}" x="-44" y="-44" width="88" height="88" preserveAspectRatio="xMidYMax meet" onerror="${onErr}"/>`;
-  return `<svg viewBox="-45 -45 90 90"><ellipse cx="0" cy="42" rx="30" ry="7" fill="rgba(4,7,12,0.72)"/><g class="svg-fb" style="display:none">${inner}</g><g class="webp-actor">${imgG}</g></svg>`;
+  const imgTag = `<image href="${url}" x="${imgX}" y="${imgY}" width="${imgW}" height="${imgH}" preserveAspectRatio="xMidYMax meet" onerror="${onErr}"/>`;
+  const imgG = flipSet.has(sprite) ? `<g transform="scale(-1,1)">${imgTag}</g>` : imgTag;
+  return `<svg viewBox="-64 -76 128 130" data-foot-y="50" preserveAspectRatio="xMidYMax meet" style="overflow:visible;"><ellipse cx="0" cy="50" rx="${shRx}" ry="7.2" fill="rgba(4,7,12,0.72)"/><g class="svg-fb" style="display:none">${fbWrapped}</g><g class="webp-actor">${imgG}</g></svg>`;
 }
 
 function svgIcon(k) {

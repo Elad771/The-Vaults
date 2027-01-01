@@ -2481,8 +2481,9 @@ function renderCombatUI() {
         ? `<button type="button" class="btn btn-sm btn-moss spare-enemy-btn" ${canSpareNow ? '' : 'disabled'} onclick="spareEnemy('${en.uid}', event)" title="Spend 1 AP to Spare this Demoralized foe peacefully!">🕊 Spare (1 AP)</button>`
         : '';
 
+      const szTier = typeof getEnemySizeTier === 'function' ? getEnemySizeTier(en.sprite) : (en.isBoss ? 'boss' : 'md');
       unitHtml = `
-        <div class="enemy-unit enemy-stage-actor ${isT ? 'targeted' : ''} ${isAct ? 'acting-enemy' : ''} ${en.mn <= 0 ? 'demoralized-unit' : ''} ${en.isBoss ? 'is-boss-actor' : ''}" data-uid="${en.uid}" onclick="event.stopPropagation(); selectEnemy('${en.uid}')">
+        <div class="enemy-unit enemy-stage-actor tier-${szTier} ${isT ? 'targeted' : ''} ${isAct ? 'acting-enemy' : ''} ${en.mn <= 0 ? 'demoralized-unit' : ''} ${en.isBoss ? 'is-boss-actor' : ''}" data-uid="${en.uid}" onclick="event.stopPropagation(); selectEnemy('${en.uid}')">
           <div class="enemy-above-plate">
             <div class="efp-top">
               <span class="enemy-name">${isT ? '🎯 ' : ''}${en.name}</span>
@@ -2612,15 +2613,26 @@ function renderCombatUI() {
     el.dataset.ttTitle = card.name;
     el.dataset.ttSub = `${card.ap} AP • ${rangeLbl}${card.sourceName ? ' • ' + card.sourceName : ''}`;
     el.dataset.ttBody = card.desc + blkHint + moveHint + oorHint;
+    const barRight = (!hasValidTarget && !stowSelectMode)
+      ? `<span class="bar-oor-tag">✕ ${rangeLbl}</span>`
+      : `<span>${rangeLbl}</span>`;
+    const footHtml = stowSelectMode
+      ? `<div class="card-source-foot stow-pick">🎒 TAP TO STOW</div>`
+      : (isHeld
+        ? `<div class="card-source-foot stow-held">🎒 STOWED</div>`
+        : (!hasValidTarget
+          ? `<div class="card-source-foot oor-foot">OUT OF RANGE • ${card.sourceName || ''}</div>`
+          : `<div class="card-source-foot ${card.isBare ? 'bare' : ''}">${slotBadgeIcon(card.sourceSlot, 11)}<span>${card.sourceName || ''}</span></div>`));
+
     el.innerHTML = `
       <div class="card-bar bar-${card.bar}">
         <span>⚡ ${card.ap} AP</span>
-        <span>${rangeLbl}</span>
+        ${barRight}
       </div>
       <div class="card-name">${card.name}</div>
       <div class="card-icon">${svgIcon(card.icon)}</div>
-      <div class="card-pills">${(card.pills||[]).map(p=>`<span class="pill">${p}</span>`).join('')}${!hasValidTarget && !stowSelectMode ? '<span class="pill" style="border-color:var(--crimson); color:#fca5a5;">Out of Range</span>' : ''}${isHeld ? '<span class="pill" style="border-color:var(--emerald); color:#bbf7d0;">🎒 STOWED</span>' : ''}${stowSelectMode ? '<span class="pill" style="border-color:var(--gold); color:var(--gold);">TAP TO STOW</span>' : ''}</div>
-      <div class="card-source-foot ${card.isBare ? 'bare' : ''}">${slotBadgeIcon(card.sourceSlot, 11)}<span>${card.sourceName || ''}</span></div>`;
+      <div class="card-pills">${(card.pills||[]).map(p=>`<span class="pill">${p}</span>`).join('')}</div>
+      ${footHtml}`;
     attachCardSwipe(el, idx, canPlay);
     handEl.appendChild(el);
   });

@@ -2718,3 +2718,153 @@
     .game-card .card-icon .gear-icon-svg { width: 32px !important; height: 32px !important; }
     .terrain-plate { height: 42px !important; bottom: 3px !important; }
   }
+
+  /* ==================== MILESTONE 9.4.3: UNIVERSAL SCALE, GROUND PLANE & ZERO-CLASH CARDS ==================== */
+  /* 1. Unified Combat Stage Ground Plane (Hero & ALL Enemies share -64 -76 128 130, boots at y=+50!) */
+  .combat-lane .hero-sprite-box,
+  .enemy-sprite-stage,
+  .enemy-stage-actor.is-boss-actor .enemy-sprite-stage {
+    width: 162px !important;
+    height: 164px !important;
+    margin: 0 !important;
+  }
+  .combat-lane .comp-sprite-mini {
+    width: 78px !important;
+    height: 78px !important;
+    margin-left: -26px !important;
+    margin-bottom: 4px !important;
+  }
+  .lane-hero-tag {
+    margin-bottom: -14px !important;
+    z-index: 5;
+  }
+
+  /* Automatic Size-Tiered HP/Intent Plate Height (hugs right above every monster's head!) */
+  .enemy-stage-actor.tier-sm .enemy-above-plate   { margin-bottom: -54px !important; }
+  .enemy-stage-actor.tier-md .enemy-above-plate   { margin-bottom: -18px !important; }
+  .enemy-stage-actor.tier-lg .enemy-above-plate   { margin-bottom: 4px !important; }
+  .enemy-stage-actor.tier-boss .enemy-above-plate { margin-bottom: 18px !important; }
+
+  /* Clean Floor Terrain Plate & Non-Overlapping Terrain Chip */
+  .terrain-plate {
+    left: -2% !important;
+    right: -2% !important;
+    bottom: 10px !important;
+    height: 58px !important;
+    opacity: 0.90 !important;
+    filter: brightness(0.78) saturate(0.88) contrast(1.04) drop-shadow(0 2px 3px rgba(0, 0, 0, 0.55)) !important;
+  }
+  .terrain-chip {
+    bottom: 24px !important;
+    z-index: 7 !important;
+  }
+  .tile-floor-foot {
+    z-index: 6 !important;
+    margin-top: 2px;
+  }
+
+  /* 2. Bulletproof Zero-Clash Card Layout (Works for ANY future card, pill count or viewport!) */
+  .bottom-dock.mode-combat {
+    height: clamp(192px, 30dvh, 232px);
+  }
+  .game-card {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .game-card .card-bar {
+    flex: 0 0 auto;
+    padding: 3px 6px;
+  }
+  .bar-oor-tag {
+    color: #fca5a5;
+    background: rgba(89, 28, 28, 0.85);
+    border: 1px solid rgba(248, 113, 113, 0.65);
+    border-radius: 3px;
+    padding: 0 4px;
+    font-size: 9.5px;
+  }
+  .game-card .card-name {
+    flex: 0 0 auto;
+    padding: 3px 5px 1px !important;
+    line-height: 1.15;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    position: relative;
+    z-index: 2;
+  }
+  .game-card .card-icon {
+    flex: 1 1 0 !important;
+    min-height: 24px !important;
+    overflow: hidden !important;
+    padding: 2px 4px !important;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .game-card .card-icon svg,
+  .game-card .card-icon .gear-icon-svg {
+    width: auto !important;
+    height: 100% !important;
+    max-width: 48px !important;
+    max-height: 46px !important;
+    aspect-ratio: 1 / 1;
+    display: block;
+    flex-shrink: 0;
+  }
+  .game-card .card-pills {
+    flex: 0 0 auto !important;
+    flex-wrap: nowrap !important;
+    overflow: hidden;
+    padding: 3px 4px !important;
+    gap: 3px !important;
+    position: relative;
+    z-index: 2;
+  }
+  .game-card .card-pills .pill {
+    font-size: 9.5px;
+    padding: 1px 4px;
+    white-space: nowrap;
+  }
+  .game-card .card-source-foot {
+    flex: 0 0 auto;
+  }
+  .card-source-foot.oor-foot {
+    color: #fca5a5 !important;
+    background: rgba(66, 18, 22, 0.88) !important;
+    font-weight: 700;
+  }
+  .card-source-foot.stow-held {
+    color: #bbf7d0 !important;
+    background: rgba(20, 74, 42, 0.90) !important;
+    font-weight: 800;
+  }
+  .card-source-foot.stow-pick {
+    color: #fef08a !important;
+    background: rgba(94, 68, 20, 0.90) !important;
+    font-weight: 800;
+  }
+
+  /* 3. Speech Bubble & Hotspot Label De-Collision in Exploration Scenes */
+  .scene-layer.has-bubble .hs-label-pill {
+    opacity: 0.14;
+    transition: opacity 0.16s ease;
+  }
+
+  @media (max-width: 780px), (orientation: landscape) and (max-height: 540px) {
+    .combat-lane .hero-sprite-box,
+    .enemy-sprite-stage,
+    .enemy-stage-actor.is-boss-actor .enemy-sprite-stage {
+      width: 102px !important;
+      height: 104px !important;
+      margin: 0 !important;
+    }
+    .enemy-stage-actor.tier-sm .enemy-above-plate   { margin-bottom: -34px !important; }
+    .enemy-stage-actor.tier-md .enemy-above-plate   { margin-bottom: -10px !important; }
+    .enemy-stage-actor.tier-lg .enemy-above-plate   { margin-bottom: 2px !important; }
+    .enemy-stage-actor.tier-boss .enemy-above-plate { margin-bottom: 12px !important; }
+    .combat-lane .comp-sprite-mini { width: 52px !important; height: 52px !important; margin-left: -16px !important; }
+    .game-card .card-icon svg,
+    .game-card .card-icon .gear-icon-svg { max-width: 34px !important; max-height: 32px !important; }
+  }
