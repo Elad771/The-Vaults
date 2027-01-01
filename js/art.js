@@ -2,7 +2,7 @@
 const ENABLE_PNG_ART = false;       // Legacy global toggle (kept false for missing enemy/tile PNGs)
 const ENABLE_BG_ART = true;         // Enable all 19 finished hand-inked panoramic WebP backgrounds
 const BG_ART_EXT = 'webp';
-const ASSET_VER = 'm9_4_5';
+const ASSET_VER = 'm9_5';
 const ENABLE_PNG_SPRITES = true;    // Enabled: 8 Ch. I enemies + 4 secret/relic WebPs
 const ENABLE_PNG_TILES = true;      // Enabled: 8 Ch. I & II floor terrain plate WebPs
 
@@ -21,7 +21,11 @@ const AVAILABLE_PROLOGUE_ART = new Set([
   'priest_1', 'priest_2', 'true_priest_3', 'anti_priest_3'
 ]);
 const AVAILABLE_HERO_ART = {
-  knight: new Set(['human', 'dwarf', 'elf', 'orc'])
+  knight:      new Set(['human', 'dwarf', 'elf', 'orc']),
+  rogue:       new Set(['human', 'dwarf', 'elf', 'orc']),
+  bard:        new Set(['human', 'dwarf', 'elf', 'orc']),
+  true_priest: new Set(['human', 'dwarf', 'elf', 'orc']),
+  anti_priest: new Set(['human', 'dwarf', 'elf', 'orc'])
 };
 const HERO_POSES = ['idle', 'attack_melee', 'attack_heavy', 'attack_ranged', 'guard', 'vault_leap', 'hurt', 'exhausted'];
 
@@ -99,7 +103,7 @@ const GEAR_ANCHOR_META = {
 // Visually calibrated normalized (0..1) pose anchors (2H shaft spans BOTH fists!)
 const HERO_POSE_ANCHORS = {
   idle: {
-    head:     { x: 0.53, y: 0.140, rot:   0, s: 1.00 },
+    head:     { x: 0.515, y: 0.140, rot:   0, s: 1.00 },
     mainHand: { x: 0.68, y: 0.365, rot:  -8, s: 1.00 },
     offHand:  { x: 0.44, y: 0.425, rot:  10, s: 1.00 },
     twoHand:  { x: 0.47, y: 0.418, rot:  29, s: 1.00 },
@@ -158,7 +162,7 @@ const HERO_POSE_ANCHORS = {
 
 const HERO_RACE_OFFSETS = {
   human: { headDx:  0.00, headDy: 0.000, headS: 1.00, guardOffDx:  0.00, guardOffDy:  0.00 },
-  dwarf: { headDx:  0.00, headDy: 0.016, headS: 1.04, guardOffDx: -0.08, guardOffDy: -0.03 },
+  dwarf: { headDx: -0.025, headDy: 0.016, headS: 1.04, guardOffDx: -0.08, guardOffDy: -0.03 },
   elf:   { headDx: -0.01, headDy: 0.000, headS: 0.98, guardOffDx: -0.08, guardOffDy: -0.03 },
   orc:   { headDx:  0.00, headDy: 0.012, headS: 1.04, guardOffDx: -0.08, guardOffDy: -0.03 }
 };
