@@ -446,7 +446,7 @@ function renderSanctuaryScene(priceFn, onRest, onStash, onBuy, onLeave, restoreA
         speakerX: 318, speakerY: 168,
         onDone: () => EVENTS.find(e => e.id === 'sanctuary').run()
       }),
-      svg: `<g transform="translate(318, 224) scale(0.9)">${stripSvgWrap(svgNpc('old_mags'))}</g>`
+      svg: `<g transform="translate(324, 242) scale(1.12)">${stripSvgWrap(svgNpc('old_mags'))}</g>`
     },
     {
       id: 'camp_secret_brick', x: 382, y: 156, label: '',
@@ -530,7 +530,7 @@ function renderSanctuaryScene(priceFn, onRest, onStash, onBuy, onLeave, restoreA
           onDone: () => EVENTS.find(e => e.id === 'sanctuary').run()
         });
       },
-      svg: `<g transform="translate(${cx}, ${cy}) scale(0.9)">${stripSvgWrap(svgCompanion(cid))}</g>`
+      svg: `<g transform="translate(${cx}, ${cy + 14}) scale(1.06)">${stripSvgWrap(svgCompanion(cid))}</g>`
     });
   });
 
@@ -539,7 +539,7 @@ function renderSanctuaryScene(priceFn, onRest, onStash, onBuy, onLeave, restoreA
     <ellipse cx="250" cy="252" rx="150" ry="96" fill="#f97316" opacity="0.12"/>
     <rect x="424" y="106" width="388" height="206" rx="8" fill="rgba(20, 16, 26, 0.56)" stroke="#e0a84b" stroke-width="2" stroke-dasharray="6 4"/>
     <text x="618" y="96" text-anchor="middle" fill="#fde047" font-family="Cinzel,serif" font-size="11" font-weight="700" stroke="#0b1017" stroke-width="3" paint-order="stroke">CAMP PEDDLER (CLICK TO VIEW CARDS &amp; BUY)</text>
-    <g transform="translate(178, 218) scale(0.9)">${stripSvgWrap(svgHero(state.hero.classId, state.hero.raceId, state.hero.equip))}</g>
+    <g transform="translate(178, 240) scale(1.24)">${stripSvgWrap(svgHero(state.hero.classId, state.hero.raceId, state.hero.equip))}</g>
   `;
 
   SceneEngine.render({ sceneId: 'sanctuary', title: 'THE EXILES\' CAMP', bgSvg, fgSvg, hotspots });
@@ -714,7 +714,7 @@ function renderWallMossScene(roomTitle, roomTheme, patches, picksLeft, selectedP
   `;
   const fgSvg = `
     ${sumpBg}
-    <g transform="translate(110, 232) scale(0.95)">${stripSvgWrap(svgHero(state.hero.classId, state.hero.raceId, state.hero.equip))}</g>
+    <g transform="translate(120, 244) scale(1.24)">${stripSvgWrap(svgHero(state.hero.classId, state.hero.raceId, state.hero.equip))}</g>
     <rect x="358" y="324" width="244" height="22" rx="4" fill="rgba(14,20,29,0.88)" stroke="#38bdf8" stroke-width="1.2"/>
     <text x="480" y="339" text-anchor="middle" fill="#cef1ff" font-family="Inter,sans-serif" font-size="11" font-weight="700">CLICK WALL MOSS PATCHES • PICKS LEFT: ${picksLeft}</text>
   `;
@@ -784,10 +784,10 @@ function renderTrapScene(trap, mode, actions) {
 // 5. GENERIC INTERACTIVE ACTIVITY SCENE BUILDER
 function renderActivityScene(sceneId, title, bgExtra, hotspots, showHero = true) {
   const heroMarkup = showHero
-    ? `<g transform="translate(170, 272) scale(1.08)">${stripSvgWrap(svgHero(state.hero.classId, state.hero.raceId, state.hero.equip))}</g>`
+    ? `<g transform="translate(172, 256) scale(1.34)">${stripSvgWrap(svgHero(state.hero.classId, state.hero.raceId, state.hero.equip))}</g>`
     : '';
   const compMarkup = (showHero && state.activeCompanion && state.companions[state.activeCompanion]?.bonded)
-    ? `<g transform="translate(256, 280) scale(0.82)">${stripSvgWrap(svgCompanion(state.activeCompanion))}</g>`
+    ? `<g transform="translate(268, 266) scale(0.98)">${stripSvgWrap(svgCompanion(state.activeCompanion))}</g>`
     : '';
   const bgSvg = `${basePipeRoomBg()}`;
   const fgSvg = `${bgExtra || ''}${heroMarkup}${compMarkup}`;
@@ -807,7 +807,7 @@ function renderDropZoneScene(phase, opts = {}) {
       label: '🏮 Old Mags', labelX: 525, labelY: 294, color: '#e0a84b',
       ttTitle: 'Old Mags (Chute-Watcher)', ttBody: 'Veteran exile who watches the palace drop-zone.',
       onClick: opts.onMagsClick || (() => {}),
-      svg: `<g transform="translate(525, 220) scale(1.12)">${stripSvgWrap(svgNpc('old_mags'))}</g>`
+      svg: `<g transform="translate(525, 238) scale(1.26)">${stripSvgWrap(svgNpc('old_mags'))}</g>`
     });
   }
 
@@ -846,7 +846,7 @@ function renderDropZoneScene(phase, opts = {}) {
     <rect x="-1200" y="284" width="3360" height="480" fill="#141e2b" stroke="#0b1017" stroke-width="3"/>
   `;
   const fgSvg = `
-    <g transform="translate(285, 224) scale(1.02)">${stripSvgWrap(svgHero(state.hero.classId, state.hero.raceId, state.hero.equip))}</g>
+    <g transform="translate(285, 242) scale(1.26)">${stripSvgWrap(svgHero(state.hero.classId, state.hero.raceId, state.hero.equip))}</g>
   `;
 
   SceneEngine.render({ sceneId: 'drop_zone', title: 'THE KING\'S PIT — DROP-ZONE', bgSvg, fgSvg, hotspots });
@@ -894,6 +894,6 @@ function renderIronSeamScene(onMine, onPry, onLuckCheck, onLeave) {
   ];
 
   const bgSvg = `${basePipeRoomBg('#0e141e', '#17212e')}`;
-  const fgSvg = `<g transform="translate(${hasArt ? 205 : 160}, 224) scale(0.95)">${stripSvgWrap(svgHero(state.hero.classId, state.hero.raceId, state.hero.equip))}</g>`;
+  const fgSvg = `<g transform="translate(${hasArt ? 205 : 160}, 244) scale(1.24)">${stripSvgWrap(svgHero(state.hero.classId, state.hero.raceId, state.hero.equip))}</g>`;
   SceneEngine.render({ sceneId: 'iron_seam', title: 'THE RUSTED IRON SEAM', bgSvg, fgSvg, hotspots });
 }

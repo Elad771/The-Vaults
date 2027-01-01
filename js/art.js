@@ -54,89 +54,103 @@ const AVAILABLE_GEAR_ART = {
   parrying_cleaver: 'assets/art/gear/weapons/parrying_cleaver.webp'
 };
 
-// Calibrated modular attachment pivots (size = fraction of hero 116-unit canvas, px/py = normalized grip/rim pivot)
-const GEAR_ANCHOR_META = {
-  soup_pot:         { slot: 'head',     size: 0.22, px: 0.50, py: 0.68, rot: -4,  fb: 'helm',   wearable: true },
-  fungal_hood:      { slot: 'head',     size: 0.27, px: 0.52, py: 0.48, rot: 0,   fb: 'helm',   wearable: true },
-  harvester_hood:   { slot: 'head',     size: 0.28, px: 0.52, py: 0.50, rot: 0,   fb: 'helm',   wearable: true },
-  expedition_pack:  { slot: 'back',     size: 0.38, px: 0.55, py: 0.50, rot: 0,   fb: 'pack',   wearable: true, flipX: true },
-  bakers_apron:     { slot: 'body',     size: 0.40, px: 0.50, py: 0.50, rot: 0,   fb: 'armor',  wearable: false },
-  patchwork_mail:   { slot: 'body',     size: 0.40, px: 0.50, py: 0.50, rot: 0,   fb: 'armor',  wearable: false },
-  chipped_sword:    { slot: 'mainHand', size: 0.48, px: 0.22, py: 0.78, rot: 0,   fb: 'sword',  wearable: true },
-  pie_shiv:         { slot: 'mainHand', size: 0.31, px: 0.24, py: 0.76, rot: 0,   fb: 'knife',  wearable: true },
-  pastry_knife:     { slot: 'mainHand', size: 0.36, px: 0.22, py: 0.78, rot: 0,   fb: 'knife',  wearable: true },
-  iron_censer:      { slot: 'mainHand', size: 0.44, px: 0.34, py: 0.12, rot: 0,   fb: 'censer', wearable: true, rangedStyle: true },
-  relic_censer:     { slot: 'mainHand', size: 0.46, px: 0.29, py: 0.16, rot: 0,   fb: 'censer', wearable: true, rangedStyle: true },
-  cracked_lute:     { slot: 'mainHand', size: 0.50, px: 0.56, py: 0.44, rot: 18,  fb: 'lute',   wearable: true, rangedStyle: true },
-  echo_mandolin:    { slot: 'mainHand', size: 0.48, px: 0.56, py: 0.44, rot: 18,  fb: 'lute',   wearable: true, rangedStyle: true },
-  gamblers_cane:    { slot: 'mainHand', size: 0.54, px: 0.74, py: 0.22, rot: 15,  fb: 'dice',   wearable: true },
-  long_sling:       { slot: 'mainHand', size: 0.38, px: 0.20, py: 0.80, rot: 0,   fb: 'sling',  wearable: true, rangedStyle: true },
-  bent_ladle:       { slot: 'mainHand', size: 0.64, px: 0.30, py: 0.70, rot: 0,   fb: 'ladle',  wearable: true, twoHanded: true },
-  drain_halberd:    { slot: 'mainHand', size: 0.76, px: 0.34, py: 0.66, rot: 0,   fb: 'sword',  wearable: true, twoHanded: true },
-  ram_pole:         { slot: 'mainHand', size: 0.68, px: 0.30, py: 0.70, rot: 0,   fb: 'sword',  wearable: true, twoHanded: true },
-  guild_staff:      { slot: 'mainHand', size: 0.74, px: 0.40, py: 0.60, rot: 0,   fb: 'wave',   wearable: true, twoHanded: true, rangedStyle: true },
-  tin_lid:          { slot: 'offHand',  size: 0.30, px: 0.50, py: 0.50, rot: 0,   fb: 'shield', wearable: true, isShield: true },
-  stolen_fork:      { slot: 'offHand',  size: 0.34, px: 0.24, py: 0.76, rot: 0,   fb: 'knife',  wearable: true },
-  pipe_kazoo:       { slot: 'offHand',  size: 0.28, px: 0.32, py: 0.68, rot: 8,   fb: 'frog',   wearable: true },
-  parrying_cleaver: { slot: 'offHand',  size: 0.35, px: 0.26, py: 0.74, rot: 0,   fb: 'knife',  wearable: true }
+// Split front/back wearable headgear layers (head sits INSIDE helmet/hood!)
+const AVAILABLE_GEAR_LAYERS = {
+  soup_pot:       { front: 'assets/art/gear/head/soup_pot_front.webp',       back: 'assets/art/gear/head/soup_pot_back.webp' },
+  fungal_hood:    { front: 'assets/art/gear/head/fungal_hood_front.webp',    back: 'assets/art/gear/head/fungal_hood_back.webp' },
+  harvester_hood: { front: 'assets/art/gear/head/harvester_hood_front.webp', back: 'assets/art/gear/head/harvester_hood_back.webp' }
 };
 
-// Visually calibrated normalized (0..1) pose anchors for modular Knight sprites
+// Calibrated modular attachment pivots (1H weapons proportioned naturally; 2H shafts span both hands!)
+const GEAR_ANCHOR_META = {
+  soup_pot:         { slot: 'head',     size: 0.22, px: 0.50, py: 0.58, rot: -4,  fb: 'helm',   wearable: true },
+  fungal_hood:      { slot: 'head',     size: 0.28, px: 0.56, py: 0.45, rot: 0,   fb: 'helm',   wearable: true },
+  harvester_hood:   { slot: 'head',     size: 0.29, px: 0.58, py: 0.48, rot: 0,   fb: 'helm',   wearable: true },
+  expedition_pack:  { slot: 'back',     size: 0.37, px: 0.55, py: 0.50, rot: 0,   fb: 'pack',   wearable: true, flipX: true },
+  bakers_apron:     { slot: 'body',     size: 0.40, px: 0.50, py: 0.50, rot: 0,   fb: 'armor',  wearable: false },
+  patchwork_mail:   { slot: 'body',     size: 0.40, px: 0.50, py: 0.50, rot: 0,   fb: 'armor',  wearable: false },
+  // 1-Handed Main-Hand Weapons (scaled down ~20% for realistic hand proportions)
+  chipped_sword:    { slot: 'mainHand', size: 0.38, px: 0.22, py: 0.78, rot: 0,   fb: 'sword',  wearable: true },
+  pie_shiv:         { slot: 'mainHand', size: 0.24, px: 0.24, py: 0.76, rot: 0,   fb: 'knife',  wearable: true },
+  pastry_knife:     { slot: 'mainHand', size: 0.28, px: 0.22, py: 0.78, rot: 0,   fb: 'knife',  wearable: true },
+  iron_censer:      { slot: 'mainHand', size: 0.36, px: 0.34, py: 0.12, rot: 0,   fb: 'censer', wearable: true, rangedStyle: true },
+  relic_censer:     { slot: 'mainHand', size: 0.38, px: 0.29, py: 0.16, rot: 0,   fb: 'censer', wearable: true, rangedStyle: true },
+  cracked_lute:     { slot: 'mainHand', size: 0.42, px: 0.56, py: 0.44, rot: 18,  fb: 'lute',   wearable: true, rangedStyle: true },
+  echo_mandolin:    { slot: 'mainHand', size: 0.40, px: 0.56, py: 0.44, rot: 18,  fb: 'lute',   wearable: true, rangedStyle: true },
+  gamblers_cane:    { slot: 'mainHand', size: 0.44, px: 0.74, py: 0.22, rot: 15,  fb: 'dice',   wearable: true },
+  long_sling:       { slot: 'mainHand', size: 0.31, px: 0.20, py: 0.80, rot: 0,   fb: 'sling',  wearable: true, rangedStyle: true },
+  // 2-Handed Weapons (pivoted at lower-mid shaft so both fists grip the handle!)
+  bent_ladle:       { slot: 'mainHand', size: 0.62, px: 0.26, py: 0.74, rot: 0,   fb: 'ladle',  wearable: true, twoHanded: true },
+  drain_halberd:    { slot: 'mainHand', size: 0.72, px: 0.32, py: 0.68, rot: 0,   fb: 'sword',  wearable: true, twoHanded: true },
+  ram_pole:         { slot: 'mainHand', size: 0.64, px: 0.28, py: 0.72, rot: 0,   fb: 'sword',  wearable: true, twoHanded: true },
+  guild_staff:      { slot: 'mainHand', size: 0.68, px: 0.34, py: 0.66, rot: 0,   fb: 'wave',   wearable: true, twoHanded: true, rangedStyle: true },
+  // Off-Hand Weapons & Shields (including fallback metadata for remaining 4 Batch C2 items!)
+  tin_lid:          { slot: 'offHand',  size: 0.25, px: 0.50, py: 0.50, rot: 0,   fb: 'shield', wearable: true, isShield: true },
+  stolen_fork:      { slot: 'offHand',  size: 0.26, px: 0.24, py: 0.76, rot: 0,   fb: 'knife',  wearable: true },
+  pipe_kazoo:       { slot: 'offHand',  size: 0.23, px: 0.32, py: 0.68, rot: 8,   fb: 'frog',   wearable: true },
+  parrying_cleaver: { slot: 'offHand',  size: 0.27, px: 0.26, py: 0.74, rot: 0,   fb: 'knife',  wearable: true },
+  meat_hook:        { slot: 'offHand',  size: 0.28, px: 0.26, py: 0.74, rot: 0,   fb: 'hook',   wearable: true },
+  tattered_hymnal:  { slot: 'offHand',  size: 0.24, px: 0.50, py: 0.50, rot: 0,   fb: 'mana',   wearable: true },
+  battering_shield: { slot: 'offHand',  size: 0.27, px: 0.50, py: 0.50, rot: 0,   fb: 'shield', wearable: true, isShield: true },
+  sunbrass_buckler: { slot: 'offHand',  size: 0.27, px: 0.50, py: 0.50, rot: 0,   fb: 'shield', wearable: true, isShield: true }
+};
+
+// Visually calibrated normalized (0..1) pose anchors (2H shaft spans BOTH fists!)
 const HERO_POSE_ANCHORS = {
   idle: {
     head:     { x: 0.53, y: 0.140, rot:   0, s: 1.00 },
     mainHand: { x: 0.68, y: 0.365, rot:  -8, s: 1.00 },
     offHand:  { x: 0.44, y: 0.425, rot:  10, s: 1.00 },
-    twoHand:  { x: 0.66, y: 0.365, rot: -12, s: 1.04 },
+    twoHand:  { x: 0.47, y: 0.418, rot:  29, s: 1.00 },
     back:     { x: 0.37, y: 0.370, rot:  -4, s: 1.00 }
   },
   attack_melee: {
     head:     { x: 0.51, y: 0.148, rot:   4, s: 1.00 },
-    mainHand: { x: 0.83, y: 0.285, rot:  38, s: 1.06 },
+    mainHand: { x: 0.83, y: 0.285, rot:  38, s: 1.04 },
     offHand:  { x: 0.26, y: 0.485, rot: -18, s: 0.95 },
-    twoHand:  { x: 0.81, y: 0.295, rot:  40, s: 1.08 },
+    twoHand:  { x: 0.56, y: 0.365, rot:  32, s: 1.04 },
     back:     { x: 0.32, y: 0.370, rot:  12, s: 1.00 }
   },
   attack_heavy: {
     head:     { x: 0.53, y: 0.155, rot:   2, s: 1.00 },
-    mainHand: { x: 0.68, y: 0.235, rot: -32, s: 1.05 },
+    mainHand: { x: 0.68, y: 0.235, rot: -32, s: 1.04 },
     offHand:  { x: 0.62, y: 0.275, rot: -15, s: 0.92 },
-    twoHand:  { x: 0.68, y: 0.235, rot: -22, s: 1.10 },
+    twoHand:  { x: 0.65, y: 0.255, rot: -12, s: 1.06 },
     back:     { x: 0.38, y: 0.380, rot:  -6, s: 1.00 }
   },
   attack_ranged: {
     head:     { x: 0.51, y: 0.148, rot:   0, s: 1.00 },
     mainHand: { x: 0.23, y: 0.265, rot: -28, s: 1.00 },
     offHand:  { x: 0.75, y: 0.385, rot:   8, s: 0.95 },
-    twoHand:  { x: 0.73, y: 0.385, rot:  22, s: 1.05 },
+    twoHand:  { x: 0.52, y: 0.355, rot:  24, s: 1.02 },
     back:     { x: 0.38, y: 0.370, rot:  -4, s: 1.00 }
   },
   guard: {
     head:     { x: 0.56, y: 0.150, rot:   3, s: 1.00 },
     mainHand: { x: 0.28, y: 0.495, rot: -32, s: 0.96 },
-    offHand:  { x: 0.72, y: 0.345, rot:   0, s: 1.12 },
-    twoHand:  { x: 0.64, y: 0.345, rot: -25, s: 1.05 },
+    offHand:  { x: 0.72, y: 0.345, rot:   0, s: 1.08 },
+    twoHand:  { x: 0.46, y: 0.425, rot:  22, s: 1.02 },
     back:     { x: 0.35, y: 0.390, rot:   6, s: 1.00 }
   },
   vault_leap: {
     head:     { x: 0.63, y: 0.148, rot:   8, s: 1.00 },
     mainHand: { x: 0.80, y: 0.385, rot:  25, s: 1.00 },
     offHand:  { x: 0.36, y: 0.445, rot: -25, s: 0.95 },
-    twoHand:  { x: 0.78, y: 0.385, rot:  32, s: 1.05 },
+    twoHand:  { x: 0.56, y: 0.415, rot:  28, s: 1.02 },
     back:     { x: 0.41, y: 0.360, rot:  18, s: 0.95 }
   },
   hurt: {
     head:     { x: 0.46, y: 0.125, rot: -14, s: 1.00 },
     mainHand: { x: 0.72, y: 0.285, rot: -30, s: 0.95 },
     offHand:  { x: 0.26, y: 0.515, rot: -35, s: 0.95 },
-    twoHand:  { x: 0.70, y: 0.305, rot: -38, s: 1.00 },
+    twoHand:  { x: 0.52, y: 0.395, rot:  14, s: 1.00 },
     back:     { x: 0.34, y: 0.380, rot: -14, s: 1.00 }
   },
   exhausted: {
     head:     { x: 0.55, y: 0.148, rot:  12, s: 1.00 },
     mainHand: { x: 0.61, y: 0.545, rot:  95, s: 0.96 },
     offHand:  { x: 0.41, y: 0.545, rot:  45, s: 0.96 },
-    twoHand:  { x: 0.60, y: 0.545, rot: 102, s: 1.02 },
+    twoHand:  { x: 0.50, y: 0.540, rot:  65, s: 1.00 },
     back:     { x: 0.38, y: 0.370, rot:  14, s: 1.00 }
   }
 };
@@ -263,7 +277,8 @@ const ArtPreloader = (() => {
       'assets/art/scenes/m2_step5.webp',
       'assets/art/scenes/auditor_boss.webp',
       'assets/art/scenes/ch1_to_ch2_stairs.webp',
-      ...Object.values(AVAILABLE_GEAR_ART)
+      ...Object.values(AVAILABLE_GEAR_ART),
+      ...Object.values(AVAILABLE_GEAR_LAYERS).flatMap(o => [o.front, o.back]).filter(Boolean)
     ];
     queueBg(list);
   }
@@ -457,21 +472,46 @@ function renderWeaponGraphic(itemId, side) {
   return `<g ${flip}>${g}</g>`;
 }
 
-function _renderModularGearPiece(itemId, anchor, raceOff = null, isHead = false) {
-  const url = AVAILABLE_GEAR_ART[itemId];
-  const m = GEAR_ANCHOR_META[itemId];
-  if (!url || !m || !m.wearable || !anchor) return '';
+function _renderModularGearPiece(itemId, anchor, raceOff = null, isHead = false, layerSide = 'front') {
+  if (!itemId || !anchor) return '';
+  const itemDef = typeof ITEMS !== 'undefined' ? ITEMS[itemId] : null;
+  const m = GEAR_ANCHOR_META[itemId] || (itemDef && (itemDef.slot === 'mainHand' || itemDef.slot === 'offHand' || itemDef.slot === 'head')
+    ? { slot: itemDef.slot, size: itemDef.slot === 'head' ? 0.24 : 0.27, px: 0.30, py: 0.70, rot: 0, fb: itemDef.icon || 'sword', wearable: true }
+    : null);
+  if (!m || !m.wearable) return '';
+
+  const split = AVAILABLE_GEAR_LAYERS[itemId];
+  let url = null;
+  if (split) {
+    url = layerSide === 'back' ? split.back : split.front;
+    if (!url) return '';
+  } else {
+    if (layerSide === 'back' && m.slot !== 'back') return '';
+    url = AVAILABLE_GEAR_ART[itemId] || null;
+  }
+
   const S = 116; // hero canvas inside viewBox -64 -56 128 116
   const ox = -58, oy = -60;
-  let ax = anchor.x + (isHead && raceOff ? raceOff.headDx : 0);
-  let ay = anchor.y + (isHead && raceOff ? raceOff.headDy : 0);
-  let sc = anchor.s * (isHead && raceOff ? raceOff.headS : 1);
+  const ax = anchor.x + (isHead && raceOff ? raceOff.headDx : 0);
+  const ay = anchor.y + (isHead && raceOff ? raceOff.headDy : 0);
+  const sc = anchor.s * (isHead && raceOff ? raceOff.headS : 1);
   const sx = ox + ax * S;
   const sy = oy + ay * S;
   const iw = S * m.size * sc;
   const rot = (anchor.rot || 0) + (m.rot || 0);
   const fx = m.flipX ? ' scale(-1,1)' : '';
-  return `<g transform="translate(${sx.toFixed(1)},${sy.toFixed(1)}) rotate(${rot})${fx}"><image href="${url}" x="${(-iw * m.px).toFixed(1)}" y="${(-iw * m.py).toFixed(1)}" width="${iw.toFixed(1)}" height="${iw.toFixed(1)}" preserveAspectRatio="xMidYMid meet"/></g>`;
+
+  if (url) {
+    return `<g transform="translate(${sx.toFixed(1)},${sy.toFixed(1)}) rotate(${rot})${fx}"><image href="${url}" x="${(-iw * m.px).toFixed(1)}" y="${(-iw * m.py).toFixed(1)}" width="${iw.toFixed(1)}" height="${iw.toFixed(1)}" preserveAspectRatio="xMidYMid meet"/></g>`;
+  }
+
+  // Fallback for hand/head items not yet painted (e.g. meat_hook, battered_shield, sunbrass_buckler, tattered_hymnal)
+  if (layerSide === 'front' && typeof svgIcon === 'function') {
+    const fbInner = stripSvgWrap(svgIcon(m.fb || itemDef?.icon || 'sword'));
+    const fbScale = iw / 48;
+    return `<g transform="translate(${sx.toFixed(1)},${sy.toFixed(1)}) rotate(${rot})${fx} scale(${fbScale.toFixed(3)}) translate(${(-48 * m.px).toFixed(1)},${(-48 * m.py).toFixed(1)})">${fbInner}</g>`;
+  }
+  return '';
 }
 
 function svgHero(classId, raceId, equip = {}, pose = 'idle') {
@@ -488,33 +528,34 @@ function svgHero(classId, raceId, equip = {}, pose = 'idle') {
     const mhItem = mhId && typeof ITEMS !== 'undefined' ? ITEMS[mhId] : null;
     const is2H = !!(mhItem?.twoHanded || GEAR_ANCHOR_META[mhId]?.twoHanded);
 
-    // 1. Back layer (e.g. Smuggler's Expedition Pack behind torso)
-    const backMarkup = (bdId && GEAR_ANCHOR_META[bdId]?.slot === 'back')
-      ? _renderModularGearPiece(bdId, pa.back, ro, false) : '';
+    // 1. Behind-hero layers: back pack + helmet/hood back interior!
+    const backPackMarkup = (bdId && GEAR_ANCHOR_META[bdId]?.slot === 'back')
+      ? _renderModularGearPiece(bdId, pa.back, ro, false, 'back') : '';
+    const headBackMarkup = hdId ? _renderModularGearPiece(hdId, pa.head, ro, true, 'back') : '';
 
-    // 2. Headgear (Dented Soup Pot, Moss-Weave Hood, Ashen Harvester's Hood + future hats!)
-    const headMarkup = hdId ? _renderModularGearPiece(hdId, pa.head, ro, true) : '';
+    // 2. Front headgear layer (hugs brow/face cleanly in front of hair/head!)
+    const headFrontMarkup = hdId ? _renderModularGearPiece(hdId, pa.head, ro, true, 'front') : '';
 
-    // 3. Main-Hand Weapon (2H uses twoHand anchor; ranged-style in ranged pose uses forward hand if 2H)
+    // 3. Main-Hand Weapon (2H uses dual-hand shaft anchor spanning both fists!)
     const mhAnchor = is2H ? pa.twoHand : pa.mainHand;
-    const mainMarkup = mhId ? _renderModularGearPiece(mhId, mhAnchor, ro, false) : '';
+    const mainMarkup = mhId ? _renderModularGearPiece(mhId, mhAnchor, ro, false, 'front') : '';
 
-    // 4. Off-Hand Shield / Weapon (skip if 2H equipped; adjust guard shield offset per race)
+    // 4. Off-Hand Shield / Weapon (skip if 2H equipped)
     let offAnchor = pa.offHand;
     if (safePose === 'guard' && ro) {
       offAnchor = { x: pa.offHand.x + (ro.guardOffDx || 0), y: pa.offHand.y + (ro.guardOffDy || 0), rot: pa.offHand.rot, s: pa.offHand.s };
     }
-    const offMarkup = (!is2H && ohId) ? _renderModularGearPiece(ohId, offAnchor, ro, false) : '';
+    const offMarkup = (!is2H && ohId) ? _renderModularGearPiece(ohId, offAnchor, ro, false, 'front') : '';
 
-    // Render order: shadow -> back pack -> hero base -> head -> main weapon -> off-hand (in guard, off-hand shield sits cleanly in front!)
     const weaponsOrder = (safePose === 'guard') ? `${mainMarkup}${offMarkup}` : `${offMarkup}${mainMarkup}`;
 
     return `<svg viewBox="-64 -56 128 116" style="overflow:visible;">
       <ellipse cx="0" cy="52" rx="34" ry="7.5" fill="rgba(4,7,12,0.68)"/>
       <g class="webp-actor hero-modular-rig" data-pose="${safePose}">
-        ${backMarkup}
+        ${backPackMarkup}
+        ${headBackMarkup}
         <image href="${heroUrl}" x="-58" y="-60" width="116" height="116" preserveAspectRatio="xMidYMax meet"/>
-        ${headMarkup}
+        ${headFrontMarkup}
         ${weaponsOrder}
       </g>
     </svg>`;

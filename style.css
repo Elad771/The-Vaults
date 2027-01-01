@@ -2642,3 +2642,40 @@
   #modal-body .webp-actor {
     filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.55)) !important;
   }
+
+  /* ==================== MILESTONE 9.4.1: BIGGER BATTLE & CREATION CHARACTERS + RIG POLISH ==================== */
+  /* Bigger combat hero, companion & enemies so hand-inked details pop on the stage! */
+  .combat-lane .hero-sprite-box {
+    width: 156px !important;
+    height: 156px !important;
+  }
+  .combat-lane .comp-sprite-mini {
+    width: 92px !important;
+    height: 92px !important;
+  }
+  .enemy-sprite-stage {
+    width: 156px !important;
+    height: 156px !important;
+    margin: 0 0 -4px !important;
+  }
+  .enemy-stage-actor.is-boss-actor .enemy-sprite-stage {
+    width: 184px !important;
+    height: 184px !important;
+  }
+  .enemy-above-plate {
+    margin-bottom: -10px !important;
+  }
+
+  /* Larger Character Creation portrait (desktop) */
+  .cc-preview-clean .preview-svg {
+    width: 172px !important;
+    height: 172px !important;
+  }
+
+  @media (max-width: 780px), (orientation: landscape) and (max-height: 540px) {
+    .combat-lane .hero-sprite-box { width: 96px !important; height: 96px !important; }
+    .enemy-sprite-stage { width: 96px !important; height: 96px !important; }
+    .enemy-stage-actor.is-boss-actor .enemy-sprite-stage { width: 114px !important; height: 114px !important; }
+    .combat-lane .comp-sprite-mini { width: 64px !important; height: 64px !important; }
+    .cc-preview-clean .preview-svg { width: 108px !important; height: 108px !important; }
+  }

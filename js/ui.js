@@ -392,9 +392,9 @@ window.showTrial = (finalClassId) => {
         </g>
         ${useCourtArt ? `<image href="assets/art/scenes/court.webp" x="0" y="0" width="800" height="325" preserveAspectRatio="xMidYMid slice" onerror="this.closest('svg')?.querySelector('.svg-fb')?.setAttribute('style',''); this.remove()"/>` : ''}
         <polygon id="court-pit-open" points="198,255 276,255 262,292 174,292" fill="#05080f" stroke="#5e4414" stroke-width="2" opacity="0"/>
-        <ellipse id="court-hero-shadow" cx="232" cy="272" rx="28" ry="6.5" fill="rgba(4,7,12,0.68)"/>
+        <ellipse id="court-hero-shadow" cx="232" cy="274" rx="36" ry="7.5" fill="rgba(4,7,12,0.72)"/>
         <g clip-path="url(#court-chute-clip)">
-          <g id="trial-hero" transform="translate(232, 222) scale(1.02)">${svgHero(finalClassId, draft.raceId, eq).replace('<svg','<g').replace('</svg>','</g>')}</g>
+          <g id="trial-hero" transform="translate(232, 206) scale(1.30)">${svgHero(finalClassId, draft.raceId, eq).replace('<svg','<g').replace('</svg>','</g>')}</g>
         </g>
       </svg>
     </div>
@@ -417,10 +417,10 @@ window.dropIntoVault = () => {
   if (sh) sh.setAttribute('opacity', '0');
   setTimeout(() => {
     AudioEngine.sfx.whoosh();
-    let y = 222, rot = 0; const h = document.getElementById('trial-hero');
+    let y = 206, rot = 0; const h = document.getElementById('trial-hero');
     const iv = setInterval(() => {
       y += 14; rot += 18;
-      if (h) h.setAttribute('transform', `translate(232, ${y}) scale(1.02) rotate(${rot})`);
+      if (h) h.setAttribute('transform', `translate(232, ${y}) scale(1.30) rotate(${rot})`);
       if (y > 350) { clearInterval(iv); startNewRun(); }
     }, 28);
   }, 240);
