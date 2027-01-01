@@ -3061,3 +3061,138 @@
     .cc-preview-clean .preview-svg { width: 144px !important; height: 144px !important; }
     .cc-choice-row { padding: 8px 12px !important; }
   }
+
+
+  /* ==================== MILESTONE 9.6: TRANSPARENT SPRITES, DISTRICT FLOOR OFFSETS & BRICK-ALIGNED TILES ==================== */
+  /* Anchor combat corridor backgrounds to the bottom so flagstones stay locked across all aspect ratios */
+  #stage-wrap:has(.combat-arena.active) .stage-bg-cover {
+    object-position: center bottom !important;
+  }
+
+  /* Per-district floor height variables calibrated to each 1280x480 backdrop's stone baseboard */
+  #stage-wrap {
+    --floor-pad-bottom: 2px;
+    --actor-drop: -10px;
+    --pad-ring-bottom: 10px;
+    --terrain-bottom: 8px;
+    --terrain-chip-bottom: 18px;
+  }
+  /* Kitchen Sluices: low stone walkway (bottom 25% of backdrop) */
+  #stage-wrap[data-district="sluices"] {
+    --floor-pad-bottom: 2px;
+    --actor-drop: -12px;
+    --pad-ring-bottom: 9px;
+    --terrain-bottom: 7px;
+    --terrain-chip-bottom: 16px;
+  }
+  /* Old Cellblocks: medium-low flagstone walkway (bottom 28.3%) */
+  #stage-wrap[data-district="cellblocks"] {
+    --floor-pad-bottom: 10px;
+    --actor-drop: -6px;
+    --pad-ring-bottom: 15px;
+    --terrain-bottom: 13px;
+    --terrain-chip-bottom: 22px;
+  }
+  /* Brass Foundry: raised industrial floor (bottom 29.2%) */
+  #stage-wrap[data-district="foundry"] {
+    --floor-pad-bottom: 13px;
+    --actor-drop: -4px;
+    --pad-ring-bottom: 17px;
+    --terrain-bottom: 15px;
+    --terrain-chip-bottom: 24px;
+  }
+  /* Sunken Square: wide cobble plaza floor (bottom 29.6%) */
+  #stage-wrap[data-district="square"] {
+    --floor-pad-bottom: 14px;
+    --actor-drop: -3px;
+    --pad-ring-bottom: 18px;
+    --terrain-bottom: 16px;
+    --terrain-chip-bottom: 25px;
+  }
+  /* Deep Crypts: elevated crypt walkway (bottom 30.0%) */
+  #stage-wrap[data-district="crypts"] {
+    --floor-pad-bottom: 15px;
+    --actor-drop: -2px;
+    --pad-ring-bottom: 19px;
+    --terrain-bottom: 17px;
+    --terrain-chip-bottom: 26px;
+  }
+
+  .combat-arena {
+    padding: 8px 14px var(--floor-pad-bottom) !important;
+  }
+  .combat-lane {
+    padding-bottom: 2px !important;
+  }
+  .lane-tile {
+    padding: 0 4px 0 !important;
+  }
+
+  /* Pull Hero & Enemies lower onto the district's stone walkway */
+  .lane-tile .lane-hero-wrap,
+  .lane-tile .enemy-unit.enemy-stage-actor {
+    margin-bottom: var(--actor-drop) !important;
+  }
+  .tile-floor-foot {
+    margin-top: 0 !important;
+    z-index: 8 !important;
+  }
+
+  /* Ground floor pad ring, terrain plate & centered terrain badge */
+  .lane-tile::before {
+    bottom: var(--pad-ring-bottom) !important;
+  }
+  .terrain-plate {
+    left: -5% !important;
+    right: -5% !important;
+    bottom: var(--terrain-bottom) !important;
+    height: 68px !important;
+    overflow: visible !important;
+    opacity: 0.94 !important;
+    transform-origin: center bottom !important;
+    filter: brightness(0.84) contrast(1.06) drop-shadow(0 3px 5px rgba(0, 0, 0, 0.65)) !important;
+  }
+  .terrain-chip {
+    bottom: var(--terrain-chip-bottom) !important;
+    left: 50% !important;
+    transform: translateX(-50%) !important;
+    z-index: 9 !important;
+  }
+
+  /* One-point corridor perspective: follow floor brick seams on T1–T5 */
+  .lane-tile[data-tile="1"] .terrain-plate { transform: skewX(-28deg) scaleX(0.94); }
+  .lane-tile[data-tile="2"] .terrain-plate { transform: skewX(-14deg) scaleX(0.98); }
+  .lane-tile[data-tile="3"] .terrain-plate { transform: skewX(0deg); }
+  .lane-tile[data-tile="4"] .terrain-plate { transform: skewX(14deg) scaleX(0.98); }
+  .lane-tile[data-tile="5"] .terrain-plate { transform: skewX(28deg) scaleX(0.94); }
+
+  /* Keep vertical-relief tiles (spikes & raised step) upright while still angled to the corridor */
+  .lane-tile[data-tile="1"] .terrain-plate[data-terrain="spikes"],
+  .lane-tile[data-tile="1"] .terrain-plate[data-terrain="high_ground"] { transform: skewX(-10deg); }
+  .lane-tile[data-tile="2"] .terrain-plate[data-terrain="spikes"],
+  .lane-tile[data-tile="2"] .terrain-plate[data-terrain="high_ground"] { transform: skewX(-5deg); }
+  .lane-tile[data-tile="4"] .terrain-plate[data-terrain="spikes"],
+  .lane-tile[data-tile="4"] .terrain-plate[data-terrain="high_ground"] { transform: skewX(5deg); }
+  .lane-tile[data-tile="5"] .terrain-plate[data-terrain="spikes"],
+  .lane-tile[data-tile="5"] .terrain-plate[data-terrain="high_ground"] { transform: skewX(10deg); }
+
+  @media (max-width: 780px), (orientation: landscape) and (max-height: 540px) {
+    #stage-wrap {
+      --floor-pad-bottom: 2px;
+      --actor-drop: -6px;
+      --pad-ring-bottom: 6px;
+      --terrain-bottom: 5px;
+      --terrain-chip-bottom: 12px;
+    }
+    #stage-wrap[data-district="cellblocks"],
+    #stage-wrap[data-district="foundry"],
+    #stage-wrap[data-district="square"],
+    #stage-wrap[data-district="crypts"] {
+      --floor-pad-bottom: 6px;
+      --actor-drop: -3px;
+      --pad-ring-bottom: 9px;
+      --terrain-bottom: 8px;
+      --terrain-chip-bottom: 15px;
+    }
+    .terrain-plate { height: 46px !important; }
+  }

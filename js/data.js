@@ -85,42 +85,42 @@ function getDistrictById(id) {
 const TERRAIN_TYPES = {
   grease: {
     id: 'grease', name: 'Grease Slick', icon: '🛢', short: 'GREASE', elev: 0, color: '#e0a84b',
-    png: 'assets/art/tiles/grease.png',
+    png: 'assets/art/tiles/grease.webp',
     desc: 'Slippery! Moving or being pushed here slides you +1 extra tile in the same direction (max 1 slide/action — can trigger Wall Slams & Bonks!).'
   },
   spikes: {
     id: 'spikes', name: 'Spiked Grate', icon: '▲', short: 'SPIKES', elev: 0, color: '#dc4c4c',
-    png: 'assets/art/tiles/spikes.png',
+    png: 'assets/art/tiles/spikes.webp',
     desc: 'Hazard! Deals 4 PIERCING damage (ignores Block) whenever any unit enters or lands on this tile.'
   },
   moss_mn: {
     id: 'moss_mn', name: 'Glowing Moss', icon: '🌿', short: '+3 MN', elev: 0, color: '#38bdf8',
-    png: 'assets/art/tiles/moss_mn.png',
+    png: 'assets/art/tiles/moss_mn.webp',
     desc: 'Contested Regen: Whoever stands here at the start of their turn restores +3 Manergy!'
   },
   vent_hp: {
     id: 'vent_hp', name: 'Warm Seep', icon: '♨', short: '+3 HP', elev: 0, color: '#45b572',
-    png: 'assets/art/tiles/vent_hp.png',
+    png: 'assets/art/tiles/vent_hp.webp',
     desc: 'Contested Regen: Whoever stands here at the start of their turn restores +3 HP!'
   },
   high_ground: {
     id: 'high_ground', name: 'High Ground', icon: '⬆', short: 'HIGH', elev: 1, color: '#fde047',
-    png: 'assets/art/tiles/high_ground.png',
+    png: 'assets/art/tiles/high_ground.webp',
     desc: 'Raised Plinth (+1 Elev): Attacking lower foes grants +2 dmg & +1 max range on ranged attacks (auto-Crits foes in Low Ground!).'
   },
   low_ground: {
     id: 'low_ground', name: 'Low Ground', icon: '⬇', short: 'LOW', elev: -1, color: '#a774e8',
-    png: 'assets/art/tiles/low_ground.png',
+    png: 'assets/art/tiles/low_ground.webp',
     desc: 'Sunken Grate (-1 Elev): Takes +2 bonus dmg from higher tiles & shooting uphill loses -1 max range (min 1).'
   },
   brass_vent: {
     id: 'brass_vent', name: 'Brass Vent', icon: '⚙', short: '+2MN/+3B', elev: 0, color: '#e0a84b',
-    png: 'assets/art/tiles/brass_vent.png',
+    png: 'assets/art/tiles/brass_vent.webp',
     desc: 'Resonant Brass Grate: Starting your turn here restores +2 Manergy & grants +3 Block!'
   },
   scorched: {
     id: 'scorched', name: 'Scorched Grate', icon: '🔥', short: 'BURN 4', elev: 0, color: '#f97316',
-    png: 'assets/art/tiles/scorched.png',
+    png: 'assets/art/tiles/scorched.webp',
     desc: 'Superheated Bronze: Any unit ENDING its turn on this tile takes 4 Piercing burn damage (ignores Block)!'
   }
 };
