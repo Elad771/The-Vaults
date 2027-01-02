@@ -20,6 +20,7 @@ function closeModal() {
   selectedGear = null;
   bagSlotFilter = null;
   hideTT();
+  if (typeof refreshHeroVisuals === 'function') refreshHeroVisuals();
 }
 
 document.querySelectorAll('.diff-pill').forEach(p => {

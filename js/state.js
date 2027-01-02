@@ -1002,6 +1002,8 @@ window.quickEquipFromShowcase = (itemId, btnId) => {
   if (wasTutDrop) state.tutorialDropId = null;
   AudioEngine.sfx.equip();
   updateHUD();
+  if (state.combat && typeof renderCombatUI === 'function') renderCombatUI();
+  if (typeof refreshHeroVisuals === 'function') refreshHeroVisuals();
   const btn = document.getElementById(btnId);
   if (btn) { btn.textContent = '✓ Equipped!'; btn.disabled = true; btn.classList.remove('btn-gold'); btn.classList.add('btn-moss'); }
   if (wasTutDrop && typeof finishOpeningTutorial === 'function') {

@@ -542,7 +542,7 @@ function renderSanctuaryScene(priceFn, onRest, onStash, onBuy, onLeave, restoreA
     <ellipse cx="250" cy="252" rx="150" ry="96" fill="#f97316" opacity="0.12"/>
     <rect x="424" y="106" width="388" height="206" rx="8" fill="rgba(20, 16, 26, 0.56)" stroke="#e0a84b" stroke-width="2" stroke-dasharray="6 4"/>
     <text x="618" y="96" text-anchor="middle" fill="#fde047" font-family="Cinzel,serif" font-size="11" font-weight="700" stroke="#0b1017" stroke-width="3" paint-order="stroke">CAMP PEDDLER (CLICK TO VIEW CARDS &amp; BUY)</text>
-    ${placeStageActor(svgHero(state.hero.classId, state.hero.raceId, state.hero.equip), 178, 316, 1.26)}
+    <g data-live-hero="stage" data-hx="178" data-hy="316" data-hs="1.26">${placeStageActor(svgHero(state.hero.classId, state.hero.raceId, state.hero.equip), 178, 316, 1.26)}</g>
   `;
 
   SceneEngine.render({ sceneId: 'sanctuary', title: 'THE EXILES\' CAMP', bgSvg, fgSvg, hotspots });
@@ -717,7 +717,7 @@ function renderWallMossScene(roomTitle, roomTheme, patches, picksLeft, selectedP
   `;
   const fgSvg = `
     ${sumpBg}
-    ${placeStageActor(svgHero(state.hero.classId, state.hero.raceId, state.hero.equip), 120, 316, 1.26)}
+    <g data-live-hero="stage" data-hx="120" data-hy="316" data-hs="1.26">${placeStageActor(svgHero(state.hero.classId, state.hero.raceId, state.hero.equip), 120, 316, 1.26)}</g>
     <rect x="358" y="324" width="244" height="22" rx="4" fill="rgba(14,20,29,0.88)" stroke="#38bdf8" stroke-width="1.2"/>
     <text x="480" y="339" text-anchor="middle" fill="#cef1ff" font-family="Inter,sans-serif" font-size="11" font-weight="700">CLICK WALL MOSS PATCHES • PICKS LEFT: ${picksLeft}</text>
   `;
@@ -772,7 +772,7 @@ function renderTrapScene(trap, mode, actions) {
   const fgSvg = `
     ${isCaught ? `<rect width="960" height="360" fill="rgba(120,18,24,0.18)"/>` : ''}
     <g transform="translate(${heroX}, ${heroY}) ${isCaught && trap.kind === 'grate' ? 'translate(0, 34)' : ''} scale(0.95)">
-      ${stripSvgWrap(svgHero(state.hero.classId, state.hero.raceId, state.hero.equip))}
+      <g data-live-hero="raw">${stripSvgWrap(svgHero(state.hero.classId, state.hero.raceId, state.hero.equip))}</g>
     </g>
     ${trapSvg}
   `;
@@ -787,7 +787,7 @@ function renderTrapScene(trap, mode, actions) {
 // 5. GENERIC INTERACTIVE ACTIVITY SCENE BUILDER
 function renderActivityScene(sceneId, title, bgExtra, hotspots, showHero = true) {
   const heroMarkup = showHero
-    ? `${placeStageActor(svgHero(state.hero.classId, state.hero.raceId, state.hero.equip), 176, 316, 1.28)}`
+    ? `<g data-live-hero="stage" data-hx="176" data-hy="316" data-hs="1.28">${placeStageActor(svgHero(state.hero.classId, state.hero.raceId, state.hero.equip), 176, 316, 1.28)}</g>`
     : '';
   const compMarkup = (showHero && state.activeCompanion && state.companions[state.activeCompanion]?.bonded)
     ? `${placeStageActor(svgCompanion(state.activeCompanion), 274, 316, 1.22)}`
@@ -849,7 +849,7 @@ function renderDropZoneScene(phase, opts = {}) {
     <rect x="-1200" y="284" width="3360" height="480" fill="#141e2b" stroke="#0b1017" stroke-width="3"/>
   `;
   const fgSvg = `
-    ${placeStageActor(svgHero(state.hero.classId, state.hero.raceId, state.hero.equip), 285, 316, 1.26)}
+    <g data-live-hero="stage" data-hx="285" data-hy="316" data-hs="1.26">${placeStageActor(svgHero(state.hero.classId, state.hero.raceId, state.hero.equip), 285, 316, 1.26)}</g>
   `;
 
   SceneEngine.render({ sceneId: 'drop_zone', title: 'THE KING\'S PIT — DROP-ZONE', bgSvg, fgSvg, hotspots });
@@ -897,6 +897,6 @@ function renderIronSeamScene(onMine, onPry, onLuckCheck, onLeave) {
   ];
 
   const bgSvg = `${basePipeRoomBg('#0e141e', '#17212e')}`;
-  const fgSvg = `${placeStageActor(svgHero(state.hero.classId, state.hero.raceId, state.hero.equip), hasArt ? 205 : 160, 316, 1.26)}`;
+  const heroX = hasArt ? 205 : 160; const fgSvg = `<g data-live-hero="stage" data-hx="${heroX}" data-hy="316" data-hs="1.26">${placeStageActor(svgHero(state.hero.classId, state.hero.raceId, state.hero.equip), heroX, 316, 1.26)}</g>`;
   SceneEngine.render({ sceneId: 'iron_seam', title: 'THE RUSTED IRON SEAM', bgSvg, fgSvg, hotspots });
 }

@@ -1002,6 +1002,7 @@ window.swapEquippedSlots = (slotA, slotB) => {
   AudioEngine.sfx.equip();
   updateHUD();
   if (state.combat) renderCombatUI();
+  if (typeof refreshHeroVisuals === 'function') refreshHeroVisuals();
   openGearDrawer();
 };
 
@@ -1056,6 +1057,7 @@ window.tryEquip = (idx, forced = null) => {
   AudioEngine.sfx.equip();
   updateHUD();
   if (state.combat) renderCombatUI();
+  if (typeof refreshHeroVisuals === 'function') refreshHeroVisuals();
   if (state.tutorialDropId && !state.combat && Object.values(state.hero.equip).includes(state.tutorialDropId)) {
     finishOpeningTutorial(state.tutorialDropId);
   }
@@ -1070,6 +1072,7 @@ window.unequipSlot = (sl) => {
   AudioEngine.sfx.click();
   updateHUD();
   if (state.combat) renderCombatUI();
+  if (typeof refreshHeroVisuals === 'function') refreshHeroVisuals();
   openGearDrawer();
 };
 window.unequipCompGear = () => {
@@ -1081,9 +1084,10 @@ window.unequipCompGear = () => {
   AudioEngine.sfx.click();
   updateHUD();
   if (state.combat) renderCombatUI();
+  if (typeof refreshHeroVisuals === 'function') refreshHeroVisuals();
   openGearDrawer();
 };
-window.swapComp = (id) => { state.activeCompanion = id; AudioEngine.sfx.equip(); updateHUD(); openGearDrawer(); };
+window.swapComp = (id) => { state.activeCompanion = id; AudioEngine.sfx.equip(); updateHUD(); if (state.combat) renderCombatUI(); if (typeof refreshHeroVisuals === 'function') refreshHeroVisuals(); openGearDrawer(); };
 
 function openJournal(tab = 'story') {
   const achs = loadAch();
@@ -1149,7 +1153,7 @@ function openJournal(tab = 'story') {
     const reqXp = xpForNext(h.level);
     html = `
       <div class="panel-2" style="padding:11px 13px; margin-bottom:10px; border-color:var(--gold); display:flex; gap:14px; align-items:center; flex-wrap:wrap;">
-        <div style="width:92px; height:92px; flex-shrink:0;">${svgHero(h.classId, h.raceId, h.equip)}</div>
+        <div data-live-journal-hero="1" style="width:92px; height:92px; flex-shrink:0;">${svgHero(h.classId, h.raceId, h.equip)}</div>
         <div style="flex:1; min-width:210px;">
           <div class="display" style="font-size:15px; color:var(--gold);">Lv ${h.level} ${cls.name} — ${race.name}</div>
           <div style="font-size:12px; color:var(--muted); margin:3px 0 7px;">XP: ${h.xp}/${reqXp} • HP: ${h.hp}/${h.maxHp} • MN: ${h.mn}/${h.maxMn} • Spared: ${state.sparedCount || 0} • Shatter Kills: ${state.shatterKills || 0}</div>
